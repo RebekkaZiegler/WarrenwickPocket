@@ -10,7 +10,7 @@
   const TILE = 16;           // pixels of the default art per tile
   const WALL_PX = 14;        // a tall wall is this many pixels higher than its tile
   const LOW_PX = 4;          // the low (cutaway) wall
-  const SIDE_X = 0, SIDE_W = 16, SIDE_LIFT = 26; // a side wall: as wide as the tile; its top lies as high as the front wall is tall (the front sprite shows 26 pixels of face), so that it starts flush under the top of the back wall and ends flush at the top of the front wall
+  const SIDE_X = 0, SIDE_W = 16; // a left/right wall is seen edge-on: only its top, a band as wide as the tile, on its own tile (like walls in Stardew Valley / Necesse)
 
   function shade(hex, k) { const n = parseInt(hex.slice(1), 16), r = n >> 16, g = (n >> 8) & 255, b = n & 255; const f = (v) => Math.max(0, Math.min(255, Math.round(k > 0 ? v + (255 - v) * k : v * (1 + k)))); return '#' + ((1 << 24) | (f(r) << 16) | (f(g) << 8) | f(b)).toString(16).slice(1); }
 
@@ -132,12 +132,12 @@
     return c;
   }
 
-  // A left/right wall seen from the front is edge-on: its side faces are not visible, one only sees the top of the wall, a narrow strip lifted by the
-  // wall height. Stacked cell by cell the strips form one continuous line. SIDE_W wide, 16 high. kind: wall | window (glass) | windowL (lit) | door
+  // A left/right wall seen from the front is edge-on: its side faces are not visible, only the top of the wall, a band on its own tile. Run cell by cell it forms one continuous
+  // line from the base of the back wall to the front wall. SIDE_W wide, 16 high. kind: wall | window (glass) | windowL (lit) | door
   function sideStrip(kind) {
     return mk(SIDE_W, 16, (r) => {
-      r(0, 0, SIDE_W, 16, '#ddd0b4'); r(0, 0, 1, 16, '#efe6d0'); r(SIDE_W - 1, 0, 1, 16, '#9a8668'); r(SIDE_W - 2, 0, 1, 16, '#c4b392');
-      r(1, 7, SIDE_W - 2, 1, '#bda889'); r(1, 15, SIDE_W - 2, 1, '#bda889');                                       // stone joints
+      r(0, 0, SIDE_W, 16, '#cdbd9c'); r(0, 0, 2, 16, '#e6dcc3'); r(SIDE_W - 2, 0, 2, 16, '#8c7960'); r(SIDE_W - 3, 0, 1, 16, '#b3a283'); // top of the wall: lit left edge, dark right edge
+      r(2, 0, SIDE_W - 5, 1, '#bba98a'); r(2, 7, SIDE_W - 5, 1, '#bba98a'); r(2, 8, SIDE_W - 5, 1, '#d9ccb0'); r(2, 15, SIDE_W - 5, 1, '#bba98a'); // stone joints
       if (kind === 'window') { r(3, 3, SIDE_W - 6, 10, '#5d3d24'); r(4, 4, SIDE_W - 8, 8, '#bfeaff'); r(4, 8, SIDE_W - 8, 4, '#7cc4ee'); r(7, 4, 2, 8, '#5d3d24'); }
       if (kind === 'windowL') { r(3, 3, SIDE_W - 6, 10, '#5d3d24'); r(4, 4, SIDE_W - 8, 8, '#ffe58a'); r(4, 8, SIDE_W - 8, 4, '#ffd35a'); r(7, 4, 2, 8, '#5d3d24'); }
       if (kind === 'door') { r(2, 0, SIDE_W - 4, 16, '#4a2f1b'); r(3, 0, SIDE_W - 6, 16, WOOD.m); r(3, 0, 1, 16, WOOD.l); r(SIDE_W - 4, 0, 1, 16, WOOD.d); r(5, 7, 2, 2, '#f2c84b'); }
@@ -290,11 +290,11 @@
     const p = o.p == null ? 1 : Math.max(0, Math.min(1, o.p));
     if (o.side && (id === 'wall' || id === 'wall_low' || id === 'window' || id === 'window_low' || id === 'door')) { // a left/right wall: see below
       const kind = id === 'door' ? 'door' : id.indexOf('window') === 0 ? (o.lit ? 'windowL' : 'window') : 'wall';
-      const k = s / TILE, dx = x + s * SIDE_X / 16, dw = s * SIDE_W / 16, dy = y - SIDE_LIFT * k * p; // the top rises with the wall: p = 1 -> the full height of the front face
-      if (th) { const T = th.img.height / th.tiles[1]; ctx.drawImage(th.img, th.img.width * SIDE_X / 16, 0, th.img.width * SIDE_W / 16, T, dx, dy, dw, s); return; }
-      const sp = sprite('side_' + kind);
-      if (o.ext) ctx.drawImage(sp, dx, dy + o.ext * k, dw, s); // (reaches on under the front wall that follows: that one is drawn over its end)
-      ctx.drawImage(sp, dx, dy, dw, s); return;
+      const k = s / TILE, dx = x + s * SIDE_X / 16, dw = s * SIDE_W / 16, dy = y; // the band lies on its own tile; while the wall is rising it fades in
+      const ga = ctx.globalAlpha; ctx.globalAlpha = (ga == null ? 1 : ga) * p;
+      if (th) { const T = th.img.height / th.tiles[1]; ctx.drawImage(th.img, th.img.width * SIDE_X / 16, 0, th.img.width * SIDE_W / 16, T, dx, dy, dw, s); }
+      else ctx.drawImage(sprite('side_' + kind), dx, dy, dw, s);
+      ctx.globalAlpha = ga; return;
     }
     if (th) { // (a rising wall shows only its lower part)
       const w = th.tiles[0] * s, h = th.tiles[1] * s, ih = th.img.height, iw = th.img.width;

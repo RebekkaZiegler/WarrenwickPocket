@@ -70,7 +70,7 @@
     if (c.t === 'wall' || c.t === 'window' || c.t === 'door') {
       const side = isSide(x, y);
       if (side && !(o && o.pass)) return; // side walls are drawn first (sideLayer), so that the back and front walls cover their ends
-      o = Object.assign({}, o, { side, ext: side && solidAt(x, y + 1) && !isSide(x, y + 1) ? 12 : 0 });
+      o = Object.assign({}, o, { side });
     }
     if (c.t === 'wall') Art.draw(ctx, wallId(x, y), px, py, cs, o);
     else if (c.t === 'window') Art.draw(ctx, low(x, y) ? 'window_low' : 'window', px, py, cs, o);
