@@ -3,7 +3,7 @@
 document.getElementById('f').onload = () => setTimeout(() => {
   const w = document.getElementById('f').contentWindow, doc = w.document, g = w.__game;
   const cv = doc.getElementById('c'), r = cv.getBoundingClientRect();
-  const cs = Math.floor(Math.min(r.width / 16, r.height / (18 + 0.9))), ox = Math.floor((r.width - cs * 16) / 2), oy = Math.floor((r.height - cs * (18 + 0.9)) / 2 + cs * 0.9);
+  const gm = g.geometry(), cs = gm.cs, ox = gm.ox, oy = gm.oy;
   const at = (x, y) => ({ clientX: r.left + ox + (x + 0.5) * cs, clientY: r.top + oy + (y + 0.5) * cs, pointerId: 1, bubbles: true });
   const drag = (x0, y0, x1, y1) => {
     cv.dispatchEvent(new w.PointerEvent('pointerdown', at(x0, y0)));

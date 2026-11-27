@@ -1,18 +1,20 @@
 // ART: every picture of the game goes through here, so the graphics can be exchanged later (own or bought).
-// Default: drawn with shapes in code (own work, license free). A THEME replaces single sprites with images:
-//   themes/<name>/theme.json  =  { "name": "...", "sprites": { "bed": {"src": "bed.png", "tiles": [1, 1]}, "wall": {"src": "wall.png", "tiles": [1, 2]} } }
-// The image is drawn as wide as `tiles[0]` tiles, `tiles[1]` tiles high, standing on the bottom edge of its tile. Sprites that the theme does not know stay in the default look,
-// so a theme can be built up piece by piece. Sprite ids: floor wall wall_low window door bed chair table stove bookshelf plant rug lamp builder grass.
+// Default: PIXEL ART made in code (own designs, license free): every sprite is built from single pixels on a 16 x 16 tile (taller sprites are 16 wide and stand on the bottom edge of their tile),
+// then scaled up WITHOUT smoothing so that the pixels stay sharp. A THEME replaces single sprites with images:
+//   themes/<name>/theme.json  =  { "name": "...", "sprites": { "bed": {"src": "bed.png", "tiles": [1, 1.25]} } }
+// The image is drawn `tiles[0]` tiles wide and `tiles[1]` tiles high, standing on the bottom edge of its tile (draw it with imageSmoothing off, so pixel art stays crisp). Sprites that the theme does not
+// know stay in the default look. Sprite ids: floor grass wall wall_low window window_low door bed chair table stove bookshelf plant rug lamp builder.
 (function (root) {
   const theme = { name: 'default', sprites: {} };
-  const IDS = ['floor', 'wall', 'wall_low', 'window', 'door', 'bed', 'chair', 'table', 'stove', 'bookshelf', 'plant', 'rug', 'lamp', 'builder', 'grass'];
-  const C = { floor: '#f2d08a', floor2: '#e6bd70', wall: '#c9a574', wall2: '#b58f5c', frame: '#7b5b46', wood: '#d19254', glass: '#8fdcff', bed: '#ee5566', sheet: '#ffffff', leaf: '#3fc05a', dirt: '#b98a58', grass: '#7ccf5a', grass2: '#6fc04e', skin: '#ffd2a8', hat: '#ffc933', coat: '#e8504a' };
+  const IDS = ['floor', 'grass', 'wall', 'wall_low', 'window', 'window_low', 'door', 'bed', 'chair', 'table', 'stove', 'bookshelf', 'plant', 'rug', 'lamp', 'builder'];
+  const TILE = 16;           // pixels of the default art per tile
+  const WALL_PX = 14;        // a tall wall is this many pixels higher than its tile
+  const LOW_PX = 4;          // the low (cutaway) wall
 
   function shade(hex, k) { const n = parseInt(hex.slice(1), 16), r = n >> 16, g = (n >> 8) & 255, b = n & 255; const f = (v) => Math.max(0, Math.min(255, Math.round(k > 0 ? v + (255 - v) * k : v * (1 + k)))); return '#' + ((1 << 24) | (f(r) << 16) | (f(g) << 8) | f(b)).toString(16).slice(1); }
 
   // ------------------------------------------------------------------ themes
   function setTheme(t) { theme.name = (t && t.name) || 'default'; theme.sprites = (t && t.sprites) || {}; }
-  // a sprite of the theme that has a picture, or null (-> default look)
   function themed(id) { const s = theme.sprites[id]; return s && s.img ? s : null; }
   function loadTheme(url) { // browser only: reads theme.json and its pictures
     return fetch(url).then((r) => r.json()).then((j) => {
@@ -26,75 +28,236 @@
       }))).then(() => { setTheme({ name: j.name, sprites }); return theme.name; });
     });
   }
-  function setSpriteImage(id, img, tiles) { theme.sprites[id] = { img, tiles: tiles || [1, 1] }; } // (for tests and for tools)
+  function setSpriteImage(id, img, tiles) { theme.sprites[id] = { img, tiles: tiles || [1, 1] }; } // (for tests and tools)
 
-  // ------------------------------------------------------------------ drawing
-  // draw one sprite on the tile whose top-left corner is (x, y) and whose side is s. o: {h (wall height in px), lit, t (seconds), p (build progress 0..1)}
+  // ------------------------------------------------------------------ pixel helpers
+  const rn = (x, y, s) => (((x * 73856093) ^ (y * 19349663) ^ ((s || 1) * 83492791)) >>> 0) % 1000 / 1000; // deterministic noise 0..1
+  function mk(w, h, fn) {
+    const c = document.createElement('canvas'); c.width = w; c.height = h;
+    const g = c.getContext('2d');
+    fn((x, y, ww, hh, col) => { g.fillStyle = col; g.fillRect(x, y, ww, hh); }, g);
+    return c;
+  }
+  function px(c, x, y, col) { const g = c.getContext('2d'); g.fillStyle = col; g.fillRect(x, y, 1, 1); }
+  // a 1 pixel dark outline around everything that is drawn (the classic pixel art look); only outside the shapes
+  function outline(c, col) {
+    const g = c.getContext('2d'), w = c.width, h = c.height, im = g.getImageData(0, 0, w, h), a = im.data, src = new Uint8ClampedArray(a);
+    const n = parseInt(col.slice(1), 16), R = n >> 16, G = (n >> 8) & 255, B = n & 255;
+    for (let y = 0; y < h; y++) for (let x = 0; x < w; x++) {
+      const i = (y * w + x) * 4; if (src[i + 3] > 0) continue;
+      const nb = (xx, yy) => xx >= 0 && yy >= 0 && xx < w && yy < h && src[(yy * w + xx) * 4 + 3] > 0;
+      if (nb(x - 1, y) || nb(x + 1, y) || nb(x, y - 1) || nb(x, y + 1)) { a[i] = R; a[i + 1] = G; a[i + 2] = B; a[i + 3] = 255; }
+    }
+    g.putImageData(im, 0, 0); return c;
+  }
+  const OL = '#3a2a22';
+
+  // ------------------------------------------------------------------ the sprites (all original, drawn pixel by pixel)
+  const WOOD = { d: '#6e4222', m: '#a0683a', l: '#c48a50', h: '#e0ae72' };
+
+  function grassTile(v) {
+    return mk(16, 16, (r) => {
+      r(0, 0, 16, 16, '#78c24e');
+      for (let y = 0; y < 16; y++) for (let x = 0; x < 16; x++) { const q = rn(x, y, 3 + v); if (q > 0.86) r(x, y, 1, 1, '#5fa83e'); else if (q < 0.07) r(x, y, 1, 1, '#92d862'); }
+      const t = [[3, 4], [11, 9], [7, 13]]; // a few grass tufts (a dark V of 3 pixels)
+      for (const [x, y] of t.slice(0, 2 + (v % 2))) { r(x, y, 1, 2, '#4f9434'); r(x + 2, y, 1, 2, '#4f9434'); r(x + 1, y + 1, 1, 1, '#4f9434'); }
+      if (v === 2) { r(12, 3, 1, 1, '#fff6b0'); r(11, 3, 1, 1, '#ffffff'); r(13, 3, 1, 1, '#ffffff'); r(12, 2, 1, 1, '#ffffff'); r(12, 4, 1, 1, '#ffffff'); }
+    });
+  }
+  function floorTile() {
+    return mk(16, 16, (r) => {
+      const tones = ['#e8c785', '#dfba76', '#e3c07c'];
+      for (let p = 0; p < 4; p++) {                                  // four planks of 4 rows, the seams in different places
+        r(0, p * 4, 16, 4, tones[p % 3]);
+        r(0, p * 4 + 3, 16, 1, '#b98d4f');                           // dark seam below
+        r(0, p * 4, 16, 1, '#f2d9a0');                               // light edge on top
+        const sx = (p * 7 + 3) % 16; r(sx, p * 4, 1, 3, '#b98d4f'); // end of a plank
+        r((sx + 4) % 16, p * 4 + 1, 2, 1, '#cfa863'); r((sx + 9) % 16, p * 4 + 2, 1, 1, '#cfa863'); // wood grain
+        r((sx + 2) % 16, p * 4 + 1, 1, 1, '#9a7240');                // a nail
+      }
+    });
+  }
+  // a stone wall: a lighter top, brick rows below, darker toward the ground. h = pixels above the ground square + 16
+  function brickWall(h) {
+    return mk(16, h, (r) => {
+      const base = ['#c8b394', '#bda889', '#d2bf9f'];
+      r(0, 0, 16, h, '#a38f72');
+      for (let y = 4; y < h; y++) {
+        const band = Math.floor((y - 4) / 4), inb = (y - 4) % 4;
+        if (inb === 3) { r(0, y, 16, 1, '#8c7960'); continue; }                // mortar row
+        const off = band % 2 ? 4 : 0;
+        for (let x = 0; x < 16; x++) {
+          const bx = (x + off) % 8;
+          if (bx === 7) { r(x, y, 1, 1, '#8c7960'); continue; }               // mortar column
+          const tone = base[Math.floor(rn(Math.floor((x + off) / 8), band, 5) * 3)];
+          r(x, y, 1, 1, inb === 0 ? shade(tone, 0.18) : tone);               // lit top row of every brick
+        }
+      }
+      r(0, 0, 16, 4, '#ddd0b4'); r(0, 0, 16, 1, '#efe6d0'); r(0, 3, 16, 1, '#9a8668'); // the flat top of the wall
+      r(0, 4, 1, h - 4, '#d9cbae'); r(15, 4, 1, h - 4, '#8a7860');           // light left edge, dark right edge
+      r(0, h - 2, 16, 2, 'rgba(60,40,30,0.28)');                              // ambient shadow at the ground
+    });
+  }
+  function windowOn(wall, lit, small) {
+    const c = document.createElement('canvas'); c.width = 16; c.height = wall.height; c.getContext('2d').drawImage(wall, 0, 0);
+    const g = c.getContext('2d'), r = (x, y, w, h, col) => { g.fillStyle = col; g.fillRect(x, y, w, h); };
+    const y0 = small ? 7 : 8, h = small ? 8 : 15, sky = lit ? ['#ffe58a', '#ffd35a'] : ['#bfeaff', '#7cc4ee'];
+    r(3, y0, 10, h, '#5d3d24'); r(4, y0 + 1, 8, h - 2, sky[0]);                  // frame + glass
+    r(4, y0 + Math.floor(h / 2), 8, Math.ceil((h - 2) / 2), sky[1]);                // darker lower half
+    r(7, y0 + 1, 2, h - 2, '#5d3d24'); r(4, y0 + Math.floor(h / 2) - 1, 8, 1, '#5d3d24'); // mullions
+    r(5, y0 + 2, 1, 2, '#ffffff'); r(6, y0 + 3, 1, 1, '#ffffff');                  // a shine
+    r(2, y0 + h, 12, 2, '#e4d6b6'); r(2, y0 + h + 1, 12, 1, '#a38f72');            // window sill
+    return c;
+  }
+  function doorSprite() {
+    const wall = brickWall(16 + LOW_PX + 4), c = document.createElement('canvas'); c.width = 16; c.height = wall.height;
+    const g = c.getContext('2d'), r = (x, y, w, h, col) => { g.fillStyle = col; g.fillRect(x, y, w, h); };
+    g.drawImage(wall, 0, 0);
+    r(2, 0, 12, c.height, '#4a2f1b'); r(3, 1, 10, c.height - 1, WOOD.m);           // frame + door
+    r(3, 0, 10, 1, '#4a2f1b'); r(3, 1, 1, 1, '#4a2f1b'); r(12, 1, 1, 1, '#4a2f1b'); // rounded top corners
+    for (let x = 3; x < 13; x += 3) r(x, 2, 1, c.height - 3, WOOD.d);              // plank seams
+    r(4, 2, 1, c.height - 3, WOOD.l);
+    r(3, 6, 10, 2, WOOD.d); r(3, c.height - 8, 10, 2, WOOD.d);                      // iron bands
+    r(10, Math.floor(c.height / 2), 2, 2, '#f2c84b'); r(10, Math.floor(c.height / 2), 1, 1, '#fff2a0'); // handle
+    return c;
+  }
+
+  function bedSprite() {
+    return outline(mk(16, 22, (r) => {
+      r(2, 1, 12, 7, WOOD.m); r(2, 1, 12, 1, WOOD.h); r(2, 7, 12, 1, WOOD.d); r(3, 2, 10, 4, WOOD.l);        // headboard
+      r(3, 7, 10, 5, '#fbfbf6'); r(3, 7, 10, 1, '#ffffff'); r(3, 11, 10, 1, '#d6d6cc'); r(5, 9, 3, 1, '#e6e6dc'); // pillow
+      r(2, 12, 12, 8, '#e0566a'); r(2, 12, 12, 1, '#f58a98'); r(2, 19, 12, 1, '#a8344a');                     // blanket
+      for (let x = 2; x < 14; x += 4) { r(x, 14, 2, 2, '#f58a98'); r(x + 2, 17, 2, 2, '#f58a98'); }           // checks
+      r(2, 12, 12, 2, '#fff2f2'); r(2, 13, 12, 1, '#ffd6dc');                                                  // the folded sheet
+      r(1, 19, 14, 3, WOOD.m); r(1, 19, 14, 1, WOOD.h); r(1, 21, 14, 1, WOOD.d);                               // footboard
+    }), OL);
+  }
+  function chairSprite() {
+    return outline(mk(16, 20, (r) => {
+      r(4, 1, 8, 9, WOOD.m); r(4, 1, 8, 1, WOOD.h); r(5, 3, 1, 6, WOOD.d); r(8, 3, 1, 6, WOOD.d); r(10, 3, 1, 6, WOOD.d); r(4, 9, 8, 1, WOOD.d); // back with slats
+      r(3, 10, 10, 4, WOOD.l); r(3, 10, 10, 1, WOOD.h); r(3, 13, 10, 1, WOOD.d);                                  // seat
+      r(3, 14, 2, 5, WOOD.m); r(11, 14, 2, 5, WOOD.m); r(3, 14, 1, 5, WOOD.l); r(11, 14, 1, 5, WOOD.l);           // legs
+    }), OL);
+  }
+  function tableSprite() {
+    return outline(mk(16, 18, (r) => {
+      r(1, 4, 14, 5, WOOD.l); r(1, 4, 14, 1, WOOD.h); r(1, 8, 14, 1, WOOD.d); r(3, 6, 4, 1, WOOD.m); r(9, 5, 3, 1, WOOD.m); // top with grain
+      r(2, 9, 12, 2, WOOD.m); r(2, 10, 12, 1, WOOD.d);                                                               // apron
+      r(2, 11, 2, 6, WOOD.m); r(12, 11, 2, 6, WOOD.m); r(2, 11, 1, 6, WOOD.l);
+      r(6, 2, 4, 2, '#f4f0e6'); r(6, 3, 4, 1, '#bdb8a8'); r(7, 1, 2, 1, '#e8a23a');                                    // a bowl with something in it
+    }), OL);
+  }
+  function stoveSprite(frame) {
+    return outline(mk(16, 26, (r) => {
+      r(6, 0, 4, 9, '#7d828c'); r(6, 0, 1, 9, '#a3a8b2'); r(5, 7, 6, 2, '#5c6068');                             // chimney pipe
+      r(2, 9, 12, 14, '#4a4e58'); r(2, 9, 12, 2, '#7a7f8a'); r(2, 9, 12, 1, '#9fa4af'); r(2, 22, 12, 1, '#2f323a'); // body with a lit top plate
+      r(3, 12, 1, 10, '#5d626d');
+      r(4, 13, 8, 8, '#25262c'); r(4, 13, 8, 1, '#17181c');                                                      // fire door opening
+      const f = frame % 2 ? [[7, 17, 2, 3], [6, 18, 1, 2], [9, 18, 1, 1]] : [[7, 16, 2, 4], [6, 18, 1, 2], [9, 17, 1, 2]];
+      for (const [x, y, w, h] of f) r(x, y, w, h, '#ff8a2a'); r(7, 18, 2, 2, '#ffe070'); r(8, 19, 1, 1, '#ffffff'); // flames
+      r(11, 12, 2, 1, '#9fa4af'); r(3, 23, 2, 2, '#2f323a'); r(11, 23, 2, 2, '#2f323a');                          // handle, feet
+    }), OL);
+  }
+  function bookshelfSprite() {
+    return outline(mk(16, 34, (r) => {
+      r(1, 1, 14, 32, WOOD.m); r(1, 1, 14, 1, WOOD.h); r(1, 32, 14, 1, WOOD.d);
+      r(2, 3, 12, 28, '#3b2616');
+      const cols = ['#d4574d', '#4f86d6', '#5fb36a', '#e2b43e', '#9b5fd6', '#e8e0cc', '#d6803a'];
+      for (let s = 0; s < 3; s++) {
+        const y0 = 4 + s * 9;
+        let x = 3;
+        while (x < 13) { const w = 1 + Math.floor(rn(x, s, 9) * 2.2), hgt = 6 + Math.floor(rn(x, s, 11) * 3), col = cols[Math.floor(rn(x, s, 13) * cols.length)]; if (x + w > 13) break; r(x, y0 + 7 - hgt + 1, w, hgt, col); r(x, y0 + 7 - hgt + 1, w, 1, shade(col, 0.35)); x += w; }
+        r(2, y0 + 8, 12, 1, WOOD.l); r(2, y0 + 9, 12, 1, WOOD.d);                                                 // shelf board
+      }
+    }), OL);
+  }
+  function plantSprite() {
+    return outline(mk(16, 22, (r) => {
+      r(4, 13, 8, 8, '#c4643c'); r(3, 12, 10, 3, '#d9784a'); r(3, 12, 10, 1, '#f0996c'); r(4, 20, 8, 1, '#8a3f22'); r(5, 15, 1, 5, '#e08a5e'); // terracotta pot
+      r(4, 12, 8, 1, '#4a3322');                                                                                  // soil
+      r(8, 6, 1, 6, '#2f7d3a');
+      const leaf = (x, y, w, h, c1, c2) => { r(x, y, w, h, c1); r(x, y, w, 1, c2); };
+      leaf(4, 7, 4, 2, '#3fa24a', '#6fcf6a'); leaf(9, 5, 4, 2, '#3fa24a', '#6fcf6a'); leaf(3, 4, 3, 2, '#2f8a3c', '#5cc060'); leaf(10, 8, 4, 2, '#2f8a3c', '#5cc060'); leaf(7, 2, 3, 3, '#46b052', '#7fdc78');
+    }), OL);
+  }
+  function rugSprite() {
+    return mk(16, 16, (r) => {
+      r(1, 5, 14, 8, '#7a3a6e'); r(0, 6, 16, 6, '#7a3a6e'); r(2, 6, 12, 6, '#c8689c');                              // blocky oval border + field
+      r(4, 7, 8, 4, '#e8a6c8'); r(7, 8, 2, 2, '#fff0f6');                                                          // inner pattern
+      for (let x = 2; x < 14; x += 3) { r(x, 6, 1, 1, '#f4c6dc'); r(x + 1, 11, 1, 1, '#f4c6dc'); }
+      r(1, 13, 14, 1, 'rgba(60,40,30,0.25)');
+    });
+  }
+  function lampSprite() {
+    return outline(mk(16, 34, (r) => {
+      r(7, 11, 2, 19, '#8a6a2e'); r(7, 11, 1, 19, '#c9a24a'); r(4, 30, 8, 3, '#6f5424'); r(4, 30, 8, 1, '#a88438');      // pole + base
+      r(3, 3, 10, 8, '#f4c542'); r(4, 2, 8, 1, '#f4c542'); r(2, 9, 12, 2, '#d9a62a'); r(3, 3, 10, 1, '#fff0a0');         // shade
+      r(6, 5, 4, 4, '#fff6c4'); r(7, 6, 2, 2, '#ffffff');                                                              // the bulb
+    }), OL);
+  }
+  // the builder: three frames (0 idle, 1 hammer raised, 2 hammer struck)
+  function builderSprite(frame) {
+    return outline(mk(16, 30, (r) => {
+      r(5, 26, 3, 3, '#4a2f1b'); r(9, 26, 3, 3, '#4a2f1b');                                         // boots
+      r(5, 21, 3, 5, '#46557a'); r(9, 21, 3, 5, '#46557a'); r(5, 21, 1, 5, '#5a6c98');                // trousers
+      r(4, 13, 9, 9, '#d4574d'); r(4, 13, 9, 1, '#ec7a70'); r(4, 19, 9, 1, '#6b3a22'); r(8, 19, 1, 1, '#f2c84b'); r(12, 14, 1, 7, '#a83a32'); // coat with belt
+      r(2, 14, 2, 6, '#b8463d'); r(2, 20, 2, 2, '#ffd2a8');                                          // left arm + hand
+      r(5, 5, 7, 8, '#ffd2a8'); r(5, 5, 7, 1, '#ffe0c4'); r(6, 8, 1, 2, '#2a2a2a'); r(10, 8, 1, 2, '#2a2a2a'); r(7, 11, 3, 1, '#c98a64'); // head, eyes, mouth
+      r(4, 3, 9, 3, '#f4c030'); r(3, 5, 11, 1, '#f4c030'); r(5, 2, 5, 1, '#f4c030'); r(5, 3, 3, 1, '#ffe27a'); r(3, 5, 11, 1, '#c8961e'); // hard hat with a brim
+      if (frame === 0) { r(12, 15, 2, 6, '#b8463d'); r(12, 21, 2, 2, '#ffd2a8'); r(13, 22, 1, 6, '#8a5a32'); r(12, 27, 3, 2, '#9aa0aa'); }          // hammer hangs down
+      else if (frame === 1) { r(12, 12, 2, 4, '#b8463d'); r(12, 10, 2, 2, '#ffd2a8'); r(13, 3, 1, 8, '#8a5a32'); r(11, 1, 5, 3, '#9aa0aa'); r(11, 1, 5, 1, '#d4d8de'); } // raised
+      else { r(12, 17, 2, 4, '#b8463d'); r(13, 20, 2, 2, '#ffd2a8'); r(14, 22, 1, 5, '#8a5a32'); r(13, 26, 3, 3, '#9aa0aa'); r(13, 26, 3, 1, '#d4d8de'); } // struck
+    }), OL);
+  }
+
+  // ------------------------------------------------------------------ the cache: made once, in the browser
+  const cache = {};
+  function sprite(id, o) {
+    o = o || {};
+    let key = id;
+    if (id === 'grass') key += (o.v || 0) % 3;
+    else if (id === 'stove') key += ((o.t || 0) * 6 | 0) % 2;
+    else if (id === 'builder') key += o.frame || 0;
+    else if (id === 'window' || id === 'window_low') key += o.lit ? 'L' : '';
+    if (cache[key]) return cache[key];
+    let c = null;
+    switch (id) {
+      case 'grass': c = grassTile(((o.v || 0) % 3 + 3) % 3); break;
+      case 'floor': c = floorTile(); break;
+      case 'wall': c = brickWall(TILE + WALL_PX); break;
+      case 'wall_low': c = brickWall(TILE + LOW_PX); break;
+      case 'window': c = windowOn(brickWall(TILE + WALL_PX), !!o.lit, false); break;
+      case 'window_low': c = windowOn(brickWall(TILE + LOW_PX), !!o.lit, true); break;
+      case 'door': c = doorSprite(); break;
+      case 'bed': c = bedSprite(); break;
+      case 'chair': c = chairSprite(); break;
+      case 'table': c = tableSprite(); break;
+      case 'stove': c = stoveSprite((o.t || 0) * 6 | 0); break;
+      case 'bookshelf': c = bookshelfSprite(); break;
+      case 'plant': c = plantSprite(); break;
+      case 'rug': c = rugSprite(); break;
+      case 'lamp': c = lampSprite(); break;
+      case 'builder': c = builderSprite(o.frame || 0); break;
+      default: return null;
+    }
+    cache[key] = c; return c;
+  }
+
+  // draw one sprite on the tile whose top-left corner is (x, y) and whose side is s. o: {lit, t (seconds), p (build progress 0..1 of a wall), v (grass variant), frame (builder)}
   function draw(ctx, id, x, y, s, o) {
     o = o || {};
     const th = themed(id);
-    if (th) {
-      const w = th.tiles[0] * s, h = th.tiles[1] * s;
-      ctx.drawImage(th.img, x + s / 2 - w / 2, y + s - h, w, h);
-      return;
-    }
-    const fn = DEFAULT[id];
-    if (fn) fn(ctx, x, y, s, o);
+    ctx.imageSmoothingEnabled = false;
+    if (th) { const w = th.tiles[0] * s, h = th.tiles[1] * s; ctx.drawImage(th.img, x + s / 2 - w / 2, y + s - h, w, h); return; }
+    const c = sprite(id, o);
+    if (!c) return;
+    const k = s / TILE, h = c.height * k;
+    const p = o.p == null ? 1 : Math.max(0, Math.min(1, o.p));
+    if (p >= 1) { ctx.drawImage(c, x, y + s - h, s, h); return; }
+    const sh = Math.max(1, Math.round(c.height * p)); // the wall rises: only the lower part is there
+    ctx.drawImage(c, 0, c.height - sh, 16, sh, x, y + s - sh * k, s, sh * k);
   }
 
-  const L = (ctx, w) => { ctx.lineWidth = w; ctx.strokeStyle = 'rgba(40,28,20,0.85)'; ctx.stroke(); };
-  const rect = (ctx, x, y, w, h, col, r, lw) => { ctx.beginPath(); if (r && ctx.roundRect) ctx.roundRect(x, y, w, h, r); else ctx.rect(x, y, w, h); ctx.fillStyle = col; ctx.fill(); if (lw !== 0) L(ctx, lw || 1.2); };
-  const circ = (ctx, x, y, r, col, lw) => { ctx.beginPath(); ctx.arc(x, y, r, 0, 7); ctx.fillStyle = col; ctx.fill(); if (lw !== 0) L(ctx, lw || 1.2); };
-  const ell = (ctx, x, y, rx, ry, col, lw) => { ctx.beginPath(); ctx.ellipse(x, y, rx, ry, 0, 0, 7); ctx.fillStyle = col; ctx.fill(); if (lw) L(ctx, lw); };
-
-  const DEFAULT = {
-    grass(ctx, x, y, s) { ctx.fillStyle = C.grass; ctx.fillRect(x, y, s, s); ctx.fillStyle = C.grass2; ctx.fillRect(x + s * 0.2, y + s * 0.3, s * 0.25, s * 0.12); ctx.fillRect(x + s * 0.6, y + s * 0.7, s * 0.25, s * 0.12); },
-    floor(ctx, x, y, s) { ctx.fillStyle = C.floor; ctx.fillRect(x, y, s, s); ctx.fillStyle = C.floor2; ctx.fillRect(x, y + s * 0.74, s, Math.max(1, s * 0.08)); ctx.fillRect(x, y + s * 0.24, s, Math.max(1, s * 0.06)); },
-    // a wall block: front face of height o.h standing on the tile; o.p < 1 = it is still rising (the builder is working on it)
-    wall(ctx, x, y, s, o) {
-      const full = o.h != null ? o.h : s * 0.9, p = o.p == null ? 1 : o.p;
-      const hh = s + full;                       // face from the top of the wall down to the bottom of the tile
-      const h = hh * p;                          // the part built so far
-      ctx.save(); ctx.beginPath(); ctx.rect(x - 2, y + s - h - 2, s + 4, h + 4); ctx.clip();
-      rect(ctx, x, y - full, s, hh, C.wall, 0, 1.2);
-      ctx.fillStyle = shade(C.wall, 0.25); ctx.fillRect(x + 1, y - full + 1, s - 2, s * 0.28);            // the top of the wall
-      ctx.fillStyle = C.wall2; for (let yy = y - full + s * 0.5; yy < y + s - 2; yy += s * 0.5) ctx.fillRect(x + 1, yy, s - 2, 1); // brick rows
-      ctx.restore();
-    },
-    wall_low(ctx, x, y, s, o) { DEFAULT.wall(ctx, x, y, s, { h: s * 0.25, p: o.p }); },
-    window(ctx, x, y, s, o) {
-      DEFAULT.wall(ctx, x, y, s, o);
-      const full = o.h != null ? o.h : s * 0.9, p = o.p == null ? 1 : o.p; if (p < 0.99) return;
-      const wx = x + s * 0.18, wy = y - full + s * 0.4, ww = s * 0.64, wh = full + s * 0.2;
-      rect(ctx, wx, wy, ww, wh, C.frame, 1, 1); rect(ctx, wx + 1.5, wy + 1.5, ww - 3, wh - 3, o.lit ? '#ffe08a' : C.glass, 0, 0);
-      ctx.fillStyle = C.frame; ctx.fillRect(wx + ww / 2 - 0.6, wy + 1.5, 1.2, wh - 3); ctx.fillRect(wx + 1.5, wy + wh / 2 - 0.6, ww - 3, 1.2);
-    },
-    door(ctx, x, y, s, o) {
-      DEFAULT.wall(ctx, x, y, s, { h: s * 0.25, p: o.p });
-      if (o.p != null && o.p < 0.99) return;
-      rect(ctx, x + s * 0.12, y - s * 0.28, s * 0.76, s * 1.28, C.wood, 2, 1.2); circ(ctx, x + s * 0.74, y + s * 0.38, Math.max(1, s * 0.06), '#f6d56a', 0.8);
-    },
-    bed(ctx, x, y, s) { rect(ctx, x + s * 0.06, y - s * 0.32, s * 0.88, s * 0.34, shade(C.wood, -0.1), 2); rect(ctx, x + s * 0.06, y + s * 0.02, s * 0.88, s * 0.9, C.bed, 3); rect(ctx, x + s * 0.14, y + s * 0.08, s * 0.72, s * 0.24, C.sheet, 2, 1); rect(ctx, x + s * 0.06, y + s * 0.45, s * 0.88, s * 0.47, shade(C.bed, -0.12), 3); },
-    chair(ctx, x, y, s) { rect(ctx, x + s * 0.22, y + s * 0.5, s * 0.56, s * 0.42, C.wood, 2); rect(ctx, x + s * 0.22, y + s * 0.1, s * 0.56, s * 0.42, shade(C.wood, -0.15), 2); },
-    table(ctx, x, y, s) { rect(ctx, x + s * 0.06, y + s * 0.38, s * 0.88, s * 0.24, C.wood, 2); rect(ctx, x + s * 0.12, y + s * 0.6, s * 0.14, s * 0.34, shade(C.wood, -0.2), 1); rect(ctx, x + s * 0.74, y + s * 0.6, s * 0.14, s * 0.34, shade(C.wood, -0.2), 1); },
-    stove(ctx, x, y, s, o) { rect(ctx, x + s * 0.08, y - s * 0.2, s * 0.84, s * 1.1, '#555a64', 2); rect(ctx, x + s * 0.22, y + s * 0.28, s * 0.56, s * 0.38, '#2b2b30', 1, 1); circ(ctx, x + s * 0.5, y + s * 0.5, s * (0.11 + 0.02 * Math.sin((o.t || 0) * 9)), '#ff9a3c', 0.6); },
-    bookshelf(ctx, x, y, s) { rect(ctx, x + s * 0.04, y - s * 0.7, s * 0.92, s * 1.62, '#6b4527', 2); for (let r = 0; r < 3; r++) ['#d85a5a', '#5a8fd8', '#62b86c', '#e0b840', '#a45de0'].forEach((k, i) => { ctx.fillStyle = k; ctx.fillRect(x + s * 0.12 + i * s * 0.15, y - s * 0.6 + r * s * 0.5, s * 0.12, s * 0.4); }); },
-    plant(ctx, x, y, s) { rect(ctx, x + s * 0.3, y + s * 0.55, s * 0.4, s * 0.38, C.dirt, 1.5); for (let i = 0; i < 5; i++) { ctx.save(); ctx.translate(x + s * 0.5, y + s * 0.58); ctx.rotate(-1.0 + i * 0.5); ctx.beginPath(); ctx.ellipse(0, -s * 0.22, s * 0.1, s * 0.22, 0, 0, 7); ctx.fillStyle = C.leaf; ctx.fill(); L(ctx, 0.9); ctx.restore(); } },
-    rug(ctx, x, y, s) { ell(ctx, x + s / 2, y + s / 2, s * 0.46, s * 0.3, '#c24a8a', 1.2); ell(ctx, x + s / 2, y + s / 2, s * 0.28, s * 0.17, '#f0b6d8', 0); },
-    lamp(ctx, x, y, s) { rect(ctx, x + s * 0.46, y + s * 0.2, s * 0.08, s * 0.72, '#7b5b46', 0.5, 1); rect(ctx, x + s * 0.28, y - s * 0.25, s * 0.44, s * 0.5, '#ffd45e', 2); },
-    // the builder (hard hat); o.swing = 0..1 hammer arm while he works
-    builder(ctx, x, y, s, o) {
-      ell(ctx, x + s / 2, y + s * 0.96, s * 0.38, s * 0.12, 'rgba(0,40,0,0.22)', 0);
-      rect(ctx, x + s * 0.28, y + s * 0.62, s * 0.18, s * 0.34, '#4a3a38', 1.5); rect(ctx, x + s * 0.54, y + s * 0.62, s * 0.18, s * 0.34, '#4a3a38', 1.5);
-      rect(ctx, x + s * 0.2, y + s * 0.18, s * 0.6, s * 0.52, C.coat, 3);
-      const sw = Math.sin((o.t || 0) * 14) * (o.working ? 1 : 0.15);
-      ctx.save(); ctx.translate(x + s * 0.8, y + s * 0.3); ctx.rotate(-0.6 + sw * 0.9); rect(ctx, 0, -s * 0.05, s * 0.34, s * 0.1, '#8a5a32', 1, 0.8); rect(ctx, s * 0.26, -s * 0.14, s * 0.14, s * 0.28, '#9aa0aa', 1, 0.8); ctx.restore(); // hammer
-      circ(ctx, x + s / 2, y - s * 0.1, s * 0.34, C.skin, 1.2);
-      ell(ctx, x + s / 2, y - s * 0.3, s * 0.42, s * 0.14, C.hat, 1.2); ctx.beginPath(); ctx.arc(x + s / 2, y - s * 0.3, s * 0.3, Math.PI, 0); ctx.fillStyle = C.hat; ctx.fill(); L(ctx, 1.2);
-      circ(ctx, x + s * 0.4, y - s * 0.1, s * 0.04, '#2a2a2a', 0); circ(ctx, x + s * 0.6, y - s * 0.1, s * 0.04, '#2a2a2a', 0);
-    },
-  };
-
-  const api = { IDS, setTheme, loadTheme, themed, setSpriteImage, draw, shade, theme };
+  const api = { IDS, TILE, WALL_PX, LOW_PX, setTheme, loadTheme, themed, setSpriteImage, draw, shade, theme, sprite };
   if (typeof module !== 'undefined') module.exports = api; else root.Art = api;
 })(typeof window !== 'undefined' ? window : globalThis);

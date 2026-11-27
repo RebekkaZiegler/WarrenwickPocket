@@ -6,9 +6,9 @@ Every room needs a door; windows and decoration raise happiness.
 
 - **View:** Stardew-like (one perspective: front / slightly above), one-storey houses, cutaway rooms (front wall drawn low). Day / Dusk / Night buttons: windows throw beams into the room, lamps and stoves light it, windows of lit rooms glow.
 - **Building:** walls, windows and doors visibly RISE while the builder hammers (with dust); furniture is simply placed (small pop).
-- **Graphics are exchangeable:** every picture goes through `js/art.js`. Default = drawn with shapes in code (own work, license free). To use own or bought graphics make `themes/<name>/theme.json`
-  (`{"name":"x","sprites":{"bed":{"src":"bed.png","tiles":[1,2]}}}`; the picture stands on its tile, `tiles` = width/height in tiles) and open the game with `?theme=<name>`. Sprites the theme does not list stay default.
-  Ids: floor wall wall_low window door bed chair table stove bookshelf plant rug lamp builder grass. Check the licence of bought art (public repo!) before committing the files.
+- **Graphics are exchangeable:** every picture goes through `js/art.js`. Default = own PIXEL ART made in code (16 x 16 pixel tiles, whole-pixel scaling, dark outlines; own designs, license free). To use own or bought graphics make `themes/<name>/theme.json`
+  (`{"name":"x","sprites":{"bed":{"src":"bed.png","tiles":[1,1.4]}}}`; the picture stands on its tile, `tiles` = width/height in tiles) and open the game with `?theme=<name>`. Sprites the theme does not list stay default.
+  Ids: floor grass wall wall_low window window_low door bed chair table stove bookshelf plant rug lamp builder (one picture each; no animation frames for themes yet). Check the licence of bought art (public repo!) before committing the files.
 - **Stack:** plain JS PWA (no build step), like KnowledgeGarden. `node tools/serve.js` then open http://localhost:8123 .
 - **Tests:** `node tests/rooms.test.js`, `node tests/builder.test.js`; browser checks: `tests/shot.html#mid|day|night|theme` (screenshots), `tests/draw.html` (real pointer drawing).
 - **Install on Android:** publish with GitHub Pages (Settings > Pages), open the URL in Chrome > "Add to home screen". Not published yet.

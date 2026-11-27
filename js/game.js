@@ -2,8 +2,8 @@
 // closed spaces are rooms named by their furniture, windows and lamps matter at night. Stardew-like view: everything seen from the front / slightly above.
 // All pictures come from Art (js/art.js): default = drawn with shapes, exchangeable by a theme (?theme=name loads themes/name/theme.json).
 (function () {
-  const W = 16, H = 18;
-  const SAVE = 'warrenwick-pocket-v2';
+  const W = 12, H = 14;
+  const SAVE = 'warrenwick-pocket-v3';
   const TOOLS = [
     { id: 'wall', label: 'Wall', cell: { t: 'wall' } },
     { id: 'window', label: 'Window', cell: { t: 'window' } },
@@ -19,7 +19,7 @@
     { id: 'erase', label: 'Erase', cell: null },
   ];
   const TIMES = ['day', 'dusk', 'night'];
-  const WALL_H = 0.9; // wall height in tiles
+  const WALL_H = 14 / 16; // wall height in tiles (the art: 14 pixels above the tile)
 
   let st = load() || Builder.newState(W, H, 1);
   let tool = TOOLS[0], rooms = [], mode = 'day';
@@ -40,7 +40,8 @@
     cw = r.width; ch = r.height;
     canvas.width = Math.round(cw * dpr); canvas.height = Math.round(ch * dpr);
     ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
-    cs = Math.max(8, Math.floor(Math.min(cw / W, ch / (H + WALL_H))));
+    const k = Math.max(1, Math.floor(Math.min(cw / W, ch / (H + WALL_H)) / 16)); // whole pixels only: the pixel art stays sharp
+    cs = 16 * k;
     ox = Math.floor((cw - cs * W) / 2);
     oy = Math.floor((ch - cs * (H + WALL_H)) / 2 + cs * WALL_H);
   }
@@ -56,7 +57,7 @@
   function drawBlockAt(c, x, y, o) {
     const px = ox + x * cs, py = oy + y * cs;
     if (c.t === 'wall') Art.draw(ctx, wallId(x, y), px, py, cs, o);
-    else if (c.t === 'window') Art.draw(ctx, 'window', px, py, cs, o);
+    else if (c.t === 'window') Art.draw(ctx, low(x, y) ? 'window_low' : 'window', px, py, cs, o);
     else if (c.t === 'door') Art.draw(ctx, 'door', px, py, cs, o);
     else Art.draw(ctx, c.kind, px, py, cs, o);
   }
@@ -64,13 +65,13 @@
   let inRoom = new Set();
   function low(x, y) { return y > 0 && inRoom.has((y - 1) * W + x); }
   function wallId(x, y) { return low(x, y) ? 'wall_low' : 'wall'; }
-  function wallOpts(x, y, o) { return Object.assign({ h: (low(x, y) ? 0.25 : WALL_H) * cs }, o || {}); }
+  function wallOpts(x, y, o) { return Object.assign({}, o || {}); }
 
   function render() {
     clock += 0;
     ctx.fillStyle = '#1d2a22'; ctx.fillRect(0, 0, cw, ch);
     inRoom = roomCellSet();
-    for (let y = 0; y < H; y++) for (let x = 0; x < W; x++) Art.draw(ctx, inRoom.has(y * W + x) ? 'floor' : 'grass', ox + x * cs, oy + y * cs, cs);
+    for (let y = 0; y < H; y++) for (let x = 0; x < W; x++) Art.draw(ctx, inRoom.has(y * W + x) ? 'floor' : 'grass', ox + x * cs, oy + y * cs, cs, { v: (x * 7 + y * 13) % 11 === 0 ? 2 : (x + y * 3) % 2 });
     const w = st.work, b = st.builder;
     const lit = new Set(rooms.filter((r) => r.lit).flatMap((r) => r.cells.map(([x, y]) => y * W + x)));
     // everything in rows from the back to the front (so that the front hides the back)
@@ -91,7 +92,7 @@
         if (working && !w.erase && w.cell.t !== 'item') {
           // the wall rises while the builder works on it, with a little dust
           drawBlockAt(w.cell, x, y, wallOpts(x, y, { p: Math.max(0.05, w.p), t: clock }));
-          for (let k = 0; k < 4; k++) { const a = clock * 9 + k * 1.7; ctx.fillStyle = 'rgba(240,230,210,' + (0.6 - k * 0.12) + ')'; ctx.beginPath(); ctx.arc(ox + (x + 0.5) * cs + Math.cos(a) * cs * 0.4, oy + (y + 1) * cs - Math.abs(Math.sin(a * 1.3)) * cs * 0.3, cs * 0.07, 0, 7); ctx.fill(); }
+          for (let k = 0; k < 4; k++) { const a = clock * 9 + k * 1.7; const u = cs / 16; ctx.fillStyle = 'rgba(240,230,210,' + (0.85 - k * 0.15) + ')'; ctx.fillRect(Math.round(ox + (x + 0.5) * cs + Math.cos(a) * cs * 0.4), Math.round(oy + (y + 1) * cs - Math.abs(Math.sin(a * 1.3)) * cs * 0.3), Math.round(u * 2), Math.round(u * 2)); }
         }
         // the plan, not yet built (a ghost); furniture ghosts appear on the floor
         const p = fl().plan[i];
@@ -108,7 +109,8 @@
   function drawBuilder() {
     const b = st.builder, working = !!st.work;
     const bob = working ? 0 : Math.abs(Math.sin(clock * 10)) * cs * 0.05 * (Builder.pending(st).length ? 1 : 0);
-    Art.draw(ctx, 'builder', ox + (b.x + 0.5 - 0.5) * cs, oy + (b.y) * cs - bob, cs, { t: clock, working });
+    const frame = working ? (Math.floor(clock * 5) % 2 ? 2 : 1) : 0;
+    Art.draw(ctx, 'builder', Math.round(ox + b.x * cs), Math.round(oy + b.y * cs - bob), cs, { t: clock, frame });
   }
 
   function labels() {
@@ -224,6 +226,6 @@
   const themeName = new URLSearchParams(location.search).get('theme');
   if (themeName) Art.loadTheme('themes/' + themeName + '/theme.json').catch(() => { /* no such theme: default look */ });
   requestAnimationFrame(frame);
-  window.__game = { get st() { return st; }, setMode(m) { mode = m; }, setTool(id) { tool = TOOLS.find((t) => t.id === id); }, refresh, get clock() { return clock; }, advance(sec) { const n = Math.ceil(sec / 0.05); for (let i = 0; i < n; i++) { Builder.step(st, 0.05); clock += 0.05; for (const e of st.events) if (e.cell && e.cell.t === 'item') pops[e.i] = clock; st.events.length = 0; } refresh(); render(); } };
+  window.__game = { geometry() { return { cs, ox, oy }; }, get st() { return st; }, setMode(m) { mode = m; }, setTool(id) { tool = TOOLS.find((t) => t.id === id); }, refresh, get clock() { return clock; }, advance(sec) { const n = Math.ceil(sec / 0.05); for (let i = 0; i < n; i++) { Builder.step(st, 0.05); clock += 0.05; for (const e of st.events) if (e.cell && e.cell.t === 'item') pops[e.i] = clock; st.events.length = 0; } refresh(); render(); } };
   if ('serviceWorker' in navigator) navigator.serviceWorker.register('sw.js').catch(() => {});
 })();
