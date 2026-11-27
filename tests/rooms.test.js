@@ -77,7 +77,7 @@ console.log('RESULT: PASS');
   assert.deepStrictEqual(drawn[0].slice(5, 9), [10, 20 + 16 - 32, 16, 32], 'image stands on the bottom edge of its tile, 1 tile wide and 2 high');
   A.setSpriteImage('wall', { width: 16, height: 32 }, [1, 2]);
   drawn.length = 0; A.draw(ctx, 'wall', 10, 20, 16, { side: true });
-  assert.deepStrictEqual(drawn[0].slice(1, 9), [5, 0, 6, 16, 15, 20 - 26, 6, 16], 'a side wall is edge-on: only its top is seen, a 6 wide strip (middle of the tile) lifted by the wall height');
+  assert.deepStrictEqual(drawn[0].slice(1, 9), [0, 0, 16, 16, 10, 20 - 26, 16, 16], 'a side wall is edge-on: only its top is seen, a band as wide as the tile lifted by the wall height');
   drawn.length = 0; A.draw(ctx, 'wall', 10, 20, 16, { side: true, p: 0 });
   assert.strictEqual(drawn[0][6], 20, 'a side wall that has not risen yet lies on the ground');
   drawn.length = 0; A.draw(ctx, 'wall', 10, 20, 16, { side: true, p: 0.5 });

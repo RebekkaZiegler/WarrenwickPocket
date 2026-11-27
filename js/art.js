@@ -10,7 +10,7 @@
   const TILE = 16;           // pixels of the default art per tile
   const WALL_PX = 14;        // a tall wall is this many pixels higher than its tile
   const LOW_PX = 4;          // the low (cutaway) wall
-  const SIDE_X = 5, SIDE_W = 6, SIDE_LIFT = 26; // a side wall: columns 5..10 of 16; its top lies as high as the front wall is tall (the front sprite shows 26 pixels of face), so that it starts flush under the top of the back wall and ends flush at the top of the front wall
+  const SIDE_X = 0, SIDE_W = 16, SIDE_LIFT = 26; // a side wall: as wide as the tile; its top lies as high as the front wall is tall (the front sprite shows 26 pixels of face), so that it starts flush under the top of the back wall and ends flush at the top of the front wall
 
   function shade(hex, k) { const n = parseInt(hex.slice(1), 16), r = n >> 16, g = (n >> 8) & 255, b = n & 255; const f = (v) => Math.max(0, Math.min(255, Math.round(k > 0 ? v + (255 - v) * k : v * (1 + k)))); return '#' + ((1 << 24) | (f(r) << 16) | (f(g) << 8) | f(b)).toString(16).slice(1); }
 
@@ -138,9 +138,9 @@
     return mk(SIDE_W, 16, (r) => {
       r(0, 0, SIDE_W, 16, '#ddd0b4'); r(0, 0, 1, 16, '#efe6d0'); r(SIDE_W - 1, 0, 1, 16, '#9a8668'); r(SIDE_W - 2, 0, 1, 16, '#c4b392');
       r(1, 7, SIDE_W - 2, 1, '#bda889'); r(1, 15, SIDE_W - 2, 1, '#bda889');                                       // stone joints
-      if (kind === 'window') { r(1, 3, SIDE_W - 2, 10, '#5d3d24'); r(2, 4, SIDE_W - 4, 8, '#bfeaff'); r(2, 8, SIDE_W - 4, 4, '#7cc4ee'); }
-      if (kind === 'windowL') { r(1, 3, SIDE_W - 2, 10, '#5d3d24'); r(2, 4, SIDE_W - 4, 8, '#ffe58a'); r(2, 8, SIDE_W - 4, 4, '#ffd35a'); }
-      if (kind === 'door') { r(0, 0, SIDE_W, 16, '#4a2f1b'); r(1, 0, SIDE_W - 2, 16, WOOD.m); r(1, 0, 1, 16, WOOD.l); r(SIDE_W - 2, 0, 1, 16, WOOD.d); r(2, 7, 2, 2, '#f2c84b'); }
+      if (kind === 'window') { r(3, 3, SIDE_W - 6, 10, '#5d3d24'); r(4, 4, SIDE_W - 8, 8, '#bfeaff'); r(4, 8, SIDE_W - 8, 4, '#7cc4ee'); r(7, 4, 2, 8, '#5d3d24'); }
+      if (kind === 'windowL') { r(3, 3, SIDE_W - 6, 10, '#5d3d24'); r(4, 4, SIDE_W - 8, 8, '#ffe58a'); r(4, 8, SIDE_W - 8, 4, '#ffd35a'); r(7, 4, 2, 8, '#5d3d24'); }
+      if (kind === 'door') { r(2, 0, SIDE_W - 4, 16, '#4a2f1b'); r(3, 0, SIDE_W - 6, 16, WOOD.m); r(3, 0, 1, 16, WOOD.l); r(SIDE_W - 4, 0, 1, 16, WOOD.d); r(5, 7, 2, 2, '#f2c84b'); }
     });
   }
   // a bed is two tiles long (the head is drawn on the tile north of the one it stands on): headboard, two pillows, blanket, footboard
