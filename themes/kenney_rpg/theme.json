@@ -1,0 +1,21 @@
+{
+  "name": "kenney_rpg",
+  "credits": "Roguelike/RPG pack by Kenney (www.kenney.nl), CC0 1.0 (public domain), see License.txt. Tiles are cut from the original sheet roguelikeSheet_transparent.png.",
+  "sheet": { "src": "roguelikeSheet_transparent.png", "tile": 16, "margin": 1 },
+  "sprites": {
+    "grass":      { "cells": [[5, 0, 0]], "tiles": [1, 1] },
+    "floor":      { "cells": [[7, 4, 0]], "tiles": [1, 1] },
+    "wall":       { "cells": [[17, 16, 0], [17, 15, 1]], "tiles": [1, 2] },
+    "wall_low":   { "cells": [[17, 16, 0]], "tiles": [1, 1] },
+    "window":     { "cells": [[17, 16, 0], [17, 15, 1], [40, 0, 1]], "tiles": [1, 2] },
+    "window_low": { "cells": [[17, 16, 0], [40, 0, 0]], "tiles": [1, 1] },
+    "door":       { "cells": [[17, 16, 0], [32, 0, 0]], "tiles": [1, 1] },
+    "bed":        { "cells": [[15, 3, 0], [15, 4, 1]], "tiles": [1, 2] },
+    "chair":      { "cells": [[19, 2, 0]], "tiles": [1, 1] },
+    "table":      { "cells": [[19, 6, 0]], "tiles": [1, 1] },
+    "stove":      { "cells": [[13, 0, 0]], "tiles": [1, 1] },
+    "bookshelf":  { "cells": [[43, 12, 0], [43, 14, 1]], "tiles": [1, 2] },
+    "plant":      { "cells": [[29, 9, 0]], "tiles": [1, 1] },
+    "lamp":       { "cells": [[19, 7, 0]], "tiles": [1, 1] }
+  }
+}

@@ -205,6 +205,10 @@
       b.onclick = () => { mode = t; document.querySelectorAll('.timebtn').forEach((x) => x.classList.toggle('on', x === b)); };
       tm.appendChild(b);
     });
+    const LOOKS = ['', 'kenney_rpg'], LOOK_NAMES = ['Look: own', 'Look: Kenney'];
+    let lookI = Math.max(0, LOOKS.indexOf(new URLSearchParams(location.search).get('theme') || ''));
+    const lb = document.getElementById('look'); lb.textContent = LOOK_NAMES[lookI];
+    lb.onclick = () => { lookI = (lookI + 1) % LOOKS.length; lb.textContent = LOOK_NAMES[lookI]; if (LOOKS[lookI]) Art.loadTheme('themes/' + LOOKS[lookI] + '/theme.json').catch(() => {}); else Art.setTheme(null); };
     document.getElementById('reset').onclick = () => { if (confirm('Start a new house?')) { st = Builder.newState(W, H, 1); refresh(); } };
   }
 

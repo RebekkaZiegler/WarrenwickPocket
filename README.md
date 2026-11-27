@@ -14,3 +14,8 @@ Every room needs a door; windows and decoration raise happiness.
 - **Install on Android:** publish with GitHub Pages (Settings > Pages), open the URL in Chrome > "Add to home screen". Not published yet.
 - **Not decided yet:** which rooms/furniture each resident level wants (L1 bed ... ), library/restaurant need a work block + worker (a kitchen in a house is not a restaurant).
 - Related: the 3D game ColonySim/Warrenwick (private, uses third-party textures) has the same room idea in `scripts/rooms.gd`.
+
+## Looks (themes)
+- **own** (default): own pixel art made in code.
+- **kenney_rpg**: tiles cut from the CC0 *Roguelike/RPG pack* by Kenney (kenney.nl, CC0 1.0, `themes/kenney_rpg/License.txt`; credit is optional). The theme cuts tiles from the original sheet via `cells` ([column, row, tileY]).
+  It has no people, so the builder stays our own. Switch with the **Look** button in the game or `?theme=kenney_rpg`. A MurphysDad CC0 pack (itch.io) was found but not downloaded.

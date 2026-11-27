@@ -1,5 +1,6 @@
 <!DOCTYPE html><html><head><meta name="viewport" content="width=device-width,initial-scale=1"></head><body style="margin:0">
-<iframe id="f" src="../index.html" style="width:390px;height:760px;border:0"></iframe>
+<iframe id="f" style="width:390px;height:760px;border:0"></iframe>
+<script>document.getElementById("f").src = "../index.html" + location.search;</script>
 <script>
 // #mid = the builder is in the middle of a wall; #day / #night = finished house; #theme = finished house with an exchanged bed picture
 document.getElementById('f').onload = () => setTimeout(() => {

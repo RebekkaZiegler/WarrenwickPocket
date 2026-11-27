@@ -80,3 +80,16 @@ console.log('RESULT: PASS');
   assert.strictEqual(A.themed('bed'), null, 'switching the theme back restores the default');
 }
 console.log('RESULT: PASS (lamp, theme)');
+
+// a themed wall that is still rising shows only its lower part
+{
+  const A = require('../js/art.js');
+  A.setTheme(null);
+  A.setSpriteImage('wall', { width: 16, height: 32 }, [1, 2]);
+  const calls = [];
+  A.draw({ drawImage: (...a) => calls.push(a), imageSmoothingEnabled: true }, 'wall', 0, 0, 16, { p: 0.5 });
+  assert.strictEqual(calls.length, 1);
+  assert.deepStrictEqual(calls[0].slice(1, 5), [0, 16, 16, 16], 'only the lower half of the picture is cut out: x 0, y 16, 16 wide, 16 high');
+  A.setTheme(null);
+}
+console.log('RESULT: PASS (rising themed wall)');

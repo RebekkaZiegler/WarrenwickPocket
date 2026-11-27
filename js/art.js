@@ -16,16 +16,25 @@
   // ------------------------------------------------------------------ themes
   function setTheme(t) { theme.name = (t && t.name) || 'default'; theme.sprites = (t && t.sprites) || {}; }
   function themed(id) { const s = theme.sprites[id]; return s && s.img ? s : null; }
-  function loadTheme(url) { // browser only: reads theme.json and its pictures
+  function loadTheme(url) { // browser only: reads theme.json and its pictures (single images, or cells cut from one sheet)
     return fetch(url).then((r) => r.json()).then((j) => {
       const base = url.replace(/[^/]*$/, '');
-      const sprites = {};
-      return Promise.all(Object.keys(j.sprites || {}).map((id) => new Promise((res) => {
-        const img = new Image();
-        img.onload = () => { sprites[id] = { img, tiles: j.sprites[id].tiles || [1, 1] }; res(); };
-        img.onerror = () => res(); // a missing picture: that sprite stays in the default look
-        img.src = base + j.sprites[id].src;
-      }))).then(() => { setTheme({ name: j.name, sprites }); return theme.name; });
+      const load = (src) => new Promise((res) => { const img = new Image(); img.onload = () => res(img); img.onerror = () => res(null); img.src = base + src; });
+      const sheetP = j.sheet ? load(j.sheet.src) : Promise.resolve(null);
+      return sheetP.then((sheet) => {
+        const T = (j.sheet && j.sheet.tile) || 16, M = (j.sheet && j.sheet.margin) || 0, sprites = {};
+        return Promise.all(Object.keys(j.sprites || {}).map((id) => {
+          const d = j.sprites[id], tiles = d.tiles || [1, 1];
+          if (d.cells && sheet) { // [col, row, tileY (, tileX)] cut from the sheet and stacked
+            const c = document.createElement('canvas'); c.width = T * tiles[0]; c.height = T * tiles[1];
+            const g = c.getContext('2d'); g.imageSmoothingEnabled = false;
+            for (const [col, row, ty, tx] of d.cells) g.drawImage(sheet, col * (T + M), row * (T + M), T, T, (tx || 0) * T, ty * T, T, T);
+            sprites[id] = { img: c, tiles }; return null;
+          }
+          if (d.src) return load(d.src).then((img) => { if (img) sprites[id] = { img, tiles }; }); // a missing picture: that sprite stays in the default look
+          return null;
+        })).then(() => { setTheme({ name: j.name, sprites }); return theme.name; });
+      });
     });
   }
   function setSpriteImage(id, img, tiles) { theme.sprites[id] = { img, tiles: tiles || [1, 1] }; } // (for tests and tools)
@@ -248,7 +257,11 @@
     o = o || {};
     const th = themed(id);
     ctx.imageSmoothingEnabled = false;
-    if (th) { const w = th.tiles[0] * s, h = th.tiles[1] * s; ctx.drawImage(th.img, x + s / 2 - w / 2, y + s - h, w, h); return; }
+    if (th) { // (a rising wall shows only its lower part)
+      const w = th.tiles[0] * s, h = th.tiles[1] * s, ih = th.img.height, p = o.p == null ? 1 : Math.max(0, Math.min(1, o.p));
+      if (p >= 1) { ctx.drawImage(th.img, x + s / 2 - w / 2, y + s - h, w, h); return; }
+      const sh = Math.max(1, Math.round(ih * p)); ctx.drawImage(th.img, 0, ih - sh, th.img.width, sh, x + s / 2 - w / 2, y + s - h * sh / ih, w, h * sh / ih); return;
+    }
     const c = sprite(id, o);
     if (!c) return;
     const k = s / TILE, h = c.height * k;
