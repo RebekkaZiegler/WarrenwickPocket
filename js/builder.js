@@ -32,12 +32,23 @@
     return out;
   }
 
+  // where the builder stands for a job: NEXT to the block (in front of it, else beside it, else behind it), never on a wall, window or door
+  function standSpot(st, job) {
+    const fl = st.floors[job.f];
+    const solid = (x, y) => { const i = y * st.w + x; const c = fl.cells[i], p = fl.plan[i]; return (c && c.t !== 'item') || (p && p.t !== 'item'); };
+    for (const [dx, dy] of [[0, 1], [-1, 0], [1, 0], [0, -1], [0, 2], [0, -2]]) {
+      const x = job.x + dx, y = job.y + dy;
+      if (x >= 0 && y >= 0 && x < st.w && y < st.h && !solid(x, y)) return { x, y };
+    }
+    return { x: job.x, y: job.y };
+  }
+
   // the next job: on his own floor the nearest, else the nearest on another floor
   function nextJob(st) {
     const b = st.builder;
     let best = null, bd = Infinity;
     for (const p of pending(st)) {
-      const d = Math.hypot(p.x - b.x, p.y - b.y) + (p.f === b.f ? 0 : 100 + Math.abs(p.f - b.f) * 10);
+      const s = standSpot(st, p), d = Math.hypot(s.x - b.x, s.y - b.y) + (p.f === b.f ? 0 : 100 + Math.abs(p.f - b.f) * 10);
       if (d < bd) { bd = d; best = p; }
     }
     return best;
@@ -49,7 +60,7 @@
     const job = nextJob(st);
     if (!job) { b.timer = 0; st.work = null; return null; }
     if (job.f !== b.f) { b.f = job.f; } // (stairs are taken for granted in this proof of concept)
-    const dx = job.x - b.x, dy = job.y - b.y;
+    const spot = standSpot(st, job), dx = spot.x - b.x, dy = spot.y - b.y;
     const d = Math.hypot(dx, dy);
     if (d > REACH) {
       const k = Math.min(1, SPEED * dt / d);
@@ -57,6 +68,7 @@
       b.timer = 0; st.work = null;
       return job;
     }
+    b.x = spot.x; b.y = spot.y; // arrived: he stands exactly on his spot
     const fl = st.floors[job.f];
     const need = workTime(fl.plan[job.i]);
     b.timer += dt;
@@ -70,6 +82,6 @@
     return job;
   }
 
-  const api = { newState, draw, pending, nextJob, step, workTime, BUILD_TIME, FURNITURE_TIME };
+  const api = { standSpot, newState, draw, pending, nextJob, step, workTime, BUILD_TIME, FURNITURE_TIME };
   if (typeof module !== 'undefined') module.exports = api; else root.Builder = api;
 })(typeof window !== 'undefined' ? window : globalThis);

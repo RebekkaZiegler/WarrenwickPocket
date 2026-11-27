@@ -59,3 +59,18 @@ console.log('RESULT: PASS');
   assert.strictEqual(s2.work, null, 'no work left');
 }
 console.log('RESULT: PASS (animation)');
+
+// the builder stands NEXT to the block he works on, never on a wall / window / door (he must not float on top of the walls)
+{
+  const B = require('../js/builder.js');
+  const st = B.newState(12, 14, 1);
+  for (let x = 2; x <= 8; x++) for (let y = 3; y <= 9; y++) if (x === 2 || x === 8 || y === 3 || y === 9) B.draw(st, 0, x, y, { t: 'wall' });
+  B.draw(st, 0, 5, 9, { t: 'door' }); B.draw(st, 0, 4, 6, { t: 'item', kind: 'bed' }); B.draw(st, 0, 5, 8, { t: 'item', kind: 'stove' });
+  const solid = (x, y) => { const c = st.floors[0].cells[y * 12 + x], p = st.floors[0].plan[y * 12 + x]; return (c && c.t !== 'item') || (p && p.t !== 'item'); };
+  let n = 0, onWall = 0;
+  while (B.pending(st).length && n++ < 20000) { B.step(st, 0.05); if (st.work && solid(Math.round(st.builder.x), Math.round(st.builder.y))) onWall++; }
+  assert.strictEqual(B.pending(st).length, 0, 'everything is built');
+  assert.strictEqual(onWall, 0, 'while working he never stands on a wall block');
+  assert.ok(!solid(Math.round(st.builder.x), Math.round(st.builder.y)), 'at rest he stands on free ground');
+  console.log('RESULT: PASS (builder stands beside the block)');
+}

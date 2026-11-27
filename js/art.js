@@ -10,7 +10,6 @@
   const TILE = 16;           // pixels of the default art per tile
   const WALL_PX = 14;        // a tall wall is this many pixels higher than its tile
   const LOW_PX = 4;          // the low (cutaway) wall
-  const SIDE_X = 0, SIDE_W = 16; // a left/right wall is seen edge-on: only its top, a band as wide as the tile, on its own tile (like walls in Stardew Valley / Necesse)
 
   function shade(hex, k) { const n = parseInt(hex.slice(1), 16), r = n >> 16, g = (n >> 8) & 255, b = n & 255; const f = (v) => Math.max(0, Math.min(255, Math.round(k > 0 ? v + (255 - v) * k : v * (1 + k)))); return '#' + ((1 << 24) | (f(r) << 16) | (f(g) << 8) | f(b)).toString(16).slice(1); }
 
@@ -132,16 +131,23 @@
     return c;
   }
 
-  // A left/right wall seen from the front is edge-on: its side faces are not visible, only the top of the wall, a band on its own tile. Run cell by cell it forms one continuous
-  // line from the base of the back wall to the front wall. SIDE_W wide, 16 high. kind: wall | window (glass) | windowL (lit) | door
-  function sideStrip(kind) {
-    return mk(SIDE_W, 16, (r) => {
-      r(0, 0, SIDE_W, 16, '#cdbd9c'); r(0, 0, 2, 16, '#e6dcc3'); r(SIDE_W - 2, 0, 2, 16, '#8c7960'); r(SIDE_W - 3, 0, 1, 16, '#b3a283'); // top of the wall: lit left edge, dark right edge
-      r(2, 0, SIDE_W - 5, 1, '#bba98a'); r(2, 7, SIDE_W - 5, 1, '#bba98a'); r(2, 8, SIDE_W - 5, 1, '#d9ccb0'); r(2, 15, SIDE_W - 5, 1, '#bba98a'); // stone joints
-      if (kind === 'window') { r(3, 3, SIDE_W - 6, 10, '#5d3d24'); r(4, 4, SIDE_W - 8, 8, '#bfeaff'); r(4, 8, SIDE_W - 8, 4, '#7cc4ee'); r(7, 4, 2, 8, '#5d3d24'); }
-      if (kind === 'windowL') { r(3, 3, SIDE_W - 6, 10, '#5d3d24'); r(4, 4, SIDE_W - 8, 8, '#ffe58a'); r(4, 8, SIDE_W - 8, 4, '#ffd35a'); r(7, 4, 2, 8, '#5d3d24'); }
-      if (kind === 'door') { r(2, 0, SIDE_W - 4, 16, '#4a2f1b'); r(3, 0, SIDE_W - 6, 16, WOOD.m); r(3, 0, 1, 16, WOOD.l); r(SIDE_W - 4, 0, 1, 16, WOOD.d); r(5, 7, 2, 2, '#f2c84b'); }
-    });
+  // A left/right wall: the inside face of the wall is seen (darker than the front walls, which face the light), narrower windows and doorways because they are
+  // seen at a slant. The tall picture stacks cell after cell into one tall wall; only the first cell has a cap (cap = nothing solid north of it).
+  function sideFace(kind, cap) {
+    const c = document.createElement('canvas'); c.width = 16; c.height = 30;
+    const g = c.getContext('2d'), r = (x, y, w, h, col) => { g.fillStyle = col; g.fillRect(x, y, w, h); };
+    g.drawImage(brickWall(cap ? 30 : 34), 0, cap ? 0 : -4);
+    r(0, 0, 16, 30, 'rgba(40,30,70,0.24)');                                           // in the shade
+    r(0, 0, 2, 30, 'rgba(255,240,210,0.18)'); r(14, 0, 2, 30, 'rgba(20,10,30,0.25)');  // the corner towards the room is lit, the far one dark
+    if (kind === 'window' || kind === 'windowL') {
+      const sky = kind === 'windowL' ? ['#ffe58a', '#ffd35a'] : ['#a8d6ee', '#6aaed8'];
+      r(4, 2, 8, 13, '#4a2f1b'); r(5, 3, 6, 11, sky[0]); r(5, 8, 6, 6, sky[1]); r(7, 3, 2, 11, '#4a2f1b'); r(3, 15, 10, 1, '#cdbd9c'); // narrow window (the part of the tile that stays visible: the next cell covers the lower 14 pixels)
+    }
+    if (kind === 'door') {
+      r(3, 0, 10, 1, '#8c7960'); r(4, 1, 8, 15, '#2a1c14'); r(4, 1, 8, 1, '#17100b');                  // the doorway (dark), lintel
+      r(3, 1, 2, 15, WOOD.m); r(3, 1, 1, 15, WOOD.l); r(5, 8, 1, 2, '#f2c84b');                       // the door leaf, swung open
+    }
+    return c;
   }
   // a bed is two tiles long (the head is drawn on the tile north of the one it stands on): headboard, two pillows, blanket, footboard
   function bedSprite() {
@@ -184,15 +190,18 @@
       r(6, 2, 4, 2, '#f4f0e6'); r(6, 3, 4, 1, '#bdb8a8'); r(7, 1, 2, 1, '#e8a23a');                                    // a bowl with something in it
     }), OL);
   }
+  // a kitchen range: enamel body, hob with two burners and a pot, knobs, oven door with a window (and a glowing fire inside)
   function stoveSprite(frame) {
-    return outline(mk(16, 26, (r) => {
-      r(6, 0, 4, 9, '#7d828c'); r(6, 0, 1, 9, '#a3a8b2'); r(5, 7, 6, 2, '#5c6068');                             // chimney pipe
-      r(2, 9, 12, 14, '#4a4e58'); r(2, 9, 12, 2, '#7a7f8a'); r(2, 9, 12, 1, '#9fa4af'); r(2, 22, 12, 1, '#2f323a'); // body with a lit top plate
-      r(3, 12, 1, 10, '#5d626d');
-      r(4, 13, 8, 8, '#25262c'); r(4, 13, 8, 1, '#17181c');                                                      // fire door opening
-      const f = frame % 2 ? [[7, 17, 2, 3], [6, 18, 1, 2], [9, 18, 1, 1]] : [[7, 16, 2, 4], [6, 18, 1, 2], [9, 17, 1, 2]];
-      for (const [x, y, w, h] of f) r(x, y, w, h, '#ff8a2a'); r(7, 18, 2, 2, '#ffe070'); r(8, 19, 1, 1, '#ffffff'); // flames
-      r(11, 12, 2, 1, '#9fa4af'); r(3, 23, 2, 2, '#2f323a'); r(11, 23, 2, 2, '#2f323a');                          // handle, feet
+    return outline(mk(16, 21, (r) => {
+      r(1, 8, 14, 12, '#e9e5da'); r(1, 8, 14, 1, '#ffffff'); r(1, 19, 14, 1, '#b5b0a2'); r(14, 9, 1, 10, '#cfcabb'); r(1, 9, 1, 10, '#f6f3ea'); // enamel body
+      r(1, 4, 14, 5, '#3c4048'); r(1, 4, 14, 1, '#6a707a'); r(1, 8, 14, 1, '#25272c');                                                       // hob plate
+      r(2, 5, 5, 3, '#1e2024'); r(3, 6, 3, 1, '#8a3a2a'); r(9, 5, 5, 3, '#1e2024'); r(10, 6, 3, 1, '#c0502a');                                // burners
+      r(9, 1, 5, 4, '#8a8f98'); r(9, 1, 5, 1, '#c9ced6'); r(14, 2, 1, 1, '#5c6068'); r(8, 2, 1, 1, '#5c6068');                                 // pot with lid and handles
+      if (frame % 2) { r(11, 0, 1, 1, '#ffffff'); } else { r(10, 0, 1, 1, '#ffffff'); }                                                      // steam
+      r(3, 10, 2, 2, '#8a8f98'); r(7, 10, 2, 2, '#8a8f98'); r(11, 10, 2, 2, '#8a8f98'); r(3, 10, 2, 1, '#c9ced6'); r(7, 10, 2, 1, '#c9ced6'); r(11, 10, 2, 1, '#c9ced6'); // knobs
+      r(3, 13, 10, 6, '#9fa4af'); r(4, 14, 8, 4, '#1b1d22'); r(4, 14, 8, 1, '#0e0f12');                                                       // oven door with window
+      r(5, 16, 6, 2, frame % 2 ? '#ff9a3a' : '#ff7a2a'); r(6, 17, 4, 1, '#ffe070');                                                           // fire inside
+      r(3, 12, 10, 1, '#c9ced6'); r(2, 20, 2, 1, '#6a6558'); r(12, 20, 2, 1, '#6a6558');                                                      // handle bar, feet
     }), OL);
   }
   function bookshelfSprite() {
@@ -260,7 +269,7 @@
     if (cache[key]) return cache[key];
     let c = null;
     switch (id) {
-      case 'side_wall': case 'side_window': case 'side_windowL': case 'side_door': c = sideStrip(id.slice(5)); break;
+      case 'side_wall': case 'side_wallC': case 'side_window': case 'side_windowC': case 'side_windowL': case 'side_windowLC': case 'side_door': c = sideFace(id.slice(5).replace(/C$/, ''), /C$/.test(id)); break;
       case 'grass': c = grassTile(((o.v || 0) % 3 + 3) % 3); break;
       case 'floor': c = floorTile(); break;
       case 'wall': c = brickWall(TILE + WALL_PX); break;
@@ -288,13 +297,8 @@
     const th = themed(id);
     ctx.imageSmoothingEnabled = false;
     const p = o.p == null ? 1 : Math.max(0, Math.min(1, o.p));
-    if (o.side && (id === 'wall' || id === 'wall_low' || id === 'window' || id === 'window_low' || id === 'door')) { // a left/right wall: see below
-      const kind = id === 'door' ? 'door' : id.indexOf('window') === 0 ? (o.lit ? 'windowL' : 'window') : 'wall';
-      const k = s / TILE, dx = x + s * SIDE_X / 16, dw = s * SIDE_W / 16, dy = y; // the band lies on its own tile; while the wall is rising it fades in
-      const ga = ctx.globalAlpha; ctx.globalAlpha = (ga == null ? 1 : ga) * p;
-      if (th) { const T = th.img.height / th.tiles[1]; ctx.drawImage(th.img, th.img.width * SIDE_X / 16, 0, th.img.width * SIDE_W / 16, T, dx, dy, dw, s); }
-      else ctx.drawImage(sprite('side_' + kind), dx, dy, dw, s);
-      ctx.globalAlpha = ga; return;
+    if (o.side && !th && (id === 'wall' || id === 'wall_low' || id === 'window' || id === 'window_low' || id === 'door')) { // a left/right wall: its own pictures
+      id = 'side_' + (id === 'door' ? 'door' : id.indexOf('window') === 0 ? (o.lit ? 'windowL' : 'window') : 'wall') + (o.cap && id !== 'door' ? 'C' : '');
     }
     if (th) { // (a rising wall shows only its lower part)
       const w = th.tiles[0] * s, h = th.tiles[1] * s, ih = th.img.height, iw = th.img.width;

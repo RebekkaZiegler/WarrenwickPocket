@@ -77,8 +77,7 @@ console.log('RESULT: PASS');
   assert.deepStrictEqual(drawn[0].slice(5, 9), [10, 20 + 16 - 32, 16, 32], 'image stands on the bottom edge of its tile, 1 tile wide and 2 high');
   A.setSpriteImage('wall', { width: 16, height: 32 }, [1, 2]);
   drawn.length = 0; A.draw(ctx, 'wall', 10, 20, 16, { side: true });
-  assert.deepStrictEqual(drawn[0].slice(1, 9), [0, 0, 16, 16, 10, 20, 16, 16], 'a side wall is edge-on: only its top is seen, a band as wide as the tile on its own tile');
-  { const alphas = []; const c2 = { globalAlpha: 1, drawImage: () => alphas.push(c2.globalAlpha) }; A.draw(c2, 'wall', 10, 20, 16, { side: true, p: 0.5 }); assert.deepStrictEqual(alphas, [0.5], 'a side wall that is still rising fades in'); assert.strictEqual(c2.globalAlpha, 1, 'the alpha is put back'); }
+  assert.deepStrictEqual(drawn[0].slice(5, 9), [10, 20 + 16 - 32, 16, 32], 'a themed wall has no side picture: it is drawn as it is');
   assert.strictEqual(A.themed('table'), null, 'sprites the theme does not know stay default');
   A.setTheme(null);
   assert.strictEqual(A.themed('bed'), null, 'switching the theme back restores the default');

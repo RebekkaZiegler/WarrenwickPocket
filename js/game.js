@@ -69,8 +69,7 @@
     const px = ox + x * cs, py = oy + y * cs;
     if (c.t === 'wall' || c.t === 'window' || c.t === 'door') {
       const side = isSide(x, y);
-      if (side && !(o && o.pass)) return; // side walls are drawn first (sideLayer), so that the back and front walls cover their ends
-      o = Object.assign({}, o, { side });
+      o = Object.assign({}, o, { side, cap: !solidAt(x, y - 1) });
     }
     if (c.t === 'wall') Art.draw(ctx, wallId(x, y), px, py, cs, o);
     else if (c.t === 'window') Art.draw(ctx, low(x, y) ? 'window_low' : 'window', px, py, cs, o);
@@ -89,21 +88,10 @@
     inRoom = roomCellSet();
     for (let y = 0; y < H; y++) for (let x = 0; x < W; x++) {
       Art.draw(ctx, inRoom.has(y * W + x) ? 'floor' : 'grass', ox + x * cs, oy + y * cs, cs, { v: (x * 7 + y * 13) % 11 === 0 ? 2 : (x + y * 3) % 2 });
-      if (solidAt(x, y) && isSide(x, y)) { // the floor reaches under the narrow side wall, on the side of the room
-        for (const [dx, half] of [[-1, 0], [1, 1]]) if (inRoom.has(y * W + x + dx)) { ctx.save(); ctx.beginPath(); ctx.rect(ox + x * cs + half * cs / 2, oy + y * cs, cs / 2, cs); ctx.clip(); Art.draw(ctx, 'floor', ox + x * cs, oy + y * cs, cs, {}); ctx.restore(); }
-      }
     }
     const w = st.work, b = st.builder;
     const night = darkness(hour) > 0.45;
     const lit = new Set(rooms.filter((r) => r.lit).flatMap((r) => r.cells.map(([x, y]) => y * W + x)));
-    for (let y = 0; y < H; y++) for (let x = 0; x < W; x++) { // the side walls first: built, rising and planned
-      if (!(solidAt(x, y) && isSide(x, y))) continue;
-      const i = y * W + x, c = fl().cells[i], p = fl().plan[i], working = w && w.i === i;
-      const o = { t: clock, pass: true, lit: night && [[0, 1], [1, 0], [-1, 0]].some(([dx, dy]) => lit.has((y + dy) * W + x + dx)) };
-      if (working && !w.erase && w.cell.t !== 'item') drawBlockAt(w.cell, x, y, Object.assign(o, { p: Math.max(0.05, w.p) }));
-      else if (c && c.t !== 'item' && !(working && w.erase)) drawBlockAt(c, x, y, o);
-      else if (p && p.t !== 'item') { ctx.globalAlpha = 0.4; drawBlockAt(p, x, y, o); ctx.globalAlpha = 1; }
-    }
     // everything in rows from the back to the front (so that the front hides the back)
     for (let y = 0; y < H; y++) {
       for (let x = 0; x < W; x++) {
@@ -138,6 +126,7 @@
 
   function drawBuilder() {
     const b = st.builder, working = !!st.work;
+    ctx.fillStyle = 'rgba(30,20,10,0.3)'; ctx.beginPath(); ctx.ellipse(ox + (b.x + 0.5) * cs, oy + (b.y + 0.93) * cs, cs * 0.3, cs * 0.1, 0, 0, 7); ctx.fill(); // shadow: he stands on the ground
     const bob = working ? 0 : Math.abs(Math.sin(clock * 10)) * cs * 0.05 * (Builder.pending(st).length ? 1 : 0);
     const frame = working ? (Math.floor(clock * 5) % 2 ? 2 : 1) : 0;
     Art.draw(ctx, 'builder', Math.round(ox + b.x * cs), Math.round(oy + b.y * cs - bob), cs, { t: clock, frame });
