@@ -57,7 +57,8 @@
 
   // a wall of a vertical run (something solid north or south, nothing east or west) is seen edge-on: a narrow strip
   const solidAt = (x, y) => { if (x < 0 || y < 0 || x >= W || y >= H) return false; const i = y * W + x; return isWallish(fl().cells[i]) || isWallish(fl().plan[i]); };
-  function isSide(x, y) { return !solidAt(x - 1, y) && !solidAt(x + 1, y) && (solidAt(x, y - 1) || solidAt(x, y + 1)); }
+  // (a wall piece with nothing solid south of it is the end of a run: its end face is seen from the front, like any front wall, e.g. at a passage)
+  function isSide(x, y) { return !solidAt(x - 1, y) && !solidAt(x + 1, y) && solidAt(x, y + 1); }
   // a chair turns to the table next to it, or away from the wall it stands at
   function faceOf(x, y) {
     const t = (xx, yy) => { const c = cellAt(xx, yy); return c && c.t === 'item' && c.kind === 'table'; };
@@ -285,6 +286,6 @@
   const themeName = new URLSearchParams(location.search).get('theme');
   if (themeName) Art.loadTheme('themes/' + themeName + '/theme.json').catch(() => { /* no such theme: default look */ });
   requestAnimationFrame(frame);
-  window.__game = { geometry() { return { cs, ox, oy }; }, get st() { return st; }, setMode(m) { setHour(PRESET[m]); }, setHour, get hour() { return hour; }, shadeOf, darkness, sunBeam, setTool(id) { tool = TOOLS.find((t) => t.id === id); }, refresh, get clock() { return clock; }, advance(sec) { const n = Math.ceil(sec / 0.05); for (let i = 0; i < n; i++) { Builder.step(st, 0.05); clock += 0.05; for (const e of st.events) if (e.cell && e.cell.t === 'item') pops[e.i] = clock; st.events.length = 0; } refresh(); render(); } };
+  window.__game = { geometry() { return { cs, ox, oy }; }, get st() { return st; }, setMode(m) { setHour(PRESET[m]); }, setHour, get hour() { return hour; }, shadeOf, isSide, darkness, sunBeam, setTool(id) { tool = TOOLS.find((t) => t.id === id); }, refresh, get clock() { return clock; }, advance(sec) { const n = Math.ceil(sec / 0.05); for (let i = 0; i < n; i++) { Builder.step(st, 0.05); clock += 0.05; for (const e of st.events) if (e.cell && e.cell.t === 'item') pops[e.i] = clock; st.events.length = 0; } refresh(); render(); } };
   if ('serviceWorker' in navigator) navigator.serviceWorker.register('sw.js').catch(() => {});
 })();
