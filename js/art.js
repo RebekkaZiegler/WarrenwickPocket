@@ -132,6 +132,17 @@
     return c;
   }
 
+  // A left/right wall seen from the front is edge-on: its side faces are not visible, one only sees the top of the wall, a narrow strip lifted by the
+  // wall height. Stacked cell by cell the strips form one continuous line. SIDE_W wide, 16 high. kind: wall | window (glass) | windowL (lit) | door
+  function sideStrip(kind) {
+    return mk(SIDE_W, 16, (r) => {
+      r(0, 0, SIDE_W, 16, '#ddd0b4'); r(0, 0, 1, 16, '#efe6d0'); r(SIDE_W - 1, 0, 1, 16, '#9a8668'); r(SIDE_W - 2, 0, 1, 16, '#c4b392');
+      r(1, 7, SIDE_W - 2, 1, '#bda889'); r(1, 15, SIDE_W - 2, 1, '#bda889');                                       // stone joints
+      if (kind === 'window') { r(1, 3, SIDE_W - 2, 10, '#5d3d24'); r(2, 4, SIDE_W - 4, 8, '#bfeaff'); r(2, 8, SIDE_W - 4, 4, '#7cc4ee'); }
+      if (kind === 'windowL') { r(1, 3, SIDE_W - 2, 10, '#5d3d24'); r(2, 4, SIDE_W - 4, 8, '#ffe58a'); r(2, 8, SIDE_W - 4, 4, '#ffd35a'); }
+      if (kind === 'door') { r(0, 0, SIDE_W, 16, '#4a2f1b'); r(1, 0, SIDE_W - 2, 16, WOOD.m); r(1, 0, 1, 16, WOOD.l); r(SIDE_W - 2, 0, 1, 16, WOOD.d); r(2, 7, 2, 2, '#f2c84b'); }
+    });
+  }
   // a bed is two tiles long (the head is drawn on the tile north of the one it stands on): headboard, two pillows, blanket, footboard
   function bedSprite() {
     return outline(mk(16, 37, (r) => {
@@ -249,6 +260,7 @@
     if (cache[key]) return cache[key];
     let c = null;
     switch (id) {
+      case 'side_wall': case 'side_window': case 'side_windowL': case 'side_door': c = sideStrip(id.slice(5)); break;
       case 'grass': c = grassTile(((o.v || 0) % 3 + 3) % 3); break;
       case 'floor': c = floorTile(); break;
       case 'wall': c = brickWall(TILE + WALL_PX); break;
@@ -275,20 +287,23 @@
     o = o || {};
     const th = themed(id);
     ctx.imageSmoothingEnabled = false;
-    // o.side: a wall seen edge-on (a left/right wall of a house): only the middle SIDE_W of 16 columns of the front picture, as a narrow strip
-    const f0 = o.side ? SIDE_X / 16 : 0, fw = o.side ? SIDE_W / 16 : 1;
+    const p = o.p == null ? 1 : Math.max(0, Math.min(1, o.p));
+    if (o.side && (id === 'wall' || id === 'wall_low' || id === 'window' || id === 'window_low' || id === 'door')) { // a left/right wall: see below
+      const kind = id === 'door' ? 'door' : id.indexOf('window') === 0 ? (o.lit ? 'windowL' : 'window') : 'wall';
+      const k = s / TILE, dx = x + s * SIDE_X / 16, dw = s * SIDE_W / 16, dy = y - WALL_PX * k * p; // the top rises with the wall: p = 1 -> WALL_PX pixels higher
+      if (th) { const T = th.img.height / th.tiles[1]; ctx.drawImage(th.img, th.img.width * SIDE_X / 16, 0, th.img.width * SIDE_W / 16, T, dx, dy, dw, s); return; }
+      ctx.drawImage(sprite('side_' + kind), dx, dy, dw, s); return;
+    }
     if (th) { // (a rising wall shows only its lower part)
-      const w = th.tiles[0] * s, h = th.tiles[1] * s, ih = th.img.height, iw = th.img.width, p = o.p == null ? 1 : Math.max(0, Math.min(1, o.p));
-      const sx = iw * f0, sw = iw * fw, dw = w * fw, dx = x + s / 2 - w / 2 + w * f0;
+      const w = th.tiles[0] * s, h = th.tiles[1] * s, ih = th.img.height, iw = th.img.width;
       const sh = p >= 1 ? ih : Math.max(1, Math.round(ih * p));
-      ctx.drawImage(th.img, sx, ih - sh, sw, sh, dx, y + s - h * sh / ih, dw, h * sh / ih); return;
+      ctx.drawImage(th.img, 0, ih - sh, iw, sh, x + s / 2 - w / 2, y + s - h * sh / ih, w, h * sh / ih); return;
     }
     const c = sprite(id, o);
     if (!c) return;
     const k = s / TILE;
-    const p = o.p == null ? 1 : Math.max(0, Math.min(1, o.p));
     const sh = p >= 1 ? c.height : Math.max(1, Math.round(c.height * p)); // the wall rises: only the lower part is there
-    ctx.drawImage(c, c.width * f0, c.height - sh, c.width * fw, sh, x + s * f0, y + s - sh * k, s * fw, sh * k);
+    ctx.drawImage(c, 0, c.height - sh, c.width, sh, x, y + s - sh * k, s, sh * k);
   }
 
   const api = { IDS, TILE, WALL_PX, LOW_PX, setTheme, loadTheme, themed, setSpriteImage, draw, shade, theme, sprite };
