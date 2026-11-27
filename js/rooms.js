@@ -50,15 +50,50 @@
         if (open) continue;
         const deco = DECO.reduce((n, k) => n + (items[k] || 0), 0);
         const lit = !!(items.lamp || items.stove); // a lamp or a fire lights the room at night
+        const kind = kindOf(items);
+        const zones = floor.zones || {};
+        let zone = null; for (const [x, y] of cells) if (zones[y * w + x]) { zone = zones[y * w + x]; break; }
+        if (!zone) zone = kind === 'bedroom' ? 'private' : 'public'; // without a choice a bedroom is private, everything else public
         rooms.push({
-          cells, items, kind: kindOf(items),
+          cells, items, kind, zone, doorCells: [...doors],
           doors: doors.size, windows: windows.size, deco,
           needsDoor: doors.size === 0, lit,
           happiness: windows.size + deco,
+          guestOk: false,
         });
       }
     }
+    markGuestAccess(floor, rooms);
     return rooms;
+  }
+
+  // Guests come in through a door to the outside and may walk through PUBLIC rooms only (doors lead from room to room).
+  // A public room that can only be reached through a private one is closed to guests too.
+  function markGuestAccess(floor, rooms) {
+    const { w } = floor;
+    const byCell = new Map();
+    rooms.forEach((r, i) => r.cells.forEach(([x, y]) => byCell.set(y * w + x, i)));
+    const roomsAtDoor = (key) => {
+      const [dx, dy] = key.split(',').map(Number); const set = new Set(); let outside = false;
+      for (const [ax, ay] of [[1, 0], [-1, 0], [0, 1], [0, -1]]) {
+        const nx = dx + ax, ny = dy + ay;
+        if (nx < 0 || ny < 0 || nx >= floor.w || ny >= floor.h) { outside = true; continue; }
+        const n = cellAt(floor, nx, ny);
+        if (n && n.t !== 'item') continue; // wall / window / door
+        if (byCell.has(ny * w + nx)) set.add(byCell.get(ny * w + nx)); else outside = true;
+      }
+      return { set, outside };
+    };
+    const queue = [];
+    rooms.forEach((r, i) => {
+      if (r.zone === 'public' && r.doorCells.some((d) => roomsAtDoor(d).outside)) { r.guestOk = true; queue.push(i); }
+    });
+    while (queue.length) {
+      const r = rooms[queue.pop()];
+      for (const d of r.doorCells) for (const j of roomsAtDoor(d).set) {
+        if (!rooms[j].guestOk && rooms[j].zone === 'public') { rooms[j].guestOk = true; queue.push(j); }
+      }
+    }
   }
 
   const api = { FURNITURE, DECO, findRooms, kindOf, cellAt };

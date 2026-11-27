@@ -17,6 +17,7 @@
     { id: 'rug', label: 'Rug', cell: { t: 'item', kind: 'rug' } },
     { id: 'lamp', label: 'Lamp', cell: { t: 'item', kind: 'lamp' } },
     { id: 'erase', label: 'Erase', cell: null },
+    { id: 'zone', label: 'Zone', cell: null, zone: true }, // tap a room: public (guests may enter) <-> private (residents only)
   ];
   const TIMES = ['day', 'dusk', 'night'];
   const WALL_H = 14 / 16; // wall height in tiles (the art: 14 pixels above the tile)
@@ -129,6 +130,10 @@
       if (Math.floor(b.y + 0.5) === y || (y === H - 1 && b.y >= H - 0.5)) drawBuilder();
     }
     lighting();
+    if (tool.zone) for (const rm of rooms) { // zone tool: private rooms purple, public ones green
+      ctx.fillStyle = rm.zone === 'private' ? 'rgba(150,70,200,0.32)' : 'rgba(70,190,110,0.25)';
+      for (const [x, y] of rm.cells) ctx.fillRect(ox + x * cs, oy + y * cs, cs, cs);
+    }
     labels();
   }
 
@@ -145,7 +150,7 @@
     for (const rm of rooms) {
       let sx = 0, sy = 0; for (const [x, y] of rm.cells) { sx += x; sy += y; }
       const cx = ox + (sx / rm.cells.length + 0.5) * cs, cy = oy + (sy / rm.cells.length + 0.5) * cs - cs * 0.5;
-      const text = rm.needsDoor ? 'needs a door!' : rm.kind;
+      const text = rm.needsDoor ? 'needs a door!' : rm.kind + (rm.zone === 'private' ? ' (private)' : '');
       ctx.font = 'bold ' + Math.max(10, cs * 0.45) + 'px sans-serif';
       const tw = ctx.measureText(text).width + 10;
       ctx.fillStyle = rm.needsDoor ? 'rgba(176,0,32,0.85)' : 'rgba(30,30,30,0.6)';
@@ -214,7 +219,7 @@
   function refresh() {
     sanitize();
     rooms = Rooms.findRooms(fl());
-    const lines = rooms.map((rm) => rm.kind + (rm.needsDoor ? ' (needs a door)' : '') + ': doors ' + rm.doors + ', windows ' + rm.windows + ', decoration ' + rm.deco + (rm.lit ? ', lit at night' : ', dark at night') + ' = happiness ' + rm.happiness);
+    const lines = rooms.map((rm) => rm.kind + (rm.zone === 'private' ? ' [private: residents only]' : rm.guestOk ? ' [public: guests welcome]' : ' [public, but guests cannot get in]') + (rm.needsDoor ? ' (needs a door)' : '') + ': doors ' + rm.doors + ', windows ' + rm.windows + ', decoration ' + rm.deco + (rm.lit ? ', lit at night' : ', dark at night') + ' = happiness ' + rm.happiness);
     const pend = Builder.pending(st).length;
     document.getElementById('info').textContent = (clock < hintUntil ? 'No windows or doors in side walls - leave a tile empty for a passage. ' : '') + (pend ? 'Builder: ' + pend + ' blocks to go. ' : '') + (lines.length ? lines.join('\n') : 'Draw walls around a space: a closed space is a room.');
     save();
@@ -223,14 +228,22 @@
   // ------------------------------------------------------------------ input: draw with finger or mouse
   let drawing = false;
   function cellFromEvent(e) { const r = canvas.getBoundingClientRect(); return [Math.floor((e.clientX - r.left - ox) / cs), Math.floor((e.clientY - r.top - oy) / cs)]; }
-  function paint(e) {
+  function toggleZone(x, y) {
+    const rm = roomOf(x, y); if (!rm) return;
+    const f = fl(); f.zones = f.zones || {};
+    const next = rm.zone === 'private' ? 'public' : 'private';
+    for (const [cx, cy] of rm.cells) f.zones[cy * W + cx] = next;
+    refresh();
+  }
+  function paint(e, first) {
     const [x, y] = cellFromEvent(e);
     if (x < 0 || y < 0 || x >= W || y >= H) return;
+    if (tool.zone) { if (first) toggleZone(x, y); return; }
     if (tool.cell && (tool.cell.t === 'window' || tool.cell.t === 'door') && isSide(x, y)) { hintUntil = clock + 4; refresh(); return; } // no windows or doors in side walls
     Builder.draw(st, 0, x, y, tool.cell);
     refresh();
   }
-  canvas.addEventListener('pointerdown', (e) => { drawing = true; canvas.setPointerCapture(e.pointerId); paint(e); });
+  canvas.addEventListener('pointerdown', (e) => { drawing = true; canvas.setPointerCapture(e.pointerId); paint(e, true); });
   canvas.addEventListener('pointermove', (e) => { if (drawing) paint(e); });
   canvas.addEventListener('pointerup', () => { drawing = false; });
   canvas.addEventListener('pointercancel', () => { drawing = false; });
@@ -286,6 +299,6 @@
   const themeName = new URLSearchParams(location.search).get('theme');
   if (themeName) Art.loadTheme('themes/' + themeName + '/theme.json').catch(() => { /* no such theme: default look */ });
   requestAnimationFrame(frame);
-  window.__game = { geometry() { return { cs, ox, oy }; }, get st() { return st; }, setMode(m) { setHour(PRESET[m]); }, setHour, get hour() { return hour; }, shadeOf, isSide, darkness, sunBeam, setTool(id) { tool = TOOLS.find((t) => t.id === id); }, refresh, get clock() { return clock; }, advance(sec) { const n = Math.ceil(sec / 0.05); for (let i = 0; i < n; i++) { Builder.step(st, 0.05); clock += 0.05; for (const e of st.events) if (e.cell && e.cell.t === 'item') pops[e.i] = clock; st.events.length = 0; } refresh(); render(); } };
+  window.__game = { get rooms() { return rooms; }, geometry() { return { cs, ox, oy }; }, get st() { return st; }, setMode(m) { setHour(PRESET[m]); }, setHour, get hour() { return hour; }, shadeOf, isSide, darkness, sunBeam, setTool(id) { tool = TOOLS.find((t) => t.id === id); }, refresh, get clock() { return clock; }, advance(sec) { const n = Math.ceil(sec / 0.05); for (let i = 0; i < n; i++) { Builder.step(st, 0.05); clock += 0.05; for (const e of st.events) if (e.cell && e.cell.t === 'item') pops[e.i] = clock; st.events.length = 0; } refresh(); render(); } };
   if ('serviceWorker' in navigator) navigator.serviceWorker.register('sw.js').catch(() => {});
 })();

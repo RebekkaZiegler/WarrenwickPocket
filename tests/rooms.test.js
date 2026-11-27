@@ -96,3 +96,28 @@ console.log('RESULT: PASS (lamp, theme)');
   A.setTheme(null);
 }
 console.log('RESULT: PASS (rising themed wall)');
+
+// ZONES: a tavern (public) connected by a door to a private living part; guests only get into public rooms
+{
+  const z = floor(16, 8);
+  box(z, 1, 1, 6, 5);   // tavern room, interior x2..5
+  box(z, 6, 1, 11, 5);  // living part, interior x7..10
+  set(z, 3, 5, { t: 'door' });   // front door of the tavern (outside south)
+  set(z, 6, 3, { t: 'door' });   // inner door tavern <-> living part
+  set(z, 8, 3, { t: 'item', kind: 'table' }); set(z, 3, 3, { t: 'item', kind: 'table' });
+  let rs = R.findRooms(z);
+  const tav = rs.find((r) => r.cells.some(([x]) => x === 3)), liv = rs.find((r) => r.cells.some(([x]) => x === 8));
+  assert.ok(tav.zone === 'public' && tav.guestOk, 'the tavern with an outside door is open to guests');
+  assert.strictEqual(liv.zone, 'public', 'without a choice a room without a bed is public');
+  assert.ok(liv.guestOk, 'public and reachable through the tavern');
+  set(z, 8, 4, { t: 'item', kind: 'bed' });
+  liv.zone; rs = R.findRooms(z);
+  const liv2 = rs.find((r) => r.cells.some(([x]) => x === 8));
+  assert.ok(liv2.zone === 'private' && !liv2.guestOk, 'a bedroom is private by default: guests stay out');
+  z.zones = {}; for (const [x, y] of liv2.cells) z.zones[y * 16 + x] = 'public';
+  assert.ok(R.findRooms(z).find((r) => r.cells.some(([x]) => x === 8)).guestOk, 'an explicit choice beats the default');
+  z.zones = {}; for (const [x, y] of tav.cells) z.zones[y * 16 + x] = 'private';
+  const rs3 = R.findRooms(z);
+  assert.ok(rs3.every((r) => !r.guestOk), 'tavern private: guests cannot even enter, so the public room behind it is closed too');
+}
+console.log('RESULT: PASS (zones)');
