@@ -131,22 +131,13 @@
     return c;
   }
 
-  // A left/right wall: the inside face of the wall is seen (darker than the front walls, which face the light), narrower windows and doorways because they are
-  // seen at a slant. The tall picture stacks cell after cell into one tall wall; only the first cell has a cap (cap = nothing solid north of it).
+  // A left/right wall: the inside face of the wall is seen (darker than the front walls, which face the light), no windows or doors. The tall picture stacks cell after cell into one tall wall; only the first cell has a cap (cap = nothing solid north of it).
   function sideFace(kind, cap) {
     const c = document.createElement('canvas'); c.width = 16; c.height = 30;
     const g = c.getContext('2d'), r = (x, y, w, h, col) => { g.fillStyle = col; g.fillRect(x, y, w, h); };
     g.drawImage(brickWall(cap ? 30 : 34), 0, cap ? 0 : -4);
     r(0, 0, 16, 30, 'rgba(40,30,70,0.24)');                                           // in the shade
     r(0, 0, 2, 30, 'rgba(255,240,210,0.18)'); r(14, 0, 2, 30, 'rgba(20,10,30,0.25)');  // the corner towards the room is lit, the far one dark
-    if (kind === 'window' || kind === 'windowL') {
-      const sky = kind === 'windowL' ? ['#ffe58a', '#ffd35a'] : ['#a8d6ee', '#6aaed8'];
-      r(4, 2, 8, 13, '#4a2f1b'); r(5, 3, 6, 11, sky[0]); r(5, 8, 6, 6, sky[1]); r(7, 3, 2, 11, '#4a2f1b'); r(3, 15, 10, 1, '#cdbd9c'); // narrow window (the part of the tile that stays visible: the next cell covers the lower 14 pixels)
-    }
-    if (kind === 'door') {
-      r(3, 0, 10, 1, '#8c7960'); r(4, 1, 8, 15, '#2a1c14'); r(4, 1, 8, 1, '#17100b');                  // the doorway (dark), lintel
-      r(3, 1, 2, 15, WOOD.m); r(3, 1, 1, 15, WOOD.l); r(5, 8, 1, 2, '#f2c84b');                       // the door leaf, swung open
-    }
     return c;
   }
   // a bed is two tiles long (the head is drawn on the tile north of the one it stands on): headboard, two pillows, blanket, footboard
@@ -269,7 +260,7 @@
     if (cache[key]) return cache[key];
     let c = null;
     switch (id) {
-      case 'side_wall': case 'side_wallC': case 'side_window': case 'side_windowC': case 'side_windowL': case 'side_windowLC': case 'side_door': c = sideFace(id.slice(5).replace(/C$/, ''), /C$/.test(id)); break;
+      case 'side_wall': case 'side_wallC': c = sideFace('wall', id === 'side_wallC'); break;
       case 'grass': c = grassTile(((o.v || 0) % 3 + 3) % 3); break;
       case 'floor': c = floorTile(); break;
       case 'wall': c = brickWall(TILE + WALL_PX); break;
@@ -298,7 +289,7 @@
     ctx.imageSmoothingEnabled = false;
     const p = o.p == null ? 1 : Math.max(0, Math.min(1, o.p));
     if (o.side && !th && (id === 'wall' || id === 'wall_low' || id === 'window' || id === 'window_low' || id === 'door')) { // a left/right wall: its own pictures
-      id = 'side_' + (id === 'door' ? 'door' : id.indexOf('window') === 0 ? (o.lit ? 'windowL' : 'window') : 'wall') + (o.cap && id !== 'door' ? 'C' : '');
+      id = 'side_wall' + (o.cap ? 'C' : ''); // (a side wall has no window and no door: it is a wall, a passage is an empty tile)
     }
     if (th) { // (a rising wall shows only its lower part)
       const w = th.tiles[0] * s, h = th.tiles[1] * s, ih = th.img.height, iw = th.img.width;

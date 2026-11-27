@@ -200,11 +200,15 @@
   }
 
   // ------------------------------------------------------------------ the panel: what the rooms are worth
+  // windows and doors only go into walls that are seen from the front; in a side wall (or an inner wall) the passage is simply an empty tile
+  function sanitize() { const f = fl(); for (let i = 0; i < f.plan.length; i++) { const p = f.plan[i]; if (p && (p.t === 'window' || p.t === 'door') && isSide(i % W, Math.floor(i / W))) f.plan[i] = { t: 'wall' }; } }
+  let hintUntil = 0;
   function refresh() {
+    sanitize();
     rooms = Rooms.findRooms(fl());
     const lines = rooms.map((rm) => rm.kind + (rm.needsDoor ? ' (needs a door)' : '') + ': doors ' + rm.doors + ', windows ' + rm.windows + ', decoration ' + rm.deco + (rm.lit ? ', lit at night' : ', dark at night') + ' = happiness ' + rm.happiness);
     const pend = Builder.pending(st).length;
-    document.getElementById('info').textContent = (pend ? 'Builder: ' + pend + ' blocks to go. ' : '') + (lines.length ? lines.join('\n') : 'Draw walls around a space: a closed space is a room.');
+    document.getElementById('info').textContent = (clock < hintUntil ? 'No windows or doors in side walls - leave a tile empty for a passage. ' : '') + (pend ? 'Builder: ' + pend + ' blocks to go. ' : '') + (lines.length ? lines.join('\n') : 'Draw walls around a space: a closed space is a room.');
     save();
   }
 
@@ -214,6 +218,7 @@
   function paint(e) {
     const [x, y] = cellFromEvent(e);
     if (x < 0 || y < 0 || x >= W || y >= H) return;
+    if (tool.cell && (tool.cell.t === 'window' || tool.cell.t === 'door') && isSide(x, y)) { hintUntil = clock + 4; refresh(); return; } // no windows or doors in side walls
     Builder.draw(st, 0, x, y, tool.cell);
     refresh();
   }

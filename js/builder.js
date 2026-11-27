@@ -36,7 +36,7 @@
   function standSpot(st, job) {
     const fl = st.floors[job.f];
     const solid = (x, y) => { const i = y * st.w + x; const c = fl.cells[i], p = fl.plan[i]; return (c && c.t !== 'item') || (p && p.t !== 'item'); };
-    for (const [dx, dy] of [[0, 1], [-1, 0], [1, 0], [0, -1], [0, 2], [0, -2]]) {
+    for (const [dx, dy] of [[0, 1], [-1, 0], [1, 0], [-1, 1], [1, 1], [0, -1], [0, 2], [0, -2]]) {
       const x = job.x + dx, y = job.y + dy;
       if (x >= 0 && y >= 0 && x < st.w && y < st.h && !solid(x, y)) return { x, y };
     }
