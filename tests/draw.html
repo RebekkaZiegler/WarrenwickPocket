@@ -20,5 +20,6 @@ document.getElementById('f').onload = () => setTimeout(() => {
   while (B.pending(g.st).length && n++ < 5000) B.step(g.st, 0.05);
   const rooms = w.Rooms.findRooms(g.st.floors[0]);
   document.getElementById('out').textContent = 'DRAWTEST planned=' + planned + ' built=' + g.st.floors[0].cells.filter(Boolean).length + ' rooms=' + rooms.length + ' kind=' + (rooms[0] && rooms[0].kind) + ' doors=' + (rooms[0] && rooms[0].doors) + ' infoHasBedroom=' + (g.refresh(), doc.getElementById('info').textContent.includes('bedroom'));
+  const m = g.sunBeam(8), nn = g.sunBeam(12), e = g.sunBeam(16); document.getElementById('out').textContent += ' LIGHT darkNoon=' + g.darkness(12) + ' darkNight=' + g.darkness(23) + ' noMoon=' + (g.sunBeam(23).a === 0) + ' morningLeansWest=' + (m.slant < 0) + ' eveningLeansEast=' + (e.slant > 0) + ' noonShorter=' + (nn.len < m.len);
 }, 500);
 </script></body></html>

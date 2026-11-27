@@ -10,6 +10,7 @@
   const TILE = 16;           // pixels of the default art per tile
   const WALL_PX = 14;        // a tall wall is this many pixels higher than its tile
   const LOW_PX = 4;          // the low (cutaway) wall
+  const SIDE_X = 5, SIDE_W = 6; // a side wall: columns 5..10 of 16
 
   function shade(hex, k) { const n = parseInt(hex.slice(1), 16), r = n >> 16, g = (n >> 8) & 255, b = n & 255; const f = (v) => Math.max(0, Math.min(255, Math.round(k > 0 ? v + (255 - v) * k : v * (1 + k)))); return '#' + ((1 << 24) | (f(r) << 16) | (f(g) << 8) | f(b)).toString(16).slice(1); }
 
@@ -131,17 +132,33 @@
     return c;
   }
 
+  // a bed is two tiles long (the head is drawn on the tile north of the one it stands on): headboard, two pillows, blanket, footboard
   function bedSprite() {
-    return outline(mk(16, 22, (r) => {
-      r(2, 1, 12, 7, WOOD.m); r(2, 1, 12, 1, WOOD.h); r(2, 7, 12, 1, WOOD.d); r(3, 2, 10, 4, WOOD.l);        // headboard
-      r(3, 7, 10, 5, '#fbfbf6'); r(3, 7, 10, 1, '#ffffff'); r(3, 11, 10, 1, '#d6d6cc'); r(5, 9, 3, 1, '#e6e6dc'); // pillow
-      r(2, 12, 12, 8, '#e0566a'); r(2, 12, 12, 1, '#f58a98'); r(2, 19, 12, 1, '#a8344a');                     // blanket
-      for (let x = 2; x < 14; x += 4) { r(x, 14, 2, 2, '#f58a98'); r(x + 2, 17, 2, 2, '#f58a98'); }           // checks
-      r(2, 12, 12, 2, '#fff2f2'); r(2, 13, 12, 1, '#ffd6dc');                                                  // the folded sheet
-      r(1, 19, 14, 3, WOOD.m); r(1, 19, 14, 1, WOOD.h); r(1, 21, 14, 1, WOOD.d);                               // footboard
+    return outline(mk(16, 37, (r) => {
+      r(1, 1, 14, 9, WOOD.m); r(1, 1, 14, 1, WOOD.h); r(1, 9, 14, 1, WOOD.d); r(2, 2, 12, 5, WOOD.l); r(2, 2, 12, 1, WOOD.h); // headboard
+      r(2, 10, 12, 22, '#f4f0e6');                                                                                          // mattress
+      r(3, 11, 5, 5, '#ffffff'); r(3, 15, 5, 1, '#cfcabc'); r(9, 11, 5, 5, '#ffffff'); r(9, 15, 5, 1, '#cfcabc'); r(3, 11, 5, 1, '#fffef8'); // two pillows
+      r(2, 17, 12, 15, '#e0566a'); r(2, 17, 12, 1, '#f58a98'); r(2, 31, 12, 1, '#a8344a');                                  // blanket
+      r(2, 17, 12, 3, '#fff2f2'); r(2, 19, 12, 1, '#ffd6dc');                                                               // the folded sheet
+      for (let y = 22; y < 30; y += 4) for (let x = 2 + (y % 8 ? 2 : 0); x < 14; x += 4) r(x, y, 2, 2, '#f58a98');            // checks
+      r(1, 32, 14, 5, WOOD.m); r(1, 32, 14, 1, WOOD.h); r(1, 36, 14, 1, WOOD.d); r(2, 33, 12, 2, WOOD.l);                     // footboard
     }), OL);
   }
-  function chairSprite() {
+  // a chair seen from the front (default), from the side facing east / west, or from behind (face 'n')
+  function chairSprite(face) {
+    if (face === 'e' || face === 'w') {
+      const c = outline(mk(16, 20, (r) => {
+        r(3, 1, 3, 13, WOOD.m); r(3, 1, 3, 1, WOOD.h); r(3, 1, 1, 13, WOOD.l); r(5, 3, 1, 9, WOOD.d);                 // back post with the backrest
+        r(3, 10, 10, 3, WOOD.l); r(3, 10, 10, 1, WOOD.h); r(3, 12, 10, 1, WOOD.d);                                  // seat in profile
+        r(3, 13, 2, 6, WOOD.m); r(11, 13, 2, 6, WOOD.m); r(3, 13, 1, 6, WOOD.l);                                    // legs
+      }), OL);
+      if (face === 'e') return c;
+      const f = mk(16, 20, () => {}), g = f.getContext('2d'); g.translate(16, 0); g.scale(-1, 1); g.drawImage(c, 0, 0); return f;
+    }
+    if (face === 'n') return outline(mk(16, 20, (r) => {                                                              // from behind: the big back
+      r(4, 1, 8, 11, WOOD.m); r(4, 1, 8, 1, WOOD.h); r(5, 3, 1, 8, WOOD.d); r(8, 3, 1, 8, WOOD.d); r(10, 3, 1, 8, WOOD.d); r(4, 11, 8, 1, WOOD.d);
+      r(3, 12, 10, 2, WOOD.l); r(3, 13, 10, 1, WOOD.d); r(3, 14, 2, 5, WOOD.m); r(11, 14, 2, 5, WOOD.m);
+    }), OL);
     return outline(mk(16, 20, (r) => {
       r(4, 1, 8, 9, WOOD.m); r(4, 1, 8, 1, WOOD.h); r(5, 3, 1, 6, WOOD.d); r(8, 3, 1, 6, WOOD.d); r(10, 3, 1, 6, WOOD.d); r(4, 9, 8, 1, WOOD.d); // back with slats
       r(3, 10, 10, 4, WOOD.l); r(3, 10, 10, 1, WOOD.h); r(3, 13, 10, 1, WOOD.d);                                  // seat
@@ -227,6 +244,7 @@
     if (id === 'grass') key += (o.v || 0) % 3;
     else if (id === 'stove') key += ((o.t || 0) * 6 | 0) % 2;
     else if (id === 'builder') key += o.frame || 0;
+    else if (id === 'chair') key += o.face || '';
     else if (id === 'window' || id === 'window_low') key += o.lit ? 'L' : '';
     if (cache[key]) return cache[key];
     let c = null;
@@ -239,7 +257,7 @@
       case 'window_low': c = windowOn(brickWall(TILE + LOW_PX), !!o.lit, true); break;
       case 'door': c = doorSprite(); break;
       case 'bed': c = bedSprite(); break;
-      case 'chair': c = chairSprite(); break;
+      case 'chair': c = chairSprite(o.face); break;
       case 'table': c = tableSprite(); break;
       case 'stove': c = stoveSprite((o.t || 0) * 6 | 0); break;
       case 'bookshelf': c = bookshelfSprite(); break;
@@ -257,18 +275,20 @@
     o = o || {};
     const th = themed(id);
     ctx.imageSmoothingEnabled = false;
+    // o.side: a wall seen edge-on (a left/right wall of a house): only the middle SIDE_W of 16 columns of the front picture, as a narrow strip
+    const f0 = o.side ? SIDE_X / 16 : 0, fw = o.side ? SIDE_W / 16 : 1;
     if (th) { // (a rising wall shows only its lower part)
-      const w = th.tiles[0] * s, h = th.tiles[1] * s, ih = th.img.height, p = o.p == null ? 1 : Math.max(0, Math.min(1, o.p));
-      if (p >= 1) { ctx.drawImage(th.img, x + s / 2 - w / 2, y + s - h, w, h); return; }
-      const sh = Math.max(1, Math.round(ih * p)); ctx.drawImage(th.img, 0, ih - sh, th.img.width, sh, x + s / 2 - w / 2, y + s - h * sh / ih, w, h * sh / ih); return;
+      const w = th.tiles[0] * s, h = th.tiles[1] * s, ih = th.img.height, iw = th.img.width, p = o.p == null ? 1 : Math.max(0, Math.min(1, o.p));
+      const sx = iw * f0, sw = iw * fw, dw = w * fw, dx = x + s / 2 - w / 2 + w * f0;
+      const sh = p >= 1 ? ih : Math.max(1, Math.round(ih * p));
+      ctx.drawImage(th.img, sx, ih - sh, sw, sh, dx, y + s - h * sh / ih, dw, h * sh / ih); return;
     }
     const c = sprite(id, o);
     if (!c) return;
-    const k = s / TILE, h = c.height * k;
+    const k = s / TILE;
     const p = o.p == null ? 1 : Math.max(0, Math.min(1, o.p));
-    if (p >= 1) { ctx.drawImage(c, x, y + s - h, s, h); return; }
-    const sh = Math.max(1, Math.round(c.height * p)); // the wall rises: only the lower part is there
-    ctx.drawImage(c, 0, c.height - sh, 16, sh, x, y + s - sh * k, s, sh * k);
+    const sh = p >= 1 ? c.height : Math.max(1, Math.round(c.height * p)); // the wall rises: only the lower part is there
+    ctx.drawImage(c, c.width * f0, c.height - sh, c.width * fw, sh, x + s * f0, y + s - sh * k, s * fw, sh * k);
   }
 
   const api = { IDS, TILE, WALL_PX, LOW_PX, setTheme, loadTheme, themed, setSpriteImage, draw, shade, theme, sprite };

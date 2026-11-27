@@ -68,13 +68,15 @@ console.log('RESULT: PASS');
 {
   const A = require('../js/art.js');
   assert.strictEqual(A.themed('bed'), null, 'default look: no themed sprite');
-  A.setSpriteImage('bed', { fake: true }, [1, 2]);
+  A.setSpriteImage('bed', { width: 16, height: 32 }, [1, 2]);
   assert.ok(A.themed('bed') && A.themed('bed').tiles[1] === 2, 'a themed bed is found');
   const drawn = [];
   const ctx = { drawImage: (...a) => drawn.push(a) };
   A.draw(ctx, 'bed', 10, 20, 16);
   assert.strictEqual(drawn.length, 1, 'the themed bed is drawn as an image');
-  assert.deepStrictEqual([drawn[0][1], drawn[0][2], drawn[0][3], drawn[0][4]], [10, 20 + 16 - 32, 16, 32], 'image stands on the bottom edge of its tile, 1 tile wide and 2 high');
+  assert.deepStrictEqual(drawn[0].slice(5, 9), [10, 20 + 16 - 32, 16, 32], 'image stands on the bottom edge of its tile, 1 tile wide and 2 high');
+  drawn.length = 0; A.draw(ctx, 'bed', 10, 20, 16, { side: true });
+  assert.deepStrictEqual([drawn[0][1], drawn[0][3], drawn[0][5], drawn[0][7]], [5, 6, 15, 6], 'a side wall / thing seen edge-on: only the middle 6 of 16 columns, as a narrow strip in the middle of the tile');
   assert.strictEqual(A.themed('table'), null, 'sprites the theme does not know stay default');
   A.setTheme(null);
   assert.strictEqual(A.themed('bed'), null, 'switching the theme back restores the default');

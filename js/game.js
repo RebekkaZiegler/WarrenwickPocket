@@ -22,7 +22,8 @@
   const WALL_H = 14 / 16; // wall height in tiles (the art: 14 pixels above the tile)
 
   let st = load() || Builder.newState(W, H, 1);
-  let tool = TOOLS[0], rooms = [], mode = 'day';
+  const PRESET = { day: 12, dusk: 18.8, night: 23 };
+  let tool = TOOLS[0], rooms = [], hour = 12, playing = false; // hour: time of day 0..24
   const pops = {};                  // cell index -> time the furniture was placed (a little pop)
   const canvas = document.getElementById('c');
   const ctx = canvas.getContext('2d');
@@ -54,12 +55,23 @@
   function roomCellSet() { const s = new Set(); for (const r of rooms) for (const [x, y] of r.cells) s.add(y * W + x); return s; }
   function roomOf(x, y) { for (const r of rooms) for (const [cx, cy] of r.cells) if (cx === x && cy === y) return r; return null; }
 
+  // a wall of a vertical run (something solid north or south, nothing east or west) is seen edge-on: a narrow strip
+  const solidAt = (x, y) => { if (x < 0 || y < 0 || x >= W || y >= H) return false; const i = y * W + x; return isWallish(fl().cells[i]) || isWallish(fl().plan[i]); };
+  function isSide(x, y) { return !solidAt(x - 1, y) && !solidAt(x + 1, y) && (solidAt(x, y - 1) || solidAt(x, y + 1)); }
+  // a chair turns to the table next to it, or away from the wall it stands at
+  function faceOf(x, y) {
+    const t = (xx, yy) => { const c = cellAt(xx, yy); return c && c.t === 'item' && c.kind === 'table'; };
+    if (t(x + 1, y)) return 'e'; if (t(x - 1, y)) return 'w'; if (t(x, y - 1)) return 'n'; if (t(x, y + 1)) return '';
+    if (solidAt(x - 1, y)) return 'e'; if (solidAt(x + 1, y)) return 'w';
+    return '';
+  }
   function drawBlockAt(c, x, y, o) {
     const px = ox + x * cs, py = oy + y * cs;
+    if (c.t === 'wall' || c.t === 'window' || c.t === 'door') o = Object.assign({}, o, { side: isSide(x, y) });
     if (c.t === 'wall') Art.draw(ctx, wallId(x, y), px, py, cs, o);
     else if (c.t === 'window') Art.draw(ctx, low(x, y) ? 'window_low' : 'window', px, py, cs, o);
     else if (c.t === 'door') Art.draw(ctx, 'door', px, py, cs, o);
-    else Art.draw(ctx, c.kind, px, py, cs, o);
+    else Art.draw(ctx, c.kind, px, py, cs, c.kind === 'chair' ? Object.assign({}, o, { face: faceOf(x, y) }) : o);
   }
   // a wall whose north side is the inside of a room is drawn low, so that one sees into the room (cutaway)
   let inRoom = new Set();
@@ -71,8 +83,14 @@
     clock += 0;
     ctx.fillStyle = '#1d2a22'; ctx.fillRect(0, 0, cw, ch);
     inRoom = roomCellSet();
-    for (let y = 0; y < H; y++) for (let x = 0; x < W; x++) Art.draw(ctx, inRoom.has(y * W + x) ? 'floor' : 'grass', ox + x * cs, oy + y * cs, cs, { v: (x * 7 + y * 13) % 11 === 0 ? 2 : (x + y * 3) % 2 });
+    for (let y = 0; y < H; y++) for (let x = 0; x < W; x++) {
+      Art.draw(ctx, inRoom.has(y * W + x) ? 'floor' : 'grass', ox + x * cs, oy + y * cs, cs, { v: (x * 7 + y * 13) % 11 === 0 ? 2 : (x + y * 3) % 2 });
+      if (solidAt(x, y) && isSide(x, y)) { // the floor reaches under the narrow side wall, on the side of the room
+        for (const [dx, half] of [[-1, 0], [1, 1]]) if (inRoom.has(y * W + x + dx)) { ctx.save(); ctx.beginPath(); ctx.rect(ox + x * cs + half * cs / 2, oy + y * cs, cs / 2, cs); ctx.clip(); Art.draw(ctx, 'floor', ox + x * cs, oy + y * cs, cs, {}); ctx.restore(); }
+      }
+    }
     const w = st.work, b = st.builder;
+    const night = darkness(hour) > 0.45;
     const lit = new Set(rooms.filter((r) => r.lit).flatMap((r) => r.cells.map(([x, y]) => y * W + x)));
     // everything in rows from the back to the front (so that the front hides the back)
     for (let y = 0; y < H; y++) {
@@ -80,7 +98,7 @@
         const i = y * W + x, c = fl().cells[i];
         const working = w && w.i === i;
         if (c && !(working && w.erase)) {
-          const o = { t: clock, lit: mode === 'night' && lit.has((y + 1) * W + x) };
+          const o = { t: clock, lit: night && [[0, 1], [1, 0], [-1, 0]].some(([dx, dy]) => lit.has((y + dy) * W + x + dx)) };
           if (c.t === 'item') {
             const pop = pops[i] != null ? clock - pops[i] : 9;
             const k = pop < 0.25 ? 1 + 0.25 * Math.sin(pop / 0.25 * Math.PI) : 1;       // placed: a little pop
@@ -127,44 +145,57 @@
     }
   }
 
-  // ------------------------------------------------------------------ light: day beams through windows, night = dark with lamps, fire and moonlight
+  // ------------------------------------------------------------------ light by the time of day: the sunbeams through the windows wander with the sun
+  // (long, orange and slanted in the morning/evening, short and bright at noon); at night it is dark with lamps and fire, no moonlight
+  const lerp = (a, b, t) => a + (b - a) * t;
+  function darkness(h) { // 0 = bright day .. 1 = night
+    if (h >= 7 && h <= 17) return 0;
+    if (h > 17 && h < 20.5) return (h - 17) / 3.5;
+    if (h >= 20.5 || h <= 4.5) return 1;
+    return 1 - (h - 4.5) / 2.5;
+  }
+  function sunHeight(h) { return h <= 6 || h >= 18 ? 0 : Math.sin(Math.PI * (h - 6) / 12); } // 0 at sunrise/sunset, 1 at noon
+  function sunBeam(h) { // {a: strength, len: in cells, slant: sideways per cell, col}; a = 0 when the sun is down
+    const e = sunHeight(h);
+    return { a: Math.min(1, e * 2.5) * 0.75, len: lerp(5.2, 2.8, e), slant: (h - 12) / 6 * 0.55, col: [Math.round(lerp(255, 255, e)), Math.round(lerp(176, 244, e)), Math.round(lerp(96, 170, e))] };
+  }
   const cellCentre = (x, y) => [ox + (x + 0.5) * cs, oy + (y + 0.5) * cs];
   function beams(fn) {
     // a window in a wall with the inside of a room south of it throws a beam onto the floor
     for (let y = 0; y < H - 1; y++) for (let x = 0; x < W; x++) {
       const c = cellAt(x, y);
-      if (c && c.t === 'window' && inRoom.has((y + 1) * W + x)) fn(x, y);
+      if (c && c.t === 'window' && !isSide(x, y) && inRoom.has((y + 1) * W + x)) fn(x, y);
     }
   }
-  function beamPath(x, y, k) {
-    const bx = ox + x * cs, by = oy + (y + 1) * cs, len = cs * 3.6;
-    ctx.beginPath(); ctx.moveTo(bx + cs * 0.15, by); ctx.lineTo(bx + cs * 0.85, by); ctx.lineTo(bx + cs * 0.85 + cs * k, by + len); ctx.lineTo(bx + cs * 0.15 + cs * k, by + len); ctx.closePath();
+  function beamPath(x, y, s) {
+    const bx = ox + x * cs, by = oy + (y + 1) * cs, len = cs * s.len, dx = s.slant * len;
+    ctx.beginPath(); ctx.moveTo(bx + cs * 0.15, by); ctx.lineTo(bx + cs * 0.85, by); ctx.lineTo(bx + cs * 0.85 + dx, by + len); ctx.lineTo(bx + cs * 0.15 + dx, by + len); ctx.closePath();
   }
   function clipRooms() { ctx.beginPath(); for (const r of rooms) for (const [x, y] of r.cells) ctx.rect(ox + x * cs, oy + y * cs, cs, cs); ctx.clip(); }
 
   const off = document.createElement('canvas');
   function lighting() {
-    if (mode === 'day') {
-      ctx.save(); clipRooms();
-      beams((x, y) => { const g = ctx.createLinearGradient(0, oy + (y + 1) * cs, 0, oy + (y + 4.6) * cs); g.addColorStop(0, 'rgba(255,244,170,0.55)'); g.addColorStop(1, 'rgba(255,244,170,0)'); beamPath(x, y, 0.8); ctx.fillStyle = g; ctx.fill(); });
-      ctx.restore();
-      return;
+    const dk = darkness(hour);
+    if (dk > 0.01) {
+      const dpr = window.devicePixelRatio || 1;
+      if (off.width !== canvas.width || off.height !== canvas.height) { off.width = canvas.width; off.height = canvas.height; }
+      const o = off.getContext('2d'); o.setTransform(dpr, 0, 0, dpr, 0, 0); o.globalCompositeOperation = 'source-over'; o.clearRect(0, 0, cw, ch);
+      o.fillStyle = 'rgba(' + Math.round(lerp(80, 8, dk)) + ',' + Math.round(lerp(44, 12, dk)) + ',' + Math.round(lerp(92, 48, dk)) + ',' + (0.66 * Math.min(1, dk * 1.15)).toFixed(3) + ')'; o.fillRect(0, 0, cw, ch);
+      o.globalCompositeOperation = 'destination-out';
+      const power = Math.min(1, dk * 1.6), lights = [];
+      for (let y = 0; y < H; y++) for (let x = 0; x < W; x++) { const c = cellAt(x, y); if (c && c.t === 'item' && (c.kind === 'lamp' || c.kind === 'stove')) { const [cx, cy] = cellCentre(x, y); lights.push({ x: cx, y: cy - cs * (c.kind === 'lamp' ? 0.2 : 0), r: cs * (c.kind === 'lamp' ? 4.2 : 2.6), kind: c.kind }); } }
+      for (const L of lights) { const g = o.createRadialGradient(L.x, L.y, 0, L.x, L.y, L.r); g.addColorStop(0, 'rgba(0,0,0,' + (0.95 * power) + ')'); g.addColorStop(0.5, 'rgba(0,0,0,' + (0.55 * power) + ')'); g.addColorStop(1, 'rgba(0,0,0,0)'); o.fillStyle = g; o.beginPath(); o.arc(L.x, L.y, L.r, 0, 7); o.fill(); }
+      ctx.save(); ctx.setTransform(1, 0, 0, 1, 0, 0); ctx.drawImage(off, 0, 0); ctx.restore();
+      ctx.globalCompositeOperation = 'screen';
+      for (const L of lights) { const g = ctx.createRadialGradient(L.x, L.y, 0, L.x, L.y, L.r * 0.8); const col = L.kind === 'stove' ? '255,140,50' : '255,200,100'; g.addColorStop(0, 'rgba(' + col + ',' + (0.5 * power) + ')'); g.addColorStop(1, 'rgba(' + col + ',0)'); ctx.fillStyle = g; ctx.beginPath(); ctx.arc(L.x, L.y, L.r * 0.8, 0, 7); ctx.fill(); }
+      ctx.globalCompositeOperation = 'source-over';
     }
-    const dpr = window.devicePixelRatio || 1;
-    if (off.width !== canvas.width || off.height !== canvas.height) { off.width = canvas.width; off.height = canvas.height; }
-    const o = off.getContext('2d'); o.setTransform(dpr, 0, 0, dpr, 0, 0); o.globalCompositeOperation = 'source-over'; o.clearRect(0, 0, cw, ch);
-    o.fillStyle = mode === 'dusk' ? 'rgba(70,40,90,0.40)' : 'rgba(8,12,48,0.66)'; o.fillRect(0, 0, cw, ch);
-    o.globalCompositeOperation = 'destination-out';
-    const lights = [];
-    for (let y = 0; y < H; y++) for (let x = 0; x < W; x++) { const c = cellAt(x, y); if (c && c.t === 'item' && (c.kind === 'lamp' || c.kind === 'stove')) { const [cx, cy] = cellCentre(x, y); lights.push({ x: cx, y: cy - cs * (c.kind === 'lamp' ? 0.2 : 0), r: cs * (c.kind === 'lamp' ? 4.2 : 2.6), kind: c.kind }); } }
-    for (const L of lights) { const g = o.createRadialGradient(L.x, L.y, 0, L.x, L.y, L.r); g.addColorStop(0, 'rgba(0,0,0,0.95)'); g.addColorStop(0.5, 'rgba(0,0,0,0.55)'); g.addColorStop(1, 'rgba(0,0,0,0)'); o.fillStyle = g; o.beginPath(); o.arc(L.x, L.y, L.r, 0, 7); o.fill(); }
-    ctx.save(); ctx.setTransform(1, 0, 0, 1, 0, 0); ctx.drawImage(off, 0, 0); ctx.restore();
-    ctx.globalCompositeOperation = 'screen';
-    for (const L of lights) { const g = ctx.createRadialGradient(L.x, L.y, 0, L.x, L.y, L.r * 0.8); const col = L.kind === 'stove' ? '255,140,50' : '255,200,100'; g.addColorStop(0, 'rgba(' + col + ',0.5)'); g.addColorStop(1, 'rgba(' + col + ',0)'); ctx.fillStyle = g; ctx.beginPath(); ctx.arc(L.x, L.y, L.r * 0.8, 0, 7); ctx.fill(); }
-    ctx.save(); clipRooms();
-    beams((x, y) => { const g = ctx.createLinearGradient(0, oy + (y + 1) * cs, 0, oy + (y + 4.6) * cs); const col = mode === 'dusk' ? '255,170,90' : '150,175,255'; g.addColorStop(0, 'rgba(' + col + ',0.5)'); g.addColorStop(1, 'rgba(' + col + ',0)'); beamPath(x, y, 0.7); ctx.fillStyle = g; ctx.fill(); });
-    ctx.restore();
-    ctx.globalCompositeOperation = 'source-over';
+    const sb = sunBeam(hour);
+    if (sb.a > 0.01) {
+      ctx.save(); clipRooms();
+      beams((x, y) => { const g = ctx.createLinearGradient(0, oy + (y + 1) * cs, 0, oy + (y + 1 + sb.len) * cs); const c = sb.col.join(','); g.addColorStop(0, 'rgba(' + c + ',' + sb.a + ')'); g.addColorStop(1, 'rgba(' + c + ',0)'); beamPath(x, y, sb); ctx.fillStyle = g; ctx.fill(); });
+      ctx.restore();
+    }
   }
 
   // ------------------------------------------------------------------ the panel: what the rooms are worth
@@ -190,6 +221,12 @@
   canvas.addEventListener('pointerup', () => { drawing = false; });
   canvas.addEventListener('pointercancel', () => { drawing = false; });
 
+  function setHour(h) {
+    hour = ((h % 24) + 24) % 24;
+    const sl = document.getElementById('hour'); if (sl) sl.value = hour;
+    const hh = document.getElementById('hh'); if (hh) hh.textContent = String(Math.floor(hour)).padStart(2, '0') + ':' + String(Math.floor((hour % 1) * 60)).padStart(2, '0');
+    document.querySelectorAll('.timebtn').forEach((x) => x.classList.toggle('on', Math.abs(PRESET[x.dataset.t] - hour) < 0.01));
+  }
   function buildUi() {
     const tb = document.getElementById('tools');
     TOOLS.forEach((t) => {
@@ -201,10 +238,14 @@
     const tm = document.getElementById('times');
     TIMES.forEach((t) => {
       const b = document.createElement('button');
-      b.textContent = t === 'day' ? 'Day' : t === 'dusk' ? 'Dusk' : 'Night'; b.className = 'timebtn' + (t === mode ? ' on' : '');
-      b.onclick = () => { mode = t; document.querySelectorAll('.timebtn').forEach((x) => x.classList.toggle('on', x === b)); };
+      b.textContent = t === 'day' ? 'Day' : t === 'dusk' ? 'Dusk' : 'Night'; b.className = 'timebtn'; b.dataset.t = t;
+      b.onclick = () => setHour(PRESET[t]);
       tm.appendChild(b);
     });
+    const sl = document.getElementById('hour'), pl = document.getElementById('play');
+    sl.oninput = () => setHour(parseFloat(sl.value));
+    pl.onclick = () => { playing = !playing; pl.classList.toggle('on', playing); };
+    setHour(hour);
     const LOOKS = ['', 'kenney_rpg'], LOOK_NAMES = ['Look: own', 'Look: Kenney'];
     let lookI = Math.max(0, LOOKS.indexOf(new URLSearchParams(location.search).get('theme') || ''));
     const lb = document.getElementById('look'); lb.textContent = LOOK_NAMES[lookI];
@@ -215,6 +256,7 @@
   let last = performance.now();
   function frame(now) {
     const dt = Math.min(0.1, (now - last) / 1000); last = now; clock += dt;
+    if (playing) setHour(hour + dt * 0.5); // a day lasts 48 seconds
     const was = Builder.pending(st).length;
     Builder.step(st, dt);
     for (const e of st.events) if (e.cell && e.cell.t === 'item') pops[e.i] = clock;
@@ -230,6 +272,6 @@
   const themeName = new URLSearchParams(location.search).get('theme');
   if (themeName) Art.loadTheme('themes/' + themeName + '/theme.json').catch(() => { /* no such theme: default look */ });
   requestAnimationFrame(frame);
-  window.__game = { geometry() { return { cs, ox, oy }; }, get st() { return st; }, setMode(m) { mode = m; }, setTool(id) { tool = TOOLS.find((t) => t.id === id); }, refresh, get clock() { return clock; }, advance(sec) { const n = Math.ceil(sec / 0.05); for (let i = 0; i < n; i++) { Builder.step(st, 0.05); clock += 0.05; for (const e of st.events) if (e.cell && e.cell.t === 'item') pops[e.i] = clock; st.events.length = 0; } refresh(); render(); } };
+  window.__game = { geometry() { return { cs, ox, oy }; }, get st() { return st; }, setMode(m) { setHour(PRESET[m]); }, setHour, get hour() { return hour; }, darkness, sunBeam, setTool(id) { tool = TOOLS.find((t) => t.id === id); }, refresh, get clock() { return clock; }, advance(sec) { const n = Math.ceil(sec / 0.05); for (let i = 0; i < n; i++) { Builder.step(st, 0.05); clock += 0.05; for (const e of st.events) if (e.cell && e.cell.t === 'item') pops[e.i] = clock; st.events.length = 0; } refresh(); render(); } };
   if ('serviceWorker' in navigator) navigator.serviceWorker.register('sw.js').catch(() => {});
 })();

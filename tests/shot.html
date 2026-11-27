@@ -11,7 +11,7 @@ document.getElementById('f').onload = () => setTimeout(() => {
   d(2, 5, { t: 'item', kind: 'bed' }); d(2, 8, { t: 'item', kind: 'plant' }); d(4, 7, { t: 'item', kind: 'rug' }); d(4, 5, { t: 'item', kind: 'lamp' });
   d(8, 4, { t: 'item', kind: 'stove' }); d(8, 7, { t: 'item', kind: 'table' }); d(7, 7, { t: 'item', kind: 'chair' }); d(9, 4, { t: 'item', kind: 'bookshelf' }); d(9, 8, { t: 'item', kind: 'lamp' });
   if (hash === 'mid') { g.advance(9); }
-  else { g.advance(120); g.setMode(hash === 'night' ? 'night' : 'day'); }
+  else { g.advance(120); if (/^h[0-9.]+$/.test(hash)) g.setHour(parseFloat(hash.slice(1))); else g.setMode(hash === 'night' ? 'night' : 'day'); }
   if (hash === 'theme') {
     const cv = document.createElement('canvas'); cv.width = 32; cv.height = 64; const x = cv.getContext('2d');
     x.fillStyle = '#7a3f9a'; x.fillRect(0, 8, 32, 56); x.fillStyle = '#ffd0ff'; x.fillRect(4, 12, 24, 16); x.fillStyle = '#fff'; x.font = '10px sans-serif'; x.fillText('THEME', 0, 50);
