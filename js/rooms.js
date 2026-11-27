@@ -3,8 +3,8 @@
 // A ROOM is a group of free/furniture cells closed all round by walls, windows and doors (it must not touch the edge of the plan = outside).
 // What stands in it names it. Every room needs a door. Windows and decoration make residents happier.
 (function (root) {
-  const FURNITURE = ['bed', 'chair', 'table', 'stove', 'bookshelf', 'plant', 'rug'];
-  const DECO = ['plant', 'rug'];
+  const FURNITURE = ['bed', 'chair', 'table', 'stove', 'bookshelf', 'plant', 'rug', 'lamp'];
+  const DECO = ['plant', 'rug', 'lamp'];
 
   function cellAt(floor, x, y) { return floor.cells[y * floor.w + x] || null; }
 
@@ -48,11 +48,12 @@
           }
         }
         if (open) continue;
-        const deco = (items.plant || 0) + (items.rug || 0);
+        const deco = DECO.reduce((n, k) => n + (items[k] || 0), 0);
+        const lit = !!(items.lamp || items.stove); // a lamp or a fire lights the room at night
         rooms.push({
           cells, items, kind: kindOf(items),
           doors: doors.size, windows: windows.size, deco,
-          needsDoor: doors.size === 0,
+          needsDoor: doors.size === 0, lit,
           happiness: windows.size + deco,
         });
       }

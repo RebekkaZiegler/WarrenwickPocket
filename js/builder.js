@@ -2,14 +2,19 @@
 // State: {w, h, floors:[{plan:[], cells:[]}], builder:{f, x, y, timer}}. plan = what the player wants, cells = what stands.
 (function (root) {
   const SPEED = 5;        // cells per second
-  const BUILD_TIME = 0.45; // seconds per block
+  const BUILD_TIME = 0.6;  // seconds per wall / window / door block (the wall visibly rises meanwhile)
+  const FURNITURE_TIME = 0.2; // furniture is simply placed
+  const ERASE_TIME = 0.25;
   const REACH = 1.3;
 
   function newState(w, h, nfloors) {
     const floors = [];
     for (let i = 0; i < nfloors; i++) floors.push({ w, h, plan: new Array(w * h).fill(null), cells: new Array(w * h).fill(null) });
-    return { w, h, floors, builder: { f: 0, x: 1, y: 1, timer: 0 } };
+    return { w, h, floors, builder: { f: 0, x: 1, y: 1, timer: 0 }, work: null, events: [] };
   }
+
+  // how long the builder works on this change
+  function workTime(plan) { return !plan ? ERASE_TIME : plan.t === 'item' ? FURNITURE_TIME : BUILD_TIME; }
 
   function same(a, b) { return (a ? a.t + (a.kind || '') : '') === (b ? b.t + (b.kind || '') : ''); }
 
@@ -42,25 +47,29 @@
   function step(st, dt) {
     const b = st.builder;
     const job = nextJob(st);
-    if (!job) { b.timer = 0; return null; }
+    if (!job) { b.timer = 0; st.work = null; return null; }
     if (job.f !== b.f) { b.f = job.f; } // (stairs are taken for granted in this proof of concept)
     const dx = job.x - b.x, dy = job.y - b.y;
     const d = Math.hypot(dx, dy);
     if (d > REACH) {
       const k = Math.min(1, SPEED * dt / d);
       b.x += dx * k; b.y += dy * k;
-      b.timer = 0;
+      b.timer = 0; st.work = null;
       return job;
     }
+    const fl = st.floors[job.f];
+    const need = workTime(fl.plan[job.i]);
     b.timer += dt;
-    if (b.timer >= BUILD_TIME) {
+    st.work = { f: job.f, i: job.i, x: job.x, y: job.y, p: Math.min(1, b.timer / need), cell: fl.plan[job.i], erase: !fl.plan[job.i] }; // for the building animation
+    if (b.timer >= need) {
       b.timer = 0;
-      const fl = st.floors[job.f];
-      fl.cells[job.i] = fl.plan[job.i] ? { t: fl.plan[job.i].t, kind: fl.plan[job.i].kind } : null; // ONE block per BUILD_TIME
+      fl.cells[job.i] = fl.plan[job.i] ? { t: fl.plan[job.i].t, kind: fl.plan[job.i].kind } : null; // ONE block at a time
+      st.events.push({ f: job.f, i: job.i, cell: fl.cells[job.i] });
+      st.work = null;
     }
     return job;
   }
 
-  const api = { newState, draw, pending, nextJob, step, BUILD_TIME };
+  const api = { newState, draw, pending, nextJob, step, workTime, BUILD_TIME, FURNITURE_TIME };
   if (typeof module !== 'undefined') module.exports = api; else root.Builder = api;
 })(typeof window !== 'undefined' ? window : globalThis);

@@ -15,17 +15,18 @@
   #c { flex: 1; width: 100%; min-height: 0; touch-action: none; }
   #tools { display: flex; gap: 6px; padding: 6px; overflow-x: auto; }
   button { font-size: 14px; padding: 10px 12px; border: 2px solid #3d5545; border-radius: 8px; background: #2b3d31; color: #eee; flex: none; }
-  button.on { background: #e5b36a; color: #222; border-color: #fff; }
+  button.on, button.timebtn.on { background: #e5b36a; color: #222; border-color: #fff; }
 </style>
 </head>
 <body>
 <div id="app">
-  <div id="top"><span id="floors" style="display:flex;gap:6px"></span><button id="reset" style="margin-left:auto">New</button></div>
+  <div id="top"><span id="times" style="display:flex;gap:6px"></span><button id="reset" style="margin-left:auto">New</button></div>
   <div id="info"></div>
   <canvas id="c"></canvas>
   <div id="tools"></div>
 </div>
 <script src="js/rooms.js"></script>
+<script src="js/art.js"></script>
 <script src="js/builder.js"></script>
 <script src="js/game.js"></script>
 </body>

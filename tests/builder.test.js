@@ -41,3 +41,21 @@ assert.strictEqual(st.floors[0].cells[5 * 14 + 5], null, 'the door is removed');
 assert.strictEqual(R.findRooms(st.floors[0]).length, 0, 'a hole in the wall: no room any more');
 
 console.log('RESULT: PASS');
+
+// building animation data: a wall block is worked on for a while (progress 0..1), furniture is placed quickly, completion raises an event
+{
+  const s2 = B.newState(10, 8, 1);
+  B.draw(s2, 0, 2, 1, { t: 'wall' });
+  B.draw(s2, 0, 3, 1, { t: 'item', kind: 'bed' });
+  let sawMid = false, t2 = 0, wallEnd = 0, bedEnd = 0;
+  while (B.pending(s2).length && t2 < 60) {
+    B.step(s2, 0.05); t2 += 0.05;
+    if (s2.work && !s2.work.cell.kind && s2.work.p > 0.2 && s2.work.p < 0.9) sawMid = true;
+    for (const e of s2.events) { if (e.cell && e.cell.t === 'wall' && !wallEnd) wallEnd = t2; if (e.cell && e.cell.kind === 'bed' && !bedEnd) bedEnd = t2; }
+  }
+  assert.ok(sawMid, 'the wall is seen half built (progress between 0 and 1)');
+  assert.strictEqual(s2.events.length, 2, 'one event per finished block');
+  assert.ok(B.workTime({ t: 'wall' }) > B.workTime({ t: 'item', kind: 'bed' }) * 2, 'walls take much longer than placing furniture');
+  assert.strictEqual(s2.work, null, 'no work left');
+}
+console.log('RESULT: PASS (animation)');

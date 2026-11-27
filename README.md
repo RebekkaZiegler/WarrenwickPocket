@@ -2,11 +2,15 @@
 
 2D phone game idea after Dragon Quest Builders: you DRAW a house with your finger (wall, window, door, furniture), the BUILDER builds it block by block,
 and a space closed by walls/windows/doors is a ROOM. What stands in it names it (bed = bedroom, stove = kitchen, bookshelf = reading corner, table + chair = dining room).
-Every room needs a door; windows and decoration raise happiness. Three floors (the floor below is shown faintly).
+Every room needs a door; windows and decoration raise happiness. 
 
-- **Graphics:** all drawn with canvas shapes in `js/game.js` / `tools/make_icons.js` - own work, no third-party assets, so the repo may be public.
+- **View:** Stardew-like (one perspective: front / slightly above), one-storey houses, cutaway rooms (front wall drawn low). Day / Dusk / Night buttons: windows throw beams into the room, lamps and stoves light it, windows of lit rooms glow.
+- **Building:** walls, windows and doors visibly RISE while the builder hammers (with dust); furniture is simply placed (small pop).
+- **Graphics are exchangeable:** every picture goes through `js/art.js`. Default = drawn with shapes in code (own work, license free). To use own or bought graphics make `themes/<name>/theme.json`
+  (`{"name":"x","sprites":{"bed":{"src":"bed.png","tiles":[1,2]}}}`; the picture stands on its tile, `tiles` = width/height in tiles) and open the game with `?theme=<name>`. Sprites the theme does not list stay default.
+  Ids: floor wall wall_low window door bed chair table stove bookshelf plant rug lamp builder grass. Check the licence of bought art (public repo!) before committing the files.
 - **Stack:** plain JS PWA (no build step), like KnowledgeGarden. `node tools/serve.js` then open http://localhost:8123 .
-- **Tests:** `node tests/rooms.test.js`, `node tests/builder.test.js`; browser checks: `tests/shot.html` (screenshot of a built house), `tests/draw.html` (real pointer drawing).
+- **Tests:** `node tests/rooms.test.js`, `node tests/builder.test.js`; browser checks: `tests/shot.html#mid|day|night|theme` (screenshots), `tests/draw.html` (real pointer drawing).
 - **Install on Android:** publish with GitHub Pages (Settings > Pages), open the URL in Chrome > "Add to home screen". Not published yet.
 - **Not decided yet:** which rooms/furniture each resident level wants (L1 bed ... ), library/restaurant need a work block + worker (a kitchen in a house is not a restaurant).
 - Related: the 3D game ColonySim/Warrenwick (private, uses third-party textures) has the same room idea in `scripts/rooms.gd`.

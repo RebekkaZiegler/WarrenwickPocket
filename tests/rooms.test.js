@@ -53,3 +53,30 @@ const o = floor(6, 6);
 assert.strictEqual(R.findRooms(o).length, 0, 'open ground is outside, not a room');
 
 console.log('RESULT: PASS');
+
+// a lamp is decoration and lights the room (it counts for the night view); a stove lights it too
+{
+  const f2 = floor(10, 8); box(f2, 1, 1, 6, 5);
+  assert.strictEqual(R.findRooms(f2)[0].lit, false, 'no lamp: dark at night');
+  set(f2, 3, 3, { t: 'item', kind: 'lamp' });
+  const r2 = R.findRooms(f2)[0];
+  assert.ok(r2.lit && r2.deco === 1 && r2.happiness === 1, 'a lamp lights the room and counts as decoration');
+  set(f2, 3, 3, null); set(f2, 3, 3, { t: 'item', kind: 'stove' });
+  assert.ok(R.findRooms(f2)[0].lit, 'a stove lights the room');
+}
+// the theme: a sprite the theme knows is used, everything else stays default
+{
+  const A = require('../js/art.js');
+  assert.strictEqual(A.themed('bed'), null, 'default look: no themed sprite');
+  A.setSpriteImage('bed', { fake: true }, [1, 2]);
+  assert.ok(A.themed('bed') && A.themed('bed').tiles[1] === 2, 'a themed bed is found');
+  const drawn = [];
+  const ctx = { drawImage: (...a) => drawn.push(a) };
+  A.draw(ctx, 'bed', 10, 20, 16);
+  assert.strictEqual(drawn.length, 1, 'the themed bed is drawn as an image');
+  assert.deepStrictEqual([drawn[0][1], drawn[0][2], drawn[0][3], drawn[0][4]], [10, 20 + 16 - 32, 16, 32], 'image stands on the bottom edge of its tile, 1 tile wide and 2 high');
+  assert.strictEqual(A.themed('table'), null, 'sprites the theme does not know stay default');
+  A.setTheme(null);
+  assert.strictEqual(A.themed('bed'), null, 'switching the theme back restores the default');
+}
+console.log('RESULT: PASS (lamp, theme)');
