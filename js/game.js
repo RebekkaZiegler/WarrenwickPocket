@@ -65,11 +65,18 @@
     if (solidAt(x - 1, y)) return 'e'; if (solidAt(x + 1, y)) return 'w';
     return '';
   }
+  // how dark a side wall is: nothing at the top of its run (the colour of the back wall), up to MAXSHADE percent at the bottom
+  const MAXSHADE = 32;
+  function shadeOf(x, y) {
+    let a = y, b = y; while (solidAt(x, a - 1)) a--; while (solidAt(x, b + 1)) b++;
+    const top = a * 16 - 14, bottom = b * 16, A = (wy) => Math.round(MAXSHADE * Math.max(0, Math.min(1, (wy - top) / Math.max(1, bottom - top))));
+    return { g0: A(y * 16 - 14), g1: A(y * 16 + 16) };
+  }
   function drawBlockAt(c, x, y, o) {
     const px = ox + x * cs, py = oy + y * cs;
     if (c.t === 'wall' || c.t === 'window' || c.t === 'door') {
       const side = isSide(x, y);
-      o = Object.assign({}, o, { side, cap: !solidAt(x, y - 1) });
+      o = Object.assign({}, o, { side, cap: !solidAt(x, y - 1) }, side ? shadeOf(x, y) : null);
     }
     if (c.t === 'wall') Art.draw(ctx, wallId(x, y), px, py, cs, o);
     else if (c.t === 'window') Art.draw(ctx, low(x, y) ? 'window_low' : 'window', px, py, cs, o);
@@ -278,6 +285,6 @@
   const themeName = new URLSearchParams(location.search).get('theme');
   if (themeName) Art.loadTheme('themes/' + themeName + '/theme.json').catch(() => { /* no such theme: default look */ });
   requestAnimationFrame(frame);
-  window.__game = { geometry() { return { cs, ox, oy }; }, get st() { return st; }, setMode(m) { setHour(PRESET[m]); }, setHour, get hour() { return hour; }, darkness, sunBeam, setTool(id) { tool = TOOLS.find((t) => t.id === id); }, refresh, get clock() { return clock; }, advance(sec) { const n = Math.ceil(sec / 0.05); for (let i = 0; i < n; i++) { Builder.step(st, 0.05); clock += 0.05; for (const e of st.events) if (e.cell && e.cell.t === 'item') pops[e.i] = clock; st.events.length = 0; } refresh(); render(); } };
+  window.__game = { geometry() { return { cs, ox, oy }; }, get st() { return st; }, setMode(m) { setHour(PRESET[m]); }, setHour, get hour() { return hour; }, shadeOf, darkness, sunBeam, setTool(id) { tool = TOOLS.find((t) => t.id === id); }, refresh, get clock() { return clock; }, advance(sec) { const n = Math.ceil(sec / 0.05); for (let i = 0; i < n; i++) { Builder.step(st, 0.05); clock += 0.05; for (const e of st.events) if (e.cell && e.cell.t === 'item') pops[e.i] = clock; st.events.length = 0; } refresh(); render(); } };
   if ('serviceWorker' in navigator) navigator.serviceWorker.register('sw.js').catch(() => {});
 })();

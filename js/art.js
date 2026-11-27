@@ -132,11 +132,11 @@
   }
 
   // A left/right wall: the inside face of the wall is seen (darker than the front walls, which face the light), no windows or doors. The tall picture stacks cell after cell into one tall wall; only the first cell has a cap (cap = nothing solid north of it).
-  function sideFace(kind, cap) {
+  function sideFace(kind, cap, g0, g1) { // g0 / g1: how dark (percent) the picture is at its top / bottom edge: the wall is lighter towards the top
     const c = document.createElement('canvas'); c.width = 16; c.height = 30;
     const g = c.getContext('2d'), r = (x, y, w, h, col) => { g.fillStyle = col; g.fillRect(x, y, w, h); };
     g.drawImage(brickWall(cap ? 30 : 34), 0, cap ? 0 : -4);
-    r(0, 0, 16, 30, 'rgba(40,30,70,0.24)');                                           // in the shade
+    const gr = g.createLinearGradient(0, 0, 0, 30); gr.addColorStop(0, 'rgba(40,30,70,' + g0 / 100 + ')'); gr.addColorStop(1, 'rgba(40,30,70,' + g1 / 100 + ')'); g.fillStyle = gr; g.fillRect(0, 0, 16, 30); // in the shade, lighter towards the top
     r(0, 0, 2, 30, 'rgba(255,240,210,0.18)'); r(14, 0, 2, 30, 'rgba(20,10,30,0.25)');  // the corner towards the room is lit, the far one dark
     return c;
   }
@@ -256,11 +256,12 @@
     else if (id === 'stove') key += ((o.t || 0) * 6 | 0) % 2;
     else if (id === 'builder') key += o.frame || 0;
     else if (id === 'chair') key += o.face || '';
+    else if (id.indexOf('side_') === 0) key += '|' + (o.g0 | 0) + '|' + (o.g1 | 0);
     else if (id === 'window' || id === 'window_low') key += o.lit ? 'L' : '';
     if (cache[key]) return cache[key];
     let c = null;
     switch (id) {
-      case 'side_wall': case 'side_wallC': c = sideFace('wall', id === 'side_wallC'); break;
+      case 'side_wall': case 'side_wallC': c = sideFace('wall', id === 'side_wallC', o.g0 | 0, o.g1 | 0); break;
       case 'grass': c = grassTile(((o.v || 0) % 3 + 3) % 3); break;
       case 'floor': c = floorTile(); break;
       case 'wall': c = brickWall(TILE + WALL_PX); break;
