@@ -1,0 +1,24 @@
+<!DOCTYPE html><html><body style="margin:0"><iframe id="f" src="../index.html" style="width:400px;height:760px;border:0"></iframe><pre id="out">waiting</pre>
+<script>
+document.getElementById('f').onload = () => setTimeout(() => {
+  const w = document.getElementById('f').contentWindow, doc = w.document, g = w.__game;
+  const cv = doc.getElementById('c'), r = cv.getBoundingClientRect();
+  const cs = Math.floor(Math.min(r.width / 16, r.height / 22)), ox = Math.floor((r.width - cs * 16) / 2), oy = Math.floor((r.height - cs * 22) / 2);
+  const at = (x, y) => ({ clientX: r.left + ox + (x + 0.5) * cs, clientY: r.top + oy + (y + 0.5) * cs, pointerId: 1, bubbles: true });
+  const drag = (x0, y0, x1, y1) => {
+    cv.dispatchEvent(new w.PointerEvent('pointerdown', at(x0, y0)));
+    const n = Math.max(Math.abs(x1 - x0), Math.abs(y1 - y0));
+    for (let i = 1; i <= n; i++) cv.dispatchEvent(new w.PointerEvent('pointermove', at(x0 + (x1 - x0) * i / n, y0 + (y1 - y0) * i / n)));
+    cv.dispatchEvent(new w.PointerEvent('pointerup', at(x1, y1)));
+  };
+  const btn = (label) => [...doc.querySelectorAll('.toolbtn')].find((b) => b.textContent === label).click();
+  btn('Wall'); drag(3, 3, 9, 3); drag(9, 3, 9, 8); drag(9, 8, 3, 8); drag(3, 8, 3, 3);
+  btn('Door'); drag(6, 8, 6, 8);
+  btn('Bed'); drag(5, 5, 5, 5);
+  const planned = g.st.floors[0].plan.filter(Boolean).length;
+  let n = 0; const B = w.Builder;
+  while (B.pending(g.st).length && n++ < 5000) B.step(g.st, 0.05);
+  const rooms = w.Rooms.findRooms(g.st.floors[0]);
+  document.getElementById('out').textContent = 'DRAWTEST planned=' + planned + ' built=' + g.st.floors[0].cells.filter(Boolean).length + ' rooms=' + rooms.length + ' kind=' + (rooms[0] && rooms[0].kind) + ' doors=' + (rooms[0] && rooms[0].doors) + ' infoHasBedroom=' + doc.getElementById('info').textContent.includes('bedroom');
+}, 500);
+</script></body></html>

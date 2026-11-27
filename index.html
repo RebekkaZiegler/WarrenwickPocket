@@ -1,0 +1,32 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1, user-scalable=no">
+<meta name="theme-color" content="#1d2a22">
+<link rel="manifest" href="manifest.json">
+<link rel="icon" href="icon-192.png">
+<title>Warrenwick Pocket</title>
+<style>
+  html, body { margin: 0; height: 100%; background: #1d2a22; color: #eee; font-family: sans-serif; overflow: hidden; touch-action: none; user-select: none; }
+  #app { display: flex; flex-direction: column; height: 100%; }
+  #top { padding: 6px 8px; display: flex; gap: 6px; align-items: center; flex-wrap: wrap; }
+  #info { font-size: 12px; white-space: pre-line; max-height: 4.6em; overflow-y: auto; padding: 0 8px 4px; color: #cfe3d0; touch-action: pan-y; }
+  #c { flex: 1; width: 100%; min-height: 0; touch-action: none; }
+  #tools { display: flex; gap: 6px; padding: 6px; overflow-x: auto; }
+  button { font-size: 14px; padding: 10px 12px; border: 2px solid #3d5545; border-radius: 8px; background: #2b3d31; color: #eee; flex: none; }
+  button.on { background: #e5b36a; color: #222; border-color: #fff; }
+</style>
+</head>
+<body>
+<div id="app">
+  <div id="top"><span id="floors" style="display:flex;gap:6px"></span><button id="reset" style="margin-left:auto">New</button></div>
+  <div id="info"></div>
+  <canvas id="c"></canvas>
+  <div id="tools"></div>
+</div>
+<script src="js/rooms.js"></script>
+<script src="js/builder.js"></script>
+<script src="js/game.js"></script>
+</body>
+</html>
