@@ -6,4 +6,4 @@ http.createServer((q, r) => {
   if (fs.existsSync(p) && fs.statSync(p).isDirectory()) p = path.join(p, 'index.html');
   if (!fs.existsSync(p)) { r.writeHead(404); return r.end('no'); }
   r.writeHead(200, { 'Content-Type': types[path.extname(p)] || 'application/octet-stream' }); fs.createReadStream(p).pipe(r);
-}).listen(Number(process.argv[2]) || 8123, () => console.log('serving'));
+}).listen(Number(process.argv[2]) || 8123, '127.0.0.1', () => console.log('serving')); // this PC only
