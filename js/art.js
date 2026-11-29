@@ -142,14 +142,14 @@
   }
   // a bed is two tiles long (the head is drawn on the tile north of the one it stands on): headboard, two pillows, blanket, footboard
   function bedSprite() {
-    return outline(mk(16, 37, (r) => {
-      r(1, 1, 14, 9, WOOD.m); r(1, 1, 14, 1, WOOD.h); r(1, 9, 14, 1, WOOD.d); r(2, 2, 12, 5, WOOD.l); r(2, 2, 12, 1, WOOD.h); // headboard
-      r(2, 10, 12, 22, '#f4f0e6');                                                                                          // mattress
-      r(3, 11, 5, 5, '#ffffff'); r(3, 15, 5, 1, '#cfcabc'); r(9, 11, 5, 5, '#ffffff'); r(9, 15, 5, 1, '#cfcabc'); r(3, 11, 5, 1, '#fffef8'); // two pillows
-      r(2, 17, 12, 15, '#e0566a'); r(2, 17, 12, 1, '#f58a98'); r(2, 31, 12, 1, '#a8344a');                                  // blanket
-      r(2, 17, 12, 3, '#fff2f2'); r(2, 19, 12, 1, '#ffd6dc');                                                               // the folded sheet
-      for (let y = 22; y < 30; y += 4) for (let x = 2 + (y % 8 ? 2 : 0); x < 14; x += 4) r(x, y, 2, 2, '#f58a98');            // checks
-      r(1, 32, 14, 5, WOOD.m); r(1, 32, 14, 1, WOOD.h); r(1, 36, 14, 1, WOOD.d); r(2, 33, 12, 2, WOOD.l);                     // footboard
+    return outline(mk(16, 32, (r) => {                                                                                       // exactly two tiles: it never reaches into the wall
+      r(1, 1, 14, 7, WOOD.m); r(1, 1, 14, 1, WOOD.h); r(1, 7, 14, 1, WOOD.d); r(2, 2, 12, 4, WOOD.l); r(2, 2, 12, 1, WOOD.h);   // headboard
+      r(2, 8, 12, 19, '#f4f0e6');                                                                                            // mattress
+      r(3, 9, 5, 5, '#ffffff'); r(3, 13, 5, 1, '#cfcabc'); r(9, 9, 5, 5, '#ffffff'); r(9, 13, 5, 1, '#cfcabc'); r(3, 9, 5, 1, '#fffef8'); // two pillows
+      r(2, 15, 12, 12, '#e0566a'); r(2, 15, 12, 1, '#f58a98'); r(2, 26, 12, 1, '#a8344a');                                    // blanket
+      r(2, 15, 12, 3, '#fff2f2'); r(2, 17, 12, 1, '#ffd6dc');                                                                 // the folded sheet
+      for (let y = 19; y < 25; y += 4) for (let x = 2 + (y % 8 === 3 ? 2 : 0); x < 14; x += 4) r(x, y, 2, 2, '#f58a98');        // checks
+      r(1, 27, 14, 4, WOOD.m); r(1, 27, 14, 1, WOOD.h); r(1, 30, 14, 1, WOOD.d); r(2, 28, 12, 1, WOOD.l);                       // footboard
     }), OL);
   }
   // a chair seen from the front (default), from the side facing east / west, or from behind (face 'n')

@@ -74,3 +74,22 @@ console.log('RESULT: PASS (animation)');
   assert.ok(!solid(Math.round(st.builder.x), Math.round(st.builder.y)), 'at rest he stands on free ground');
   console.log('RESULT: PASS (builder stands beside the block)');
 }
+
+// COLLISION: one thing per tile, a bed fills two tiles, Delete works on both of them
+{
+  const st = B.newState(6, 6, 1), P = () => st.floors[0].plan, bed = { t: 'item', kind: 'bed' }, wall = { t: 'wall' };
+  assert.strictEqual(B.draw(st, 0, 2, 1, wall), true);
+  assert.strictEqual(B.draw(st, 0, 2, 2, bed), false, 'the head of the bed would be in the wall');
+  assert.strictEqual(P()[2 * 6 + 2], null);
+  assert.strictEqual(B.draw(st, 0, 2, 0, bed), false, 'no room above the top row');
+  assert.strictEqual(B.draw(st, 0, 2, 1, { t: 'item', kind: 'chair' }), false, 'no furniture on a wall');
+  assert.strictEqual(B.draw(st, 0, 2, 4, bed), true);
+  assert.strictEqual(B.draw(st, 0, 2, 4, bed), true, 'the same again (a finger resting) is fine');
+  assert.strictEqual(B.draw(st, 0, 2, 3, wall), false, 'no wall through the head of a bed');
+  assert.strictEqual(B.draw(st, 0, 2, 5, bed), false, 'no second bed overlapping');
+  assert.strictEqual(B.draw(st, 0, 2, 4, wall), false, 'a wall does not silently replace furniture');
+  assert.strictEqual(B.draw(st, 0, 2, 1, { t: 'window' }), true, 'a window replaces a wall');
+  B.draw(st, 0, 2, 3, null);
+  assert.strictEqual(P()[4 * 6 + 2], null, 'Delete on the head removes the whole bed');
+}
+console.log('RESULT: PASS (collision, delete)');

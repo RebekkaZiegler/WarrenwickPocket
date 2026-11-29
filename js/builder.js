@@ -18,10 +18,38 @@
 
   function same(a, b) { return (a ? a.t + (a.kind || '') : '') === (b ? b.t + (b.kind || '') : ''); }
 
-  // what to draw: set the plan of a cell (null = erase)
+  // COLLISION: every tile holds one thing. A bed is two tiles long: it is stored on its foot tile and also fills the tile north of it (the head).
+  const isBed = (c) => !!c && c.t === 'item' && c.kind === 'bed';
+  function footprint(cell, x, y) { return isBed(cell) ? [[x, y], [x, y - 1]] : [[x, y]]; }
+
+  // index (in the plan) of the thing that fills this tile, or -1
+  function occupant(st, f, x, y) {
+    const plan = st.floors[f].plan, i = y * st.w + x;
+    if (plan[i]) return i;
+    if (y + 1 < st.h && isBed(plan[i + st.w])) return i + st.w;
+    return -1;
+  }
+
+  // free, or the very same thing again; a wall, window or door may replace one another
+  function canPlace(st, f, x, y, cell) {
+    const anchor = y * st.w + x, plan = st.floors[f].plan;
+    return footprint(cell, x, y).every(([tx, ty]) => {
+      if (tx < 0 || ty < 0 || tx >= st.w || ty >= st.h) return false;
+      const o = occupant(st, f, tx, ty);
+      if (o < 0) return true;
+      if (o !== anchor) return false;
+      return same(plan[o], cell) || (plan[o].t !== 'item' && cell.t !== 'item');
+    });
+  }
+
+  // what to draw: set the plan of a cell (null = delete whatever fills the tile). Returns false if there is no room for it.
   function draw(st, f, x, y, cell) {
-    if (x < 0 || y < 0 || x >= st.w || y >= st.h) return;
-    st.floors[f].plan[y * st.w + x] = cell ? { t: cell.t, kind: cell.kind } : null;
+    if (x < 0 || y < 0 || x >= st.w || y >= st.h) return false;
+    const plan = st.floors[f].plan;
+    if (!cell) { const o = occupant(st, f, x, y); if (o >= 0) plan[o] = null; return true; }
+    if (!canPlace(st, f, x, y, cell)) return false;
+    plan[y * st.w + x] = { t: cell.t, kind: cell.kind };
+    return true;
   }
 
   function pending(st) {
@@ -82,6 +110,6 @@
     return job;
   }
 
-  const api = { standSpot, newState, draw, pending, nextJob, step, workTime, BUILD_TIME, FURNITURE_TIME };
+  const api = { footprint, occupant, canPlace, standSpot, newState, draw, pending, nextJob, step, workTime, BUILD_TIME, FURNITURE_TIME };
   if (typeof module !== 'undefined') module.exports = api; else root.Builder = api;
 })(typeof window !== 'undefined' ? window : globalThis);

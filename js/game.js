@@ -16,7 +16,7 @@
     { id: 'plant', label: 'Plant', cell: { t: 'item', kind: 'plant' } },
     { id: 'rug', label: 'Rug', cell: { t: 'item', kind: 'rug' } },
     { id: 'lamp', label: 'Lamp', cell: { t: 'item', kind: 'lamp' } },
-    { id: 'erase', label: 'Erase', cell: null },
+    { id: 'erase', label: 'Delete', cell: null },
     { id: 'zone', label: 'Zone', cell: null, zone: true }, // tap a room: public (guests may enter) <-> private (residents only)
   ];
   const TIMES = ['day', 'dusk', 'night'];
@@ -214,14 +214,23 @@
 
   // ------------------------------------------------------------------ the panel: what the rooms are worth
   // windows and doors only go into walls that are seen from the front; in a side wall (or an inner wall) the passage is simply an empty tile
-  function sanitize() { const f = fl(); for (let i = 0; i < f.plan.length; i++) { const p = f.plan[i]; if (p && (p.t === 'window' || p.t === 'door') && isSide(i % W, Math.floor(i / W))) f.plan[i] = { t: 'wall' }; } }
-  let hintUntil = 0;
+  // (older saves may still hold a bed whose head sticks into something: it is taken away)
+  function sanitize() {
+    const f = fl();
+    for (let i = 0; i < f.plan.length; i++) {
+      const p = f.plan[i], x = i % W, y = Math.floor(i / W);
+      if (p && (p.t === 'window' || p.t === 'door') && isSide(x, y)) f.plan[i] = { t: 'wall' };
+      if (p && p.kind === 'bed' && (y === 0 || f.plan[i - W])) f.plan[i] = null;
+    }
+  }
+  let hintUntil = 0, hint = '';
+  function showHint(text) { hint = text; hintUntil = clock + 4; refresh(); }
   function refresh() {
     sanitize();
     rooms = Rooms.findRooms(fl());
     const lines = rooms.map((rm) => rm.kind + (rm.zone === 'private' ? ' [private: residents only]' : rm.guestOk ? ' [public: guests welcome]' : ' [public, but guests cannot get in]') + (rm.needsDoor ? ' (needs a door)' : '') + ': doors ' + rm.doors + ', windows ' + rm.windows + ', decoration ' + rm.deco + (rm.lit ? ', lit at night' : ', dark at night') + ' = happiness ' + rm.happiness);
     const pend = Builder.pending(st).length;
-    document.getElementById('info').textContent = (clock < hintUntil ? 'No windows or doors in side walls - leave a tile empty for a passage. ' : '') + (pend ? 'Builder: ' + pend + ' blocks to go. ' : '') + (lines.length ? lines.join('\n') : 'Draw walls around a space: a closed space is a room.');
+    document.getElementById('info').textContent = (clock < hintUntil ? hint + ' ' : '') + (pend ? 'Builder: ' + pend + ' blocks to go. ' : '') + (lines.length ? lines.join('\n') : 'Draw walls around a space: a closed space is a room.');
     save();
   }
 
@@ -239,8 +248,8 @@
     const [x, y] = cellFromEvent(e);
     if (x < 0 || y < 0 || x >= W || y >= H) return;
     if (tool.zone) { if (first) toggleZone(x, y); return; }
-    if (tool.cell && (tool.cell.t === 'window' || tool.cell.t === 'door') && isSide(x, y)) { hintUntil = clock + 4; refresh(); return; } // no windows or doors in side walls
-    Builder.draw(st, 0, x, y, tool.cell);
+    if (tool.cell && (tool.cell.t === 'window' || tool.cell.t === 'door') && isSide(x, y)) { showHint('No windows or doors in side walls - leave a tile empty for a passage.'); return; }
+    if (!Builder.draw(st, 0, x, y, tool.cell)) { if (first) showHint(tool.id === 'bed' ? 'No room: a bed needs two free tiles (this one and the one above).' : 'No room: this tile is taken - use Delete first.'); return; }
     refresh();
   }
   canvas.addEventListener('pointerdown', (e) => { drawing = true; canvas.setPointerCapture(e.pointerId); paint(e, true); });
