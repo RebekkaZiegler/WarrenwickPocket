@@ -12,6 +12,9 @@
   const MATERIALS = {
     wall: { stone: 2 }, window: { wood: 1, glass: 1 }, door: { wood: 3 }, bed: { wood: 3, cloth: 2 }, chair: { wood: 1 }, table: { wood: 2 },
     stove: { iron: 3, stone: 1 }, bookshelf: { wood: 3 }, plant: { clay: 1 }, rug: { cloth: 2 }, lamp: { iron: 1, glass: 1 },
+    nightstand: { wood: 2 }, wardrobe: { wood: 4 }, tub: { iron: 2, clay: 2 }, stool: { wood: 1 }, bench: { wood: 2 }, armchair: { wood: 2, cloth: 2 },
+    counter: { wood: 2, stone: 1 }, sink: { wood: 2, stone: 1, iron: 1 }, barrel: { wood: 2, iron: 1 }, chest: { wood: 2, iron: 1 },
+    candle: { wax: 1, iron: 1 }, fireplace: { stone: 4 }, vase: { clay: 2 }, clock: { wood: 3, iron: 1, glass: 1 },
   };
   const materialsOf = (c) => MATERIALS[c.t === 'item' ? c.kind : c.t] || {};
   const copy = (c) => c ? { t: c.t, kind: c.kind } : null;

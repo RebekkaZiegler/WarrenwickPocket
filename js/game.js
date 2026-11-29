@@ -4,21 +4,22 @@
 (function () {
   const W = 12, H = 14;
   const SAVE = 'warrenwick-pocket-v3';
+  // the build menu: HOUSE (walls, windows, doors) and FURNITURE with its groups; Delete, Demolish and Zone are always there
+  const HOUSE = [['wall', 'Wall'], ['window', 'Window'], ['door', 'Door']];
+  const FURNITURE_MENU = [
+    ['Bed & Bath', [['bed', 'Bed'], ['nightstand', 'Nightstand'], ['wardrobe', 'Wardrobe'], ['tub', 'Bathtub']]],
+    ['Seating', [['table', 'Table'], ['chair', 'Chair'], ['stool', 'Stool'], ['bench', 'Bench'], ['armchair', 'Armchair']]],
+    ['Kitchen', [['stove', 'Stove'], ['counter', 'Counter'], ['sink', 'Sink'], ['barrel', 'Barrel']]],
+    ['Storage', [['bookshelf', 'Books'], ['chest', 'Chest']]],
+    ['Light', [['lamp', 'Lamp'], ['candle', 'Candle'], ['fireplace', 'Fireplace']]],
+    ['Decor', [['plant', 'Plant'], ['rug', 'Rug'], ['vase', 'Flowers'], ['clock', 'Clock']]],
+  ];
   const TOOLS = [
-    { id: 'wall', label: 'Wall', cell: { t: 'wall' } },
-    { id: 'window', label: 'Window', cell: { t: 'window' } },
-    { id: 'door', label: 'Door', cell: { t: 'door' } },
-    { id: 'bed', label: 'Bed', cell: { t: 'item', kind: 'bed' } },
-    { id: 'chair', label: 'Chair', cell: { t: 'item', kind: 'chair' } },
-    { id: 'table', label: 'Table', cell: { t: 'item', kind: 'table' } },
-    { id: 'stove', label: 'Stove', cell: { t: 'item', kind: 'stove' } },
-    { id: 'bookshelf', label: 'Books', cell: { t: 'item', kind: 'bookshelf' } },
-    { id: 'plant', label: 'Plant', cell: { t: 'item', kind: 'plant' } },
-    { id: 'rug', label: 'Rug', cell: { t: 'item', kind: 'rug' } },
-    { id: 'lamp', label: 'Lamp', cell: { t: 'item', kind: 'lamp' } },
+    ...HOUSE.map(([id, label]) => ({ id, label, cell: { t: id }, menu: 'house' })),
+    ...FURNITURE_MENU.flatMap(([group, list]) => list.map(([id, label]) => ({ id, label, cell: { t: 'item', kind: id }, menu: group }))),
     { id: 'erase', label: 'Delete', cell: null },                              // removes what is only drawn
     { id: 'demolish', label: 'Demolish', cell: null, demolish: true },         // the builder tears down what stands
-    { id: 'zone', label: 'Zone', cell: null, zone: true }, // tap a room: public (guests may enter) <-> private (residents only)
+    { id: 'zone', label: 'Zone', cell: null, zone: true },                     // tap a room: public (guests may enter) <-> private (residents only)
   ];
   const TIMES = ['day', 'dusk', 'night'];
   const WALL_H = 14 / 16; // wall height in tiles (the art: 14 pixels above the tile)
@@ -75,6 +76,13 @@
     const top = a * 16 - 14, bottom = b * 16, A = (wy) => Math.round(MAXSHADE * Math.max(0, Math.min(1, (wy - top) / Math.max(1, bottom - top))));
     return { g0: A(y * 16 - 14), g1: A(y * 16 + 16) };
   }
+  // the door or wall south of a tile sticks up into it and would hide a rug (a doormat behind the door): the rug moves up, clear of it (art pixels)
+  function rugShift(x, y) {
+    if (!solidAt(x, y + 1)) return 0;
+    const s = fl().cells[(y + 1) * W + x] || fl().plan[(y + 1) * W + x];
+    const over = s.t === 'door' ? 8 : low(x, y + 1) ? 4 : 14; // how many pixels it reaches up
+    return Math.min(7, over - 2);                             // (the rug picture itself ends 2 pixels above the tile edge)
+  }
   function drawBlockAt(c, x, y, o) {
     const px = ox + x * cs, py = oy + y * cs;
     if (c.t === 'wall' || c.t === 'window' || c.t === 'door') {
@@ -84,7 +92,7 @@
     if (c.t === 'wall') Art.draw(ctx, wallId(x, y), px, py, cs, o);
     else if (c.t === 'window') Art.draw(ctx, low(x, y) ? 'window_low' : 'window', px, py, cs, o);
     else if (c.t === 'door') Art.draw(ctx, 'door', px, py, cs, o);
-    else Art.draw(ctx, c.kind, px, py, cs, c.kind === 'chair' ? Object.assign({}, o, { face: faceOf(x, y) }) : o);
+    else Art.draw(ctx, c.kind, px, py - (c.kind === 'rug' ? rugShift(x, y) * cs / 16 : 0), cs, c.kind === 'chair' ? Object.assign({}, o, { face: faceOf(x, y) }) : o);
   }
   // a wall whose north side is the inside of a room is drawn low, so that one sees into the room (cutaway)
   let inRoom = new Set();
@@ -164,6 +172,7 @@
   // ------------------------------------------------------------------ light by the time of day: the sunbeams through the windows wander with the sun
   // (long, orange and slanted in the morning/evening, short and bright at noon); at night it is dark with lamps and fire, no moonlight
   const lerp = (a, b, t) => a + (b - a) * t;
+  const LIGHT_RADIUS = { lamp: 4.2, candle: 2.4, fireplace: 3.6, stove: 2.6 }; // in tiles
   function darkness(h) { // 0 = bright day .. 1 = night
     if (h >= 7 && h <= 17) return 0;
     if (h > 17 && h < 20.5) return (h - 17) / 3.5;
@@ -199,11 +208,11 @@
       o.fillStyle = 'rgba(' + Math.round(lerp(80, 8, dk)) + ',' + Math.round(lerp(44, 12, dk)) + ',' + Math.round(lerp(92, 48, dk)) + ',' + (0.66 * Math.min(1, dk * 1.15)).toFixed(3) + ')'; o.fillRect(0, 0, cw, ch);
       o.globalCompositeOperation = 'destination-out';
       const power = Math.min(1, dk * 1.6), lights = [];
-      for (let y = 0; y < H; y++) for (let x = 0; x < W; x++) { const c = cellAt(x, y); if (c && c.t === 'item' && (c.kind === 'lamp' || c.kind === 'stove')) { const [cx, cy] = cellCentre(x, y); lights.push({ x: cx, y: cy - cs * (c.kind === 'lamp' ? 0.2 : 0), r: cs * (c.kind === 'lamp' ? 4.2 : 2.6), kind: c.kind }); } }
+      for (let y = 0; y < H; y++) for (let x = 0; x < W; x++) { const c = cellAt(x, y); if (c && c.t === 'item' && (LIGHT_RADIUS[c.kind])) { const [cx, cy] = cellCentre(x, y); lights.push({ x: cx, y: cy - cs * (c.kind === 'lamp' || c.kind === 'candle' ? 0.2 : 0), r: cs * LIGHT_RADIUS[c.kind], kind: c.kind }); } }
       for (const L of lights) { const g = o.createRadialGradient(L.x, L.y, 0, L.x, L.y, L.r); g.addColorStop(0, 'rgba(0,0,0,' + (0.95 * power) + ')'); g.addColorStop(0.5, 'rgba(0,0,0,' + (0.55 * power) + ')'); g.addColorStop(1, 'rgba(0,0,0,0)'); o.fillStyle = g; o.beginPath(); o.arc(L.x, L.y, L.r, 0, 7); o.fill(); }
       ctx.save(); ctx.setTransform(1, 0, 0, 1, 0, 0); ctx.drawImage(off, 0, 0); ctx.restore();
       ctx.globalCompositeOperation = 'screen';
-      for (const L of lights) { const g = ctx.createRadialGradient(L.x, L.y, 0, L.x, L.y, L.r * 0.8); const col = L.kind === 'stove' ? '255,140,50' : '255,200,100'; g.addColorStop(0, 'rgba(' + col + ',' + (0.5 * power) + ')'); g.addColorStop(1, 'rgba(' + col + ',0)'); ctx.fillStyle = g; ctx.beginPath(); ctx.arc(L.x, L.y, L.r * 0.8, 0, 7); ctx.fill(); }
+      for (const L of lights) { const g = ctx.createRadialGradient(L.x, L.y, 0, L.x, L.y, L.r * 0.8); const col = L.kind === 'stove' || L.kind === 'fireplace' ? '255,140,50' : '255,200,100'; g.addColorStop(0, 'rgba(' + col + ',' + (0.5 * power) + ')'); g.addColorStop(1, 'rgba(' + col + ',0)'); ctx.fillStyle = g; ctx.beginPath(); ctx.arc(L.x, L.y, L.r * 0.8, 0, 7); ctx.fill(); }
       ctx.globalCompositeOperation = 'source-over';
     }
     const sb = sunBeam(hour);
@@ -272,14 +281,35 @@
     const hh = document.getElementById('hh'); if (hh) hh.textContent = String(Math.floor(hour)).padStart(2, '0') + ':' + String(Math.floor((hour % 1) * 60)).padStart(2, '0');
     document.querySelectorAll('.timebtn').forEach((x) => x.classList.toggle('on', Math.abs(PRESET[x.dataset.t] - hour) < 0.01));
   }
-  function buildUi() {
-    const tb = document.getElementById('tools');
+  let tab = 'house', group = FURNITURE_MENU[0][0]; // which part of the menu is open
+  function showMenu() {
+    document.querySelectorAll('.tabbtn').forEach((b) => b.classList.toggle('open', b.dataset.tab === tab));
+    document.querySelectorAll('.groupbtn').forEach((b) => b.classList.toggle('open', b.textContent === group));
+    document.getElementById('groups').style.visibility = tab === 'house' ? 'hidden' : 'visible'; // (keeps its height: the map does not move)
+    document.querySelectorAll('#items .toolbtn').forEach((b) => { b.style.display = b.dataset.menu === (tab === 'house' ? 'house' : group) ? '' : 'none'; });
+  }
+  function icon(id) { // the picture of the thing on its button
+    const c = document.createElement('canvas'); c.width = 34; c.height = 30;
+    const pic = Art.sprite(id, { t: 0 }); if (!pic) return c;
+    const k = Math.min(2, c.width / pic.width, c.height / pic.height), g = c.getContext('2d'); g.imageSmoothingEnabled = false;
+    g.drawImage(pic, (c.width - pic.width * k) / 2, c.height - pic.height * k, pic.width * k, pic.height * k);
+    return c;
+  }
+  function button(parent, text, cls, onclick) { const b = document.createElement('button'); b.textContent = text; b.className = cls; b.onclick = onclick; parent.appendChild(b); return b; }
+  function buildMenu() {
+    const tabs = document.getElementById('tabs'), groups = document.getElementById('groups'), items = document.getElementById('items');
+    button(tabs, 'House', 'tabbtn', () => { tab = 'house'; showMenu(); }).dataset.tab = 'house';
+    button(tabs, 'Furniture', 'tabbtn', () => { tab = 'furniture'; showMenu(); }).dataset.tab = 'furniture';
+    const gap = document.createElement('span'); gap.className = 'gap'; tabs.appendChild(gap);
+    for (const [name] of FURNITURE_MENU) button(groups, name, 'groupbtn', () => { group = name; showMenu(); });
     TOOLS.forEach((t) => {
-      const b = document.createElement('button');
-      b.textContent = t.label; b.className = 'toolbtn' + (t === tool ? ' on' : '');
-      b.onclick = () => { tool = t; document.querySelectorAll('.toolbtn').forEach((x) => x.classList.toggle('on', x === b)); };
-      tb.appendChild(b);
+      const b = button(t.menu ? items : tabs, t.label, 'toolbtn' + (t === tool ? ' on' : ''), () => { tool = t; document.querySelectorAll('.toolbtn').forEach((x) => x.classList.toggle('on', x === b)); });
+      if (t.menu) { b.dataset.menu = t.menu; b.prepend(icon(t.id)); }
     });
+    showMenu();
+  }
+  function buildUi() {
+    buildMenu();
     const tm = document.getElementById('times');
     TIMES.forEach((t) => {
       const b = document.createElement('button');
@@ -318,6 +348,6 @@
   const themeName = new URLSearchParams(location.search).get('theme');
   if (themeName) Art.loadTheme('themes/' + themeName + '/theme.json').catch(() => { /* no such theme: default look */ });
   requestAnimationFrame(frame);
-  window.__game = { get rooms() { return rooms; }, geometry() { return { cs, ox, oy }; }, get st() { return st; }, setMode(m) { setHour(PRESET[m]); }, setHour, get hour() { return hour; }, shadeOf, isSide, darkness, sunBeam, setTool(id) { tool = TOOLS.find((t) => t.id === id); }, refresh, get clock() { return clock; }, advance(sec) { const n = Math.ceil(sec / 0.05); for (let i = 0; i < n; i++) { Builder.step(st, 0.05); clock += 0.05; for (const e of st.events) if (e.cell && e.cell.t === 'item') pops[e.i] = clock; st.events.length = 0; } refresh(); render(); } };
+  window.__game = { get rooms() { return rooms; }, rugShift, geometry() { return { cs, ox, oy }; }, get st() { return st; }, setMode(m) { setHour(PRESET[m]); }, setHour, get hour() { return hour; }, shadeOf, isSide, darkness, sunBeam, setTool(id) { tool = TOOLS.find((t) => t.id === id); }, refresh, get clock() { return clock; }, advance(sec) { const n = Math.ceil(sec / 0.05); for (let i = 0; i < n; i++) { Builder.step(st, 0.05); clock += 0.05; for (const e of st.events) if (e.cell && e.cell.t === 'item') pops[e.i] = clock; st.events.length = 0; } refresh(); render(); } };
   if ('serviceWorker' in navigator) navigator.serviceWorker.register('sw.js').catch(() => {});
 })();

@@ -3,16 +3,20 @@
 // A ROOM is a group of free/furniture cells closed all round by walls, windows and doors (it must not touch the edge of the plan = outside).
 // What stands in it names it. Every room needs a door. Windows and decoration make residents happier.
 (function (root) {
-  const FURNITURE = ['bed', 'chair', 'table', 'stove', 'bookshelf', 'plant', 'rug', 'lamp'];
-  const DECO = ['plant', 'rug', 'lamp'];
+  const FURNITURE = ['bed', 'nightstand', 'wardrobe', 'tub', 'chair', 'stool', 'bench', 'armchair', 'table', 'stove', 'counter', 'sink', 'barrel',
+    'bookshelf', 'chest', 'lamp', 'candle', 'fireplace', 'plant', 'rug', 'vase', 'clock'];
+  const DECO = ['plant', 'rug', 'lamp', 'candle', 'vase', 'clock'];
+  const LIGHTS = ['lamp', 'candle', 'fireplace', 'stove'];
+  const SEATS = ['chair', 'stool', 'bench', 'armchair'];
 
   function cellAt(floor, x, y) { return floor.cells[y * floor.w + x] || null; }
 
   function kindOf(items) {
     if (items.bed) return 'bedroom';
     if (items.stove) return 'kitchen';
+    if (items.tub) return 'bathroom';
     if (items.bookshelf) return 'reading corner';
-    if (items.table && items.chair) return 'dining room';
+    if (items.table && SEATS.some((k) => items[k])) return 'dining room';
     return 'room';
   }
 
@@ -49,7 +53,7 @@
         }
         if (open) continue;
         const deco = DECO.reduce((n, k) => n + (items[k] || 0), 0);
-        const lit = !!(items.lamp || items.stove); // a lamp or a fire lights the room at night
+        const lit = LIGHTS.some((k) => items[k]); // a lamp, a candle or a fire lights the room at night
         const kind = kindOf(items);
         const zones = floor.zones || {};
         let zone = null; for (const [x, y] of cells) if (zones[y * w + x]) { zone = zones[y * w + x]; break; }

@@ -39,8 +39,14 @@ document.getElementById('f').onload = () => setTimeout(() => {
   const bedBefore = pl(5, 5); btn('Delete'); drag(5, 4, 5, 4);
   const lockedBed = pl(5, 5) === 'item' && doc.getElementById('info').textContent.includes('use Demolish');
   btn('Demolish'); drag(5, 4, 5, 4);
-  const allVisible = [...doc.querySelectorAll('.toolbtn')].every((b) => { const q = b.getBoundingClientRect(); return q.left >= 0 && q.right <= w.innerWidth && q.bottom <= w.innerHeight; });
+  let shown = 0, allVisible = true;
+  const onScreen = (b) => { const q = b.getBoundingClientRect(); return q.width > 0 && q.left >= 0 && q.right <= w.innerWidth + 0.5 && q.bottom <= w.innerHeight && b.scrollWidth <= b.clientWidth + 1; };
+  const tabs = [...doc.querySelectorAll('.tabbtn')], seen = new Set(), cut = [];
+  const look = () => [...doc.querySelectorAll('.toolbtn, .tabbtn, .groupbtn')].filter((b) => b.offsetParent && w.getComputedStyle(b).visibility === 'visible').forEach((b) => { if (!onScreen(b)) { allVisible = false; cut.push(b.textContent); } if (b.classList.contains('toolbtn')) seen.add(b.textContent); });
+  tabs[0].click(); look(); tabs[1].click(); for (const gb of doc.querySelectorAll('.groupbtn')) { gb.click(); look(); }
+  shown = seen.size + '/' + doc.querySelectorAll('.toolbtn').length + (cut.length ? ' cut:' + cut.join(',') : '');
+  const blank = w.Rooms.FURNITURE.filter((k) => { const s = w.Art.sprite(k, { t: 0 }); return !s || !s.getContext('2d').getImageData(0, 0, s.width, s.height).data.some((v, i) => i % 4 === 3 && v > 0); });
   g.advance(60);
-  document.getElementById('out').textContent += ' COLLISION refused=' + refused + ' hint=' + hintShown + ' deletedBed=' + (bedBefore === 'item' && !pl(5, 5) && !g.st.floors[0].cells[5 * 12 + 5])  + ' waitedForBuild=' + waited + ' lockedBed=' + lockedBed + ' materials=[' + (g.refresh(), doc.getElementById('inv').textContent) + '] buildOnScreen=' + (doc.getElementById('build').getBoundingClientRect().bottom <= w.innerHeight) + ' allToolsVisible=' + allVisible + ' mapStaysPut=' + (JSON.stringify(g.geometry()) === geo0);
+  document.getElementById('out').textContent += ' COLLISION refused=' + refused + ' hint=' + hintShown + ' deletedBed=' + (bedBefore === 'item' && !pl(5, 5) && !g.st.floors[0].cells[5 * 12 + 5])  + ' waitedForBuild=' + waited + ' lockedBed=' + lockedBed + ' materials=[' + (g.refresh(), doc.getElementById('inv').textContent) + '] buildOnScreen=' + (doc.getElementById('build').getBoundingClientRect().bottom <= w.innerHeight) + ' allToolsVisible=' + allVisible + ' reachable=' + shown + ' furniture=' + w.Rooms.FURNITURE.length + ' blankPictures=[' + blank.join(',') + ']' + ' mapStaysPut=' + (JSON.stringify(g.geometry()) === geo0) + ' rugBehindDoor=' + (btn('Rug'), drag(6, 7, 6, 7), pl(6, 7) + '/' + g.rugShift(6, 7)) + ' rugOpenFloor=' + g.rugShift(5, 6);
 }, 500);
 </script></body></html>

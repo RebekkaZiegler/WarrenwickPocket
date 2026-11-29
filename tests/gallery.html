@@ -1,0 +1,6 @@
+<!DOCTYPE html><html><body style="margin:0;background:#c9a96e"><canvas id="c" width="760" height="640"></canvas>
+<script src="../js/rooms.js"></script><script src="../js/art.js"></script>
+<script>
+const g = document.getElementById('c').getContext('2d'); g.font = '13px sans-serif'; g.textAlign = 'center';
+Rooms.FURNITURE.forEach((k, i) => { const x = 10 + (i % 6) * 118, y = 120 + Math.floor(i / 6) * 130; Art.draw(g, k, x + 32, y - 48, 48, { t: 0 }); g.fillStyle = '#222'; g.fillText(k, x + 56, y + 18); });
+</script></body></html>

@@ -121,3 +121,19 @@ console.log('RESULT: PASS (rising themed wall)');
   assert.ok(rs3.every((r) => !r.guestOk), 'tavern private: guests cannot even enter, so the public room behind it is closed too');
 }
 console.log('RESULT: PASS (zones)');
+
+// the new furniture: lights, decoration, room names; every piece has a material list and a place in the menu
+{
+  const mkRoom = (...kinds) => { const f = floor(12, 8); box(f, 1, 1, 9, 5); set(f, 4, 5, { t: 'door' }); kinds.forEach((k, i) => set(f, 2 + i, 3, { t: 'item', kind: k })); return R.findRooms(f)[0]; };
+  assert.ok(mkRoom('candle').lit && mkRoom('fireplace').lit && !mkRoom('chest').lit);
+  assert.strictEqual(mkRoom('vase', 'clock').deco, 2);
+  assert.strictEqual(mkRoom('tub').kind, 'bathroom');
+  assert.strictEqual(mkRoom('table', 'bench').kind, 'dining room');
+  const B = require('../js/builder.js'), game = require('fs').readFileSync(__dirname + '/../js/game.js', 'utf8'), art = require('fs').readFileSync(__dirname + '/../js/art.js', 'utf8');
+  for (const k of R.FURNITURE) {
+    assert.ok(B.MATERIALS[k], k + ' has materials');
+    assert.ok(game.includes("['" + k + "', '"), k + ' is in the menu');
+    assert.ok(art.includes("case '" + k + "'") || art.includes('    ' + k + ': ('), k + ' has a picture');
+  }
+}
+console.log('RESULT: PASS (new furniture)');

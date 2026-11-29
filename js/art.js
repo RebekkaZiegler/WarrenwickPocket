@@ -3,10 +3,11 @@
 // then scaled up WITHOUT smoothing so that the pixels stay sharp. A THEME replaces single sprites with images:
 //   themes/<name>/theme.json  =  { "name": "...", "sprites": { "bed": {"src": "bed.png", "tiles": [1, 1.25]} } }
 // The image is drawn `tiles[0]` tiles wide and `tiles[1]` tiles high, standing on the bottom edge of its tile (draw it with imageSmoothing off, so pixel art stays crisp). Sprites that the theme does not
-// know stay in the default look. Sprite ids: floor grass wall wall_low window window_low door bed chair table stove bookshelf plant rug lamp builder.
+// know stay in the default look. Sprite ids: floor grass wall wall_low window window_low door bed chair table stove bookshelf plant rug lamp
+// nightstand wardrobe tub stool bench armchair counter sink barrel chest candle fireplace vase clock builder.
 (function (root) {
   const theme = { name: 'default', sprites: {} };
-  const IDS = ['floor', 'grass', 'wall', 'wall_low', 'window', 'window_low', 'door', 'bed', 'chair', 'table', 'stove', 'bookshelf', 'plant', 'rug', 'lamp', 'builder'];
+  const IDS = ['floor', 'grass', 'wall', 'wall_low', 'window', 'window_low', 'door', 'bed', 'chair', 'table', 'stove', 'bookshelf', 'plant', 'rug', 'lamp', 'nightstand', 'wardrobe', 'tub', 'stool', 'bench', 'armchair', 'counter', 'sink', 'barrel', 'chest', 'candle', 'fireplace', 'vase', 'clock', 'builder'];
   const TILE = 16;           // pixels of the default art per tile
   const WALL_PX = 14;        // a tall wall is this many pixels higher than its tile
   const LOW_PX = 4;          // the low (cutaway) wall
@@ -232,6 +233,77 @@
       r(6, 5, 4, 4, '#fff6c4'); r(7, 6, 2, 2, '#ffffff');                                                              // the bulb
     }), OL);
   }
+  const STONE = { d: '#6f6a62', m: '#98928a', l: '#bcb6ac', h: '#dcd7cc' };
+  const MORE = {
+    nightstand: () => outline(mk(16, 17, (r) => {
+      r(2, 5, 12, 3, WOOD.l); r(2, 5, 12, 1, WOOD.h); r(3, 8, 10, 7, WOOD.m); r(4, 9, 8, 3, WOOD.l); r(4, 11, 8, 1, WOOD.d); r(7, 10, 2, 1, '#f2c84b');
+      r(3, 15, 2, 1, WOOD.d); r(11, 15, 2, 1, WOOD.d);
+      r(8, 2, 5, 2, '#4f86d6'); r(8, 3, 5, 1, '#f4f0e6'); r(4, 2, 2, 3, '#bfeaff'); r(4, 2, 2, 1, '#ffffff');                  // a book and a glass
+    }), OL),
+    wardrobe: () => outline(mk(16, 31, (r) => {
+      r(1, 1, 14, 3, WOOD.l); r(1, 1, 14, 1, WOOD.h); r(2, 4, 12, 24, WOOD.m); r(1, 27, 14, 2, WOOD.d); r(2, 29, 2, 1, WOOD.d); r(12, 29, 2, 1, WOOD.d);
+      r(3, 6, 4, 19, WOOD.l); r(9, 6, 4, 19, WOOD.l); r(3, 6, 4, 1, WOOD.h); r(9, 6, 4, 1, WOOD.h); r(8, 4, 1, 23, WOOD.d);
+      r(6, 15, 1, 3, '#f2c84b'); r(10, 15, 1, 3, '#f2c84b');
+    }), OL),
+    tub: () => outline(mk(16, 18, (r) => {
+      r(1, 6, 14, 3, '#f4f6f8'); r(1, 6, 14, 1, '#ffffff'); r(2, 9, 12, 5, '#d6dde4'); r(3, 14, 10, 1, '#aab4bd'); r(3, 7, 10, 2, '#7cc4ee');
+      r(4, 6, 2, 1, '#ffffff'); r(7, 5, 3, 2, '#ffffff'); r(11, 6, 1, 1, '#ffffff'); r(12, 2, 1, 4, '#9aa0aa'); r(10, 2, 3, 1, '#c9ced6'); // foam and tap
+      r(3, 15, 2, 2, '#c9a24a'); r(11, 15, 2, 2, '#c9a24a');                                                                     // brass feet
+    }), OL),
+    stool: () => outline(mk(16, 14, (r) => {
+      r(4, 4, 8, 3, WOOD.l); r(4, 4, 8, 1, WOOD.h); r(4, 6, 8, 1, WOOD.d); r(5, 7, 2, 6, WOOD.m); r(9, 7, 2, 6, WOOD.m); r(7, 9, 2, 1, WOOD.d);
+    }), OL),
+    bench: () => outline(mk(16, 16, (r) => {
+      r(1, 2, 14, 3, WOOD.m); r(1, 2, 14, 1, WOOD.h); r(2, 5, 2, 3, WOOD.d); r(12, 5, 2, 3, WOOD.d); r(1, 8, 14, 3, WOOD.l); r(1, 8, 14, 1, WOOD.h); r(1, 10, 14, 1, WOOD.d);
+      r(2, 11, 2, 4, WOOD.m); r(12, 11, 2, 4, WOOD.m);
+    }), OL),
+    armchair: () => outline(mk(16, 20, (r) => {
+      r(3, 2, 10, 10, '#3f8f6a'); r(3, 2, 10, 1, '#6fbf96'); r(5, 4, 6, 6, '#4ca87c'); r(7, 6, 2, 2, '#35795a');                 // high back
+      r(1, 9, 3, 8, '#35795a'); r(12, 9, 3, 8, '#35795a'); r(1, 9, 3, 2, '#6fbf96'); r(12, 9, 3, 2, '#6fbf96');                 // arms
+      r(4, 12, 8, 3, '#63c595'); r(4, 15, 8, 2, '#2c654b'); r(2, 17, 2, 2, WOOD.d); r(12, 17, 2, 2, WOOD.d);
+    }), OL),
+    counter: () => outline(mk(16, 18, (r) => {
+      r(1, 4, 14, 4, STONE.l); r(1, 4, 14, 1, STONE.h); r(1, 7, 14, 1, STONE.d); r(1, 8, 14, 9, WOOD.m); r(2, 9, 5, 7, WOOD.l); r(9, 9, 5, 7, WOOD.l);
+      r(5, 12, 1, 2, '#f2c84b'); r(10, 12, 1, 2, '#f2c84b');
+      r(3, 3, 5, 2, '#d99a4a'); r(3, 3, 5, 1, '#f0c078'); r(10, 2, 3, 3, '#d4574d'); r(11, 1, 1, 1, '#3fa24a');                  // bread and an apple
+    }), OL),
+    sink: () => outline(mk(16, 20, (r) => {
+      r(1, 6, 14, 4, STONE.l); r(1, 6, 14, 1, STONE.h); r(4, 7, 8, 2, '#7cc4ee'); r(4, 7, 8, 1, '#4f8fb8'); r(1, 10, 14, 9, WOOD.m); r(2, 11, 5, 7, WOOD.l); r(9, 11, 5, 7, WOOD.l);
+      r(5, 14, 1, 2, '#f2c84b'); r(10, 14, 1, 2, '#f2c84b'); r(7, 2, 2, 5, '#9aa0aa'); r(7, 2, 5, 1, '#c9ced6'); r(11, 3, 1, 2, '#9aa0aa'); // pump spout
+    }), OL),
+    barrel: () => outline(mk(16, 20, (r) => {
+      r(4, 2, 8, 3, WOOD.l); r(4, 2, 8, 1, WOOD.h); r(3, 4, 10, 14, WOOD.m); r(2, 7, 12, 8, WOOD.m); r(4, 18, 8, 1, WOOD.d);
+      for (let x = 5; x < 12; x += 3) r(x, 5, 1, 13, WOOD.d); r(4, 6, 1, 11, WOOD.l); r(2, 7, 12, 2, '#5c6068'); r(2, 13, 12, 2, '#5c6068'); r(2, 7, 12, 1, '#8a8f98');
+      r(7, 16, 2, 2, '#f2c84b');
+    }), OL),
+    chest: () => outline(mk(16, 15, (r) => {
+      r(2, 2, 12, 2, WOOD.l); r(2, 2, 12, 1, WOOD.h); r(1, 4, 14, 3, WOOD.m); r(1, 7, 14, 7, WOOD.m); r(1, 7, 14, 1, WOOD.d);
+      r(3, 2, 2, 12, '#5c6068'); r(11, 2, 2, 12, '#5c6068'); r(3, 2, 2, 1, '#8a8f98'); r(11, 2, 2, 1, '#8a8f98'); r(7, 6, 2, 4, '#f2c84b'); r(7, 8, 2, 1, '#6f5424');
+    }), OL),
+    candle: (frame) => outline(mk(16, 22, (r) => {
+      r(5, 19, 6, 2, '#c9a24a'); r(5, 19, 6, 1, '#f2d878'); r(7, 11, 2, 8, '#c9a24a'); r(5, 10, 6, 2, '#a88438'); r(6, 5, 4, 5, '#fff6e0'); r(9, 6, 1, 4, '#d8cfb4');
+      r(7, frame ? 1 : 2, 2, frame ? 4 : 3, '#ff9a3a'); r(7, 3, 2, 2, '#ffe070'); r(7, 4, 1, 1, '#ffffff');
+    }), OL),
+    fireplace: (frame) => outline(mk(16, 28, (r) => {
+      r(3, 1, 10, 9, STONE.m); r(3, 1, 10, 1, STONE.h); r(1, 10, 14, 3, STONE.l); r(1, 10, 14, 1, STONE.h); r(1, 13, 14, 14, STONE.m);
+      for (let y = 4; y < 27; y += 4) r(y > 10 ? 1 : 3, y, y > 10 ? 14 : 10, 1, STONE.d);
+      r(3, 16, 10, 11, '#231a14'); r(4, 15, 8, 1, '#231a14');
+      r(4, 24, 8, 2, '#6e4222'); r(5, frame ? 19 : 20, 3, frame ? 5 : 4, '#ff7a2a'); r(8, frame ? 21 : 18, 3, frame ? 3 : 6, '#ff9a3a'); r(6, 22, 4, 2, '#ffe070');
+    }), OL),
+    vase: () => outline(mk(16, 19, (r) => {
+      r(5, 11, 6, 6, '#4f86d6'); r(6, 9, 4, 2, '#4f86d6'); r(5, 9, 6, 1, '#8cb4ee'); r(6, 12, 1, 4, '#8cb4ee'); r(5, 17, 6, 1, '#35609c');
+      r(8, 5, 1, 4, '#2f7d3a'); r(5, 6, 1, 3, '#2f7d3a'); r(11, 6, 1, 3, '#2f7d3a');
+      const flower = (x, y, c) => { r(x - 1, y, 3, 1, c); r(x, y - 1, 1, 3, c); r(x, y, 1, 1, '#fff6b0'); };
+      flower(8, 3, '#e0566a'); flower(4, 5, '#f4f0e6'); flower(12, 5, '#9b5fd6');
+    }), OL),
+    clock: (frame) => outline(mk(16, 33, (r) => {
+      r(4, 1, 8, 2, WOOD.h); r(3, 3, 10, 10, WOOD.m); r(5, 4, 6, 7, '#f4f0e6'); r(4, 5, 8, 5, '#f4f0e6'); r(8, 5, 1, 3, '#2a2a2a'); r(8, 7, 3, 1, '#2a2a2a');
+      r(4, 13, 8, 16, WOOD.m); r(6, 15, 4, 11, '#3b2616'); r(frame ? 6 : 8, 22, 2, 2, '#f2c84b'); r(frame ? 7 : 8, 15, 1, 7, '#c9a24a');
+      r(3, 29, 10, 3, WOOD.d); r(3, 29, 10, 1, WOOD.l); r(4, 14, 1, 14, WOOD.l);
+    }), OL),
+  };
+  const ANIMATED = { candle: 6, fireplace: 6, clock: 1.2 }; // frames per second of the two-frame pictures
+
   // the builder: three frames (0 idle, 1 hammer raised, 2 hammer struck)
   function builderSprite(frame) {
     return outline(mk(16, 30, (r) => {
@@ -255,6 +327,7 @@
     if (id === 'grass') key += (o.v || 0) % 3;
     else if (id === 'stove') key += ((o.t || 0) * 6 | 0) % 2;
     else if (id === 'builder') key += o.frame || 0;
+    else if (ANIMATED[id]) key += ((o.t || 0) * ANIMATED[id] | 0) % 2;
     else if (id === 'chair') key += o.face || '';
     else if (id.indexOf('side_') === 0) key += '|' + (o.g0 | 0) + '|' + (o.g1 | 0);
     else if (id === 'window' || id === 'window_low') key += o.lit ? 'L' : '';
@@ -278,7 +351,7 @@
       case 'rug': c = rugSprite(); break;
       case 'lamp': c = lampSprite(); break;
       case 'builder': c = builderSprite(o.frame || 0); break;
-      default: return null;
+      default: if (!MORE[id]) return null; c = MORE[id](ANIMATED[id] ? ((o.t || 0) * ANIMATED[id] | 0) % 2 : 0);
     }
     cache[key] = c; return c;
   }
