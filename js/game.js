@@ -19,6 +19,7 @@
     ...FURNITURE_MENU.flatMap(([group, list]) => list.map(([id, label]) => ({ id, label, cell: { t: 'item', kind: id }, menu: group }))),
     { id: 'erase', label: 'Delete', cell: null },                              // removes what is only drawn
     { id: 'demolish', label: 'Demolish', cell: null, demolish: true },         // the builder tears down what stands
+    { id: 'move', label: 'Move', cell: null, move: true },                      // drag a piece of furniture to another place
     { id: 'zone', label: 'Zone', cell: null, zone: true },                     // tap a room: public (guests may enter) <-> private (residents only)
   ];
   const TIMES = ['day', 'dusk', 'night'];
@@ -33,7 +34,7 @@
   let cs = 20, ox = 0, oy = 0, cw = 0, ch = 0, clock = 0;
 
   function load() {
-    try { const s = JSON.parse(localStorage.getItem(SAVE) || 'null'); if (s && s.w === W && s.h === H && s.floors.length === 1) { s.events = []; s.work = null; for (const f of s.floors) if (!f.ordered) f.ordered = f.plan.map((p, i) => JSON.stringify(p) !== JSON.stringify(f.cells[i])); s.builder.inv = s.builder.inv || {}; return s; } } catch (e) { /* no save */ }
+    try { const s = JSON.parse(localStorage.getItem(SAVE) || 'null'); if (s && s.w === W && s.h === H && s.floors.length === 1) { s.events = []; s.work = null; for (const f of s.floors) f.after = f.after || {}; for (const f of s.floors) if (!f.ordered) f.ordered = f.plan.map((p, i) => JSON.stringify(p) !== JSON.stringify(f.cells[i])); s.builder.inv = s.builder.inv || {}; return s; } } catch (e) { /* no save */ }
     return null;
   }
   function save() { try { localStorage.setItem(SAVE, JSON.stringify(st)); } catch (e) { /* full */ } }
@@ -84,7 +85,7 @@
     return Math.min(7, over - 2);                             // (the rug picture itself ends 2 pixels above the tile edge)
   }
   // SEE-THROUGH: while placing furniture, deleting or demolishing, whatever a wall or door hides of the tile behind it (north) is see-through
-  const seeThrough = () => !!(tool.demolish || tool.id === 'erase' || (tool.cell && tool.cell.t === 'item'));
+  const seeThrough = () => !!(tool.demolish || tool.move || tool.id === 'erase' || (tool.cell && tool.cell.t === 'item'));
   const SEE_ALPHA = 0.28;
   function drawBlockAt(c, x, y, o) {
     if (!isWallish(c) || !seeThrough() || y === 0 || solidAt(x, y - 1)) { drawSolid(c, x, y, o); return; }
@@ -153,6 +154,12 @@
     if (tool.zone) for (const rm of rooms) { // zone tool: private rooms purple, public ones green
       ctx.fillStyle = rm.zone === 'private' ? 'rgba(150,70,200,0.32)' : 'rgba(70,190,110,0.25)';
       for (const [x, y] of rm.cells) ctx.fillRect(ox + x * cs, oy + y * cs, cs, cs);
+    }
+    if (carry && fl().plan[carry.from] && carry.y * W + carry.x !== carry.from) { // the carried piece under the finger: green = fits, red = no room
+      const piece = fl().plan[carry.from], ok = Builder.canMove(st, 0, carry.from, carry.x, carry.y);
+      ctx.globalAlpha = 0.75; drawBlockAt(piece, carry.x, carry.y, { t: clock }); ctx.globalAlpha = 1;
+      ctx.strokeStyle = ok ? '#7dff7a' : '#ff5050'; ctx.lineWidth = 2;
+      for (const [tx, ty] of Builder.footprint(piece, carry.x, carry.y)) ctx.strokeRect(ox + tx * cs + 1, oy + ty * cs + 1, cs - 2, cs - 2);
     }
     labels();
   }
@@ -259,7 +266,7 @@
   }
 
   // ------------------------------------------------------------------ input: draw with finger or mouse
-  let drawing = false;
+  let drawing = false, carry = null; // carry = the piece of furniture on the finger (Move tool)
   function cellFromEvent(e) { const r = canvas.getBoundingClientRect(); return [Math.floor((e.clientX - r.left - ox) / cs), Math.floor((e.clientY - r.top - oy) / cs)]; }
   function toggleZone(x, y) {
     const rm = roomOf(x, y); if (!rm) return;
@@ -272,6 +279,14 @@
     const [x, y] = cellFromEvent(e);
     if (x < 0 || y < 0 || x >= W || y >= H) return;
     if (tool.zone) { if (first) toggleZone(x, y); return; }
+    if (tool.move) {
+      if (first) {
+        const from = Builder.movable(st, 0, x, y);
+        if (from >= 0) carry = { from, dx: from % W - x, dy: Math.floor(from / W) - y, x: from % W, y: Math.floor(from / W) }; // (a bed may be taken at its head)
+        else if (cellAt(x, y) || fl().plan[y * W + x]) showHint('Only furniture can be moved.');
+      } else if (carry) { carry.x = x + carry.dx; carry.y = y + carry.dy; }
+      return;
+    }
     if (tool.demolish) {
       if (!Builder.demolish(st, 0, x, y, first) && first && Builder.drafts(st).some((d) => d.i === Builder.occupant(st, 0, x, y))) showHint('That is only drawn - use Delete.'); else refresh();
       return;
@@ -282,8 +297,13 @@
   }
   canvas.addEventListener('pointerdown', (e) => { drawing = true; canvas.setPointerCapture(e.pointerId); paint(e, true); });
   canvas.addEventListener('pointermove', (e) => { if (drawing) paint(e); });
-  canvas.addEventListener('pointerup', () => { drawing = false; });
-  canvas.addEventListener('pointercancel', () => { drawing = false; });
+  function drop() { // the carried piece is let go
+    const c = carry; carry = null;
+    if (!c) return;
+    if (!Builder.move(st, 0, c.from, c.x, c.y)) showHint('No room there.'); else refresh();
+  }
+  canvas.addEventListener('pointerup', (e) => { if (drawing && carry) { paint(e, false); drop(); } carry = null; drawing = false; });
+  canvas.addEventListener('pointercancel', () => { drawing = false; carry = null; });
 
   function setHour(h) {
     hour = ((h % 24) + 24) % 24;

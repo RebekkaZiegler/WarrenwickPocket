@@ -129,3 +129,37 @@ console.log('RESULT: PASS (collision, delete)');
   assert.strictEqual(B.draw(st, 0, 4, 5, wall), true, 'free again');
 }
 console.log('RESULT: PASS (build button, demolish, materials)');
+
+// MOVE: drafts and open orders move at once; a built piece is carried by the builder; nothing is gained or lost
+{
+  const st = B.newState(10, 10, 1), fl = st.floors[0], at = (x, y) => y * 10 + x, bed = { t: 'item', kind: 'bed' }, chair = { t: 'item', kind: 'chair' };
+  const run = () => { for (let n = 0; n < 4000 && B.pending(st).length; n++) B.step(st, 0.05); };
+  const count = (kind) => fl.cells.filter((c) => c && c.kind === kind).length;
+  B.draw(st, 0, 2, 2, { t: 'wall' }); assert.strictEqual(B.movable(st, 0, 2, 2), -1, 'walls cannot be moved');
+  B.draw(st, 0, 4, 5, chair);
+  assert.strictEqual(B.move(st, 0, at(4, 5), 2, 2), false, 'not onto a wall');
+  assert.strictEqual(B.move(st, 0, at(4, 5), 6, 5), true);
+  assert.ok(fl.plan[at(6, 5)] && !fl.plan[at(4, 5)] && !B.pending(st).length, 'a draft stays a draft');
+  B.build(st); run(); st.builder.inv = {};
+  // built: carried
+  assert.strictEqual(B.move(st, 0, at(6, 5), 8, 8), true);
+  assert.strictEqual(B.drafts(st).length, 0, 'no Build needed');
+  let both = 0; for (let n = 0; n < 4000 && B.pending(st).length; n++) { B.step(st, 0.05); if (count('chair') > 1) both++; }
+  assert.strictEqual(both, 0, 'never two chairs: first taken away, then set down');
+  assert.ok(fl.cells[at(8, 8)] && count('chair') === 1); assert.deepStrictEqual(st.builder.inv, {}, 'no materials gained or lost');
+  // carried back before the builder arrives
+  B.move(st, 0, at(8, 8), 1, 8); assert.strictEqual(B.move(st, 0, at(1, 8), 8, 8), true);
+  assert.ok(!B.pending(st).length && fl.plan[at(8, 8)] && !fl.plan[at(1, 8)] && !Object.keys(fl.after).length);
+  // a second move before he arrives, then cancelled with Demolish on the NEW place, or on the OLD one
+  for (const end of [[3, 3], [8, 8]]) {
+    B.move(st, 0, at(8, 8), 1, 8); B.move(st, 0, at(1, 8), 3, 3);
+    assert.strictEqual(B.demolish(st, 0, end[0], end[1], true), 'cancelled');
+    assert.ok(!B.pending(st).length && fl.plan[at(8, 8)] && !fl.plan[at(3, 3)] && !Object.keys(fl.after).length, 'the whole move is off');
+  }
+  // a built bed one tile further down: its new place overlaps its old one
+  B.draw(st, 0, 4, 4, bed); B.build(st); run(); st.builder.inv = {};
+  assert.strictEqual(B.movable(st, 0, 4, 3), at(4, 4), 'a bed can be taken at its head');
+  assert.strictEqual(B.move(st, 0, at(4, 4), 4, 5), true); run();
+  assert.ok(fl.cells[at(4, 5)] && !fl.cells[at(4, 4)] && count('bed') === 1); assert.deepStrictEqual(st.builder.inv, {});
+}
+console.log('RESULT: PASS (move furniture)');

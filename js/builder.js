@@ -21,7 +21,7 @@
 
   function newState(w, h, nfloors) {
     const floors = [];
-    for (let i = 0; i < nfloors; i++) floors.push({ w, h, plan: new Array(w * h).fill(null), cells: new Array(w * h).fill(null), ordered: new Array(w * h).fill(false) });
+    for (let i = 0; i < nfloors; i++) floors.push({ w, h, plan: new Array(w * h).fill(null), cells: new Array(w * h).fill(null), ordered: new Array(w * h).fill(false), after: {} }); // after[to] = from: a moved thing is set down only once it is taken away at "from"
     return { w, h, floors, builder: { f: 0, x: 1, y: 1, timer: 0, inv: {} }, work: null, events: [] };
   }
 
@@ -78,6 +78,56 @@
     return true;
   }
 
+  // the open move that tile index i belongs to (as the old or the new place), or null
+  function moveOf(fl, i) {
+    for (const [to, from] of Object.entries(fl.after || {})) if (+to === i || from === i) return { to: +to, from };
+    return null;
+  }
+  function cancelMove(fl, m) {
+    fl.plan[m.to] = null; fl.ordered[m.to] = false;
+    fl.plan[m.from] = copy(fl.cells[m.from]); fl.ordered[m.from] = false;
+    delete fl.after[m.to];
+  }
+
+  // MOVE: only furniture can be moved. The index of the piece that can be picked up on this tile, or -1
+  function movable(st, f, x, y) {
+    const i = occupant(st, f, x, y), p = i >= 0 ? st.floors[f].plan[i] : null;
+    return p && p.t === 'item' ? i : -1;
+  }
+
+  // would the piece at index "from" fit on (x, y)? (its own old place does not count as taken, nor does it when taking a move back)
+  function canMove(st, f, from, x, y) {
+    if (x < 0 || y < 0 || x >= st.w || y >= st.h) return false;
+    const fl = st.floors[f], cell = fl.plan[from], to = y * st.w + x;
+    if (!cell || cell.t !== 'item') return false;
+    if (to === from || (fl.after || {})[from] === to) return true;
+    const keep = [fl.plan[from], fl.cells[from], fl.ordered[from]];
+    fl.plan[from] = null; fl.cells[from] = null; fl.ordered[from] = false;
+    const ok = canPlace(st, f, x, y, cell) && !(fl.plan[to] && same(fl.plan[to], cell));
+    [fl.plan[from], fl.cells[from], fl.ordered[from]] = keep;
+    return ok;
+  }
+
+  // A drawn piece (or an order not built yet) moves at once. A built piece is carried by the builder: he takes it away, then sets it
+  // down at the new place (the materials go through his inventory, so nothing is gained or lost). No "Build" is needed.
+  function move(st, f, from, x, y) {
+    if (!canMove(st, f, from, x, y)) return false;
+    const fl = st.floors[f], to = y * st.w + x, cell = copy(fl.plan[from]);
+    if (to === from) return true;
+    fl.after = fl.after || {};
+    if (fl.after[from] === to) { cancelMove(fl, { to: from, from: to }); return true; } // carried back before the builder was there
+    if (fl.cells[from]) { // built
+      fl.plan[from] = null; fl.ordered[from] = true;
+      fl.plan[to] = cell; fl.ordered[to] = true; fl.after[to] = from;
+    } else {
+      const ordered = fl.ordered[from];
+      fl.plan[from] = null; fl.ordered[from] = false;
+      fl.plan[to] = cell; fl.ordered[to] = ordered;
+      if (fl.after[from] != null) { fl.after[to] = fl.after[from]; delete fl.after[from]; }
+    }
+    return true;
+  }
+
   function differences(st) {
     const out = [];
     st.floors.forEach((fl, f) => {
@@ -102,9 +152,10 @@
   function demolish(st, f, x, y, canCancel) {
     if (x < 0 || y < 0 || x >= st.w || y >= st.h) return null;
     const i = fixed(st, f, x, y); if (i < 0) return null;
-    const fl = st.floors[f];
+    const fl = st.floors[f], link = moveOf(fl, i);
     if (fl.cells[i] && fl.plan[i]) { fl.plan[i] = null; fl.ordered[i] = true; return 'marked'; }
     if (!canCancel) return null;
+    if (link) { cancelMove(fl, link); return 'cancelled'; } // either end of an open move: it stays where it was
     fl.plan[i] = copy(fl.cells[i]); fl.ordered[i] = false;
     return 'cancelled';
   }
@@ -125,6 +176,8 @@
     const b = st.builder;
     let best = null, bd = Infinity;
     for (const p of pending(st)) {
+      const fl = st.floors[p.f], wait = (fl.after || {})[p.i];
+      if (wait != null && fl.cells[wait]) continue; // a moved thing: first take it away at its old place
       const s = standSpot(st, p), d = Math.hypot(s.x - b.x, s.y - b.y) + (p.f === b.f ? 0 : 100 + Math.abs(p.f - b.f) * 10);
       if (d < bd) { bd = d; best = p; }
     }
@@ -157,6 +210,7 @@
       const old = fl.cells[job.i], inv = b.inv || (b.inv = {});
       fl.cells[job.i] = copy(fl.plan[job.i]); // ONE block at a time
       fl.ordered[job.i] = false;
+      if (fl.after) { delete fl.after[job.i]; if (!fl.cells[job.i]) for (const k of Object.keys(fl.after)) if (fl.after[k] === job.i) delete fl.after[k]; }
       if (old) for (const [m, n] of Object.entries(materialsOf(old))) inv[m] = (inv[m] || 0) + n; // torn down: he keeps the materials
       if (fl.cells[job.i]) for (const [m, n] of Object.entries(materialsOf(fl.cells[job.i]))) if (inv[m]) { inv[m] = Math.max(0, inv[m] - n); if (!inv[m]) delete inv[m]; }
       st.events.push({ f: job.f, i: job.i, cell: fl.cells[job.i] });
@@ -165,6 +219,6 @@
     return job;
   }
 
-  const api = { MATERIALS, drafts, build, demolish, footprint, occupant, canPlace, standSpot, newState, draw, pending, nextJob, step, workTime, BUILD_TIME, FURNITURE_TIME };
+  const api = { MATERIALS, movable, canMove, move, drafts, build, demolish, footprint, occupant, canPlace, standSpot, newState, draw, pending, nextJob, step, workTime, BUILD_TIME, FURNITURE_TIME };
   if (typeof module !== 'undefined') module.exports = api; else root.Builder = api;
 })(typeof window !== 'undefined' ? window : globalThis);
