@@ -4,7 +4,7 @@ document.getElementById('f').onload = () => setTimeout(() => {
   const w = document.getElementById('f').contentWindow, doc = w.document, g = w.__game;
   const cv = doc.getElementById('c'), r = cv.getBoundingClientRect();
   const gm = g.geometry(), cs = gm.cs, ox = gm.ox, oy = gm.oy;
-  const at = (x, y) => ({ clientX: r.left + ox + (x + 0.5) * cs, clientY: r.top + oy + (y + 0.5) * cs, pointerId: 1, bubbles: true });
+  const at = (x, y) => { const q = cv.getBoundingClientRect(), now = g.geometry(); return { clientX: q.left + now.ox + (x + 0.5) * now.cs, clientY: q.top + now.oy + (y + 0.5) * now.cs, pointerId: 1, bubbles: true }; }; // the info text can move the canvas
   const drag = (x0, y0, x1, y1) => {
     cv.dispatchEvent(new w.PointerEvent('pointerdown', at(x0, y0)));
     const n = Math.max(Math.abs(x1 - x0), Math.abs(y1 - y0));
@@ -12,6 +12,7 @@ document.getElementById('f').onload = () => setTimeout(() => {
     cv.dispatchEvent(new w.PointerEvent('pointerup', at(x1, y1)));
   };
   const btn = (label) => [...doc.querySelectorAll('.toolbtn')].find((b) => b.textContent === label).click();
+  const geo0 = JSON.stringify(g.geometry());
   btn('Wall'); drag(3, 3, 9, 3); drag(9, 3, 9, 8); drag(9, 8, 3, 8); drag(3, 8, 3, 3);
   btn('Door'); drag(6, 8, 6, 8);
   btn('Bed'); drag(5, 5, 5, 5);
@@ -27,5 +28,12 @@ document.getElementById('f').onload = () => setTimeout(() => {
   const rooms = w.Rooms.findRooms(g.st.floors[0]);
   document.getElementById('out').textContent = 'DRAWTEST planned=' + planned + ' built=' + g.st.floors[0].cells.filter(Boolean).length + ' rooms=' + rooms.length + ' kind=' + (rooms[0] && rooms[0].kind) + ' doors=' + (rooms[0] && rooms[0].doors) + ' infoHasBedroom=' + (g.refresh(), doc.getElementById('info').textContent.includes('bedroom'));
   const m = g.sunBeam(8), nn = g.sunBeam(12), e = g.sunBeam(16); document.getElementById('out').textContent += ' ' + sideRule + ' zoneToggle=' + zoneToggle + ' endIsFront=' + endIsFront + ' LIGHT darkNoon=' + g.darkness(12) + ' darkNight=' + g.darkness(23) + ' noMoon=' + (g.sunBeam(23).a === 0) + ' morningLeansWest=' + (m.slant < 0) + ' eveningLeansEast=' + (e.slant > 0) + ' noonShorter=' + (nn.len < m.len);
+  // real clicks: a bed whose head would be in the north wall is refused; Delete on the head of a bed removes it; every tool button is on screen
+  btn('Bed'); drag(7, 4, 7, 4);
+  const refused = !pl(7, 4), hintShown = doc.getElementById('info').textContent.includes('a bed needs two free tiles');
+  const bedBefore = pl(5, 5); btn('Delete'); drag(5, 4, 5, 4);
+  const allVisible = [...doc.querySelectorAll('.toolbtn')].every((b) => { const q = b.getBoundingClientRect(); return q.left >= 0 && q.right <= w.innerWidth && q.bottom <= w.innerHeight; });
+  g.advance(60);
+  document.getElementById('out').textContent += ' COLLISION refused=' + refused + ' hint=' + hintShown + ' deletedBed=' + (bedBefore === 'item' && !pl(5, 5) && !g.st.floors[0].cells[5 * 12 + 5])  + ' allToolsVisible=' + allVisible + ' mapStaysPut=' + (JSON.stringify(g.geometry()) === geo0);
 }, 500);
 </script></body></html>
