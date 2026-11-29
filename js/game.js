@@ -83,7 +83,17 @@
     const over = s.t === 'door' ? 8 : low(x, y + 1) ? 4 : 14; // how many pixels it reaches up
     return Math.min(7, over - 2);                             // (the rug picture itself ends 2 pixels above the tile edge)
   }
+  // SEE-THROUGH: while placing furniture, deleting or demolishing, whatever a wall or door hides of the tile behind it (north) is see-through
+  const seeThrough = () => !!(tool.demolish || tool.id === 'erase' || (tool.cell && tool.cell.t === 'item'));
+  const SEE_ALPHA = 0.28;
   function drawBlockAt(c, x, y, o) {
+    if (!isWallish(c) || !seeThrough() || y === 0 || solidAt(x, y - 1)) { drawSolid(c, x, y, o); return; }
+    const top = oy + y * cs; // the own tile stays solid, the part sticking up into the tile behind is faint
+    for (const [from, height, alpha] of [[top - cs, cs, SEE_ALPHA], [top, cs, 1]]) {
+      ctx.save(); ctx.beginPath(); ctx.rect(ox + x * cs, from, cs, height); ctx.clip(); ctx.globalAlpha *= alpha; drawSolid(c, x, y, o); ctx.restore();
+    }
+  }
+  function drawSolid(c, x, y, o) {
     const px = ox + x * cs, py = oy + y * cs;
     if (c.t === 'wall' || c.t === 'window' || c.t === 'door') {
       const side = isSide(x, y);
@@ -348,6 +358,6 @@
   const themeName = new URLSearchParams(location.search).get('theme');
   if (themeName) Art.loadTheme('themes/' + themeName + '/theme.json').catch(() => { /* no such theme: default look */ });
   requestAnimationFrame(frame);
-  window.__game = { get rooms() { return rooms; }, rugShift, geometry() { return { cs, ox, oy }; }, get st() { return st; }, setMode(m) { setHour(PRESET[m]); }, setHour, get hour() { return hour; }, shadeOf, isSide, darkness, sunBeam, setTool(id) { tool = TOOLS.find((t) => t.id === id); }, refresh, get clock() { return clock; }, advance(sec) { const n = Math.ceil(sec / 0.05); for (let i = 0; i < n; i++) { Builder.step(st, 0.05); clock += 0.05; for (const e of st.events) if (e.cell && e.cell.t === 'item') pops[e.i] = clock; st.events.length = 0; } refresh(); render(); } };
+  window.__game = { get rooms() { return rooms; }, seeThrough, rugShift, geometry() { return { cs, ox, oy }; }, get st() { return st; }, setMode(m) { setHour(PRESET[m]); }, setHour, get hour() { return hour; }, shadeOf, isSide, darkness, sunBeam, setTool(id) { tool = TOOLS.find((t) => t.id === id); }, refresh, get clock() { return clock; }, advance(sec) { const n = Math.ceil(sec / 0.05); for (let i = 0; i < n; i++) { Builder.step(st, 0.05); clock += 0.05; for (const e of st.events) if (e.cell && e.cell.t === 'item') pops[e.i] = clock; st.events.length = 0; } refresh(); render(); } };
   if ('serviceWorker' in navigator) navigator.serviceWorker.register('sw.js').catch(() => {});
 })();

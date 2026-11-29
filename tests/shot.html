@@ -20,6 +20,6 @@ document.getElementById('f').onload = () => setTimeout(() => {
     const img = new w.Image(); img.onload = () => { w.Art.setSpriteImage('bed', img, [1, 2]); g.advance(0); }; img.src = cv.toDataURL();
   }
   g.advance(0);
-  if (location.search === '?menu') { w.document.querySelectorAll('.tabbtn')[1].click(); w.document.querySelectorAll('.groupbtn')[1].click(); }
+  if (location.search === '?menu') { w.document.querySelectorAll('.tabbtn')[1].click(); w.document.querySelectorAll('.groupbtn')[1].click(); [...w.document.querySelectorAll('.toolbtn')].find((b) => b.textContent === 'Armchair').click(); g.advance(0); }
 }, 400);
 </script></body></html>

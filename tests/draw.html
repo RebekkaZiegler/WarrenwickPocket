@@ -47,6 +47,13 @@ document.getElementById('f').onload = () => setTimeout(() => {
   shown = seen.size + '/' + doc.querySelectorAll('.toolbtn').length + (cut.length ? ' cut:' + cut.join(',') : '');
   const blank = w.Rooms.FURNITURE.filter((k) => { const s = w.Art.sprite(k, { t: 0 }); return !s || !s.getContext('2d').getImageData(0, 0, s.width, s.height).data.some((v, i) => i % 4 === 3 && v > 0); });
   g.advance(60);
-  document.getElementById('out').textContent += ' COLLISION refused=' + refused + ' hint=' + hintShown + ' deletedBed=' + (bedBefore === 'item' && !pl(5, 5) && !g.st.floors[0].cells[5 * 12 + 5])  + ' waitedForBuild=' + waited + ' lockedBed=' + lockedBed + ' materials=[' + (g.refresh(), doc.getElementById('inv').textContent) + '] buildOnScreen=' + (doc.getElementById('build').getBoundingClientRect().bottom <= w.innerHeight) + ' allToolsVisible=' + allVisible + ' reachable=' + shown + ' furniture=' + w.Rooms.FURNITURE.length + ' blankPictures=[' + blank.join(',') + ']' + ' mapStaysPut=' + (JSON.stringify(g.geometry()) === geo0) + ' rugBehindDoor=' + (btn('Rug'), drag(6, 7, 6, 7), pl(6, 7) + '/' + g.rugShift(6, 7)) + ' rugOpenFloor=' + g.rugShift(5, 6);
+  document.getElementById('out').textContent += ' COLLISION refused=' + refused + ' hint=' + hintShown + ' deletedBed=' + (bedBefore === 'item' && !pl(5, 5) && !g.st.floors[0].cells[5 * 12 + 5])  + ' waitedForBuild=' + waited + ' lockedBed=' + lockedBed + ' materials=[' + (g.refresh(), doc.getElementById('inv').textContent) + '] buildOnScreen=' + (doc.getElementById('build').getBoundingClientRect().bottom <= w.innerHeight) + ' allToolsVisible=' + allVisible + ' reachable=' + shown + ' furniture=' + w.Rooms.FURNITURE.length + ' blankPictures=[' + blank.join(',') + ']' + ' mapStaysPut=' + (JSON.stringify(g.geometry()) === geo0) + ' rugBehindDoor=' + (btn('Rug'), drag(6, 7, 6, 7), pl(6, 7) + '/' + g.rugShift(6, 7)) + ' rugOpenFloor=' + g.rugShift(5, 6) + ' SEE ' + (() => {
+    const grab = (tx, ty, part) => { const now = g.geometry(), d = w.devicePixelRatio || 1; g.advance(0); return cv.getContext('2d').getImageData(Math.round((now.ox + tx * now.cs) * d), Math.round((now.oy + (ty + part[0]) * now.cs) * d), Math.round(now.cs * d), Math.max(1, Math.round((part[1] - part[0]) * now.cs * d))).data.join(); };
+    const behind = [-0.2, -0.05], own = [0.3, 0.9];
+    btn('Wall'); const a = grab(4, 8, behind), a2 = grab(4, 8, own), s0 = g.seeThrough();
+    btn('Chair'); const b = grab(4, 8, behind), b2 = grab(4, 8, own), s1 = g.seeThrough();
+    btn('Delete'); const s2 = g.seeThrough(); btn('Demolish'); const s3 = g.seeThrough(); btn('Zone'); const s4 = g.seeThrough();
+    return 'flags=' + [s0, s1, s2, s3, s4].join(',') + ' behindChanges=' + (a !== b) + ' ownTileSame=' + (a2 === b2);
+  })();
 }, 500);
 </script></body></html>
