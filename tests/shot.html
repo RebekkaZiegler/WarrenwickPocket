@@ -10,6 +10,7 @@ document.getElementById('f').onload = () => setTimeout(() => {
   d(6, 7, null); d(3, 10, { t: 'door' }); d(8, 10, { t: 'door' }); d(3, 3, { t: 'window' }); d(8, 3, { t: 'window' }); d(4, 3, { t: 'window' }); d(5, 10, { t: 'window' });
   d(2, 5, { t: 'item', kind: 'bed' }); d(2, 8, { t: 'item', kind: 'plant' }); d(4, 7, { t: 'item', kind: 'rug' }); d(4, 5, { t: 'item', kind: 'lamp' });
   d(8, 4, { t: 'item', kind: 'stove' }); d(8, 7, { t: 'item', kind: 'table' }); d(7, 7, { t: 'item', kind: 'chair' }); d(9, 4, { t: 'item', kind: 'bookshelf' }); d(9, 8, { t: 'item', kind: 'lamp' });
+  B.build(g.st);
   if (hash === 'mid') { g.advance(9); }
   else { g.advance(120); if (/^h[0-9.]+$/.test(hash)) g.setHour(parseFloat(hash.slice(1))); else g.setMode(hash === 'night' ? 'night' : 'day'); }
   if (hash === 'theme') {

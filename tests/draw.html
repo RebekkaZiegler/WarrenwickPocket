@@ -16,12 +16,17 @@ document.getElementById('f').onload = () => setTimeout(() => {
   btn('Wall'); drag(3, 3, 9, 3); drag(9, 3, 9, 8); drag(9, 8, 3, 8); drag(3, 8, 3, 3);
   btn('Door'); drag(6, 8, 6, 8);
   btn('Bed'); drag(5, 5, 5, 5);
+  g.advance(5); const waited = g.st.floors[0].cells.filter(Boolean).length === 0;
+  doc.getElementById('build').click();
   const planned = g.st.floors[0].plan.filter(Boolean).length;
   let n = 0; const B = w.Builder;
   while (B.pending(g.st).length && n++ < 5000) B.step(g.st, 0.05);
   btn('Window'); drag(3, 5, 3, 5); drag(5, 3, 5, 3); btn('Door'); drag(9, 6, 9, 6);
   const pl = (x, y) => g.st.floors[0].plan[y * 12 + x] && g.st.floors[0].plan[y * 12 + x].t;
-  const sideRule = 'sideWindow=' + pl(3, 5) + ' sideDoor=' + pl(9, 6) + ' frontWindow=' + pl(5, 3);
+  const lockedWall = pl(5, 3) === 'wall'; // a built wall cannot be swapped for a window
+  btn('Wall'); drag(1, 12, 4, 12); btn('Window'); drag(2, 12, 2, 12);
+  btn('Wall'); drag(11, 9, 11, 12); btn('Window'); drag(11, 10, 11, 10); btn('Door'); drag(11, 11, 11, 11);
+  const sideRule = 'lockedBuiltWall=' + lockedWall + ' frontWindow=' + pl(2, 12) + ' sideWindow=' + pl(11, 10) + ' sideDoor=' + pl(11, 11);
   btn('Wall'); drag(1, 1, 1, 4);
   const endIsFront = [g.isSide(1, 1), g.isSide(1, 2), g.isSide(1, 3), g.isSide(1, 4)].map((v) => !!v).join('');
   const z0 = g.rooms[0] && g.rooms[0].zone; btn('Zone'); drag(7, 6, 7, 6); const zoneToggle = z0 + '>' + (g.rooms[0] && g.rooms[0].zone);
@@ -32,8 +37,10 @@ document.getElementById('f').onload = () => setTimeout(() => {
   btn('Bed'); drag(7, 4, 7, 4);
   const refused = !pl(7, 4), hintShown = doc.getElementById('info').textContent.includes('a bed needs two free tiles');
   const bedBefore = pl(5, 5); btn('Delete'); drag(5, 4, 5, 4);
+  const lockedBed = pl(5, 5) === 'item' && doc.getElementById('info').textContent.includes('use Demolish');
+  btn('Demolish'); drag(5, 4, 5, 4);
   const allVisible = [...doc.querySelectorAll('.toolbtn')].every((b) => { const q = b.getBoundingClientRect(); return q.left >= 0 && q.right <= w.innerWidth && q.bottom <= w.innerHeight; });
   g.advance(60);
-  document.getElementById('out').textContent += ' COLLISION refused=' + refused + ' hint=' + hintShown + ' deletedBed=' + (bedBefore === 'item' && !pl(5, 5) && !g.st.floors[0].cells[5 * 12 + 5])  + ' allToolsVisible=' + allVisible + ' mapStaysPut=' + (JSON.stringify(g.geometry()) === geo0);
+  document.getElementById('out').textContent += ' COLLISION refused=' + refused + ' hint=' + hintShown + ' deletedBed=' + (bedBefore === 'item' && !pl(5, 5) && !g.st.floors[0].cells[5 * 12 + 5])  + ' waitedForBuild=' + waited + ' lockedBed=' + lockedBed + ' materials=[' + (g.refresh(), doc.getElementById('inv').textContent) + '] buildOnScreen=' + (doc.getElementById('build').getBoundingClientRect().bottom <= w.innerHeight) + ' allToolsVisible=' + allVisible + ' mapStaysPut=' + (JSON.stringify(g.geometry()) === geo0);
 }, 500);
 </script></body></html>

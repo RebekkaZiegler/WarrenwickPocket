@@ -7,6 +7,10 @@ const st = B.newState(14, 10, 2);
 for (let x = 3; x <= 7; x++) for (let y = 2; y <= 5; y++)
   if (x === 3 || x === 7 || y === 2 || y === 5) B.draw(st, 0, x, y, { t: 'wall' });
 B.draw(st, 0, 5, 5, { t: 'door' });
+assert.strictEqual(B.pending(st).length, 0, 'a draft is not an order');
+for (let k = 0; k < 40; k++) B.step(st, 0.05);
+assert.strictEqual(st.floors[0].cells.filter(Boolean).length, 0, 'nothing is built before Build');
+assert.strictEqual(B.build(st), 14);
 const total = B.pending(st).length;
 assert.strictEqual(total, 14 + 0, 'the plan: 14 wall/door blocks'); // 5+5+2+2 border cells = 14, door replaces one wall
 assert.strictEqual(st.floors[0].cells.filter(Boolean).length, 0, 'nothing stands before the builder works');
@@ -29,16 +33,23 @@ assert.strictEqual(rooms.length, 1, 'built: one room');
 assert.strictEqual(rooms[0].doors, 1);
 
 // second storey: the builder goes there by himself
-B.draw(st, 1, 4, 3, { t: 'item', kind: 'bed' });
+B.draw(st, 1, 4, 3, { t: 'item', kind: 'bed' }); B.build(st);
 while (B.pending(st).length > 0 && t < 240) { B.step(st, 0.05); t += 0.05; }
 assert.ok(st.floors[1].cells[3 * 14 + 4] && st.floors[1].cells[3 * 14 + 4].kind === 'bed', 'built on floor 2');
 
-// erasing is a job too
-B.draw(st, 0, 5, 5, null);
+// what is built cannot be deleted, only demolished by the builder; the materials go into his inventory
+assert.strictEqual(B.draw(st, 0, 5, 5, null), false, 'Delete does not work on a built door');
+assert.strictEqual(B.demolish(st, 0, 5, 5, true), 'marked');
+assert.ok(st.floors[0].cells[5 * 14 + 5], 'marked, but standing until the builder is done');
+assert.deepStrictEqual(st.builder.inv, {});
 assert.strictEqual(B.pending(st).length, 1);
 while (B.pending(st).length > 0 && t < 400) { B.step(st, 0.05); t += 0.05; }
 assert.strictEqual(st.floors[0].cells[5 * 14 + 5], null, 'the door is removed');
 assert.strictEqual(R.findRooms(st.floors[0]).length, 0, 'a hole in the wall: no room any more');
+assert.deepStrictEqual(st.builder.inv, { wood: 3 }, 'the wood of the door is back');
+B.draw(st, 0, 5, 5, { t: 'door' }); B.build(st);
+while (B.pending(st).length > 0 && t < 500) { B.step(st, 0.05); t += 0.05; }
+assert.deepStrictEqual(st.builder.inv, {}, 'building again uses what he carries');
 
 console.log('RESULT: PASS');
 
@@ -46,7 +57,7 @@ console.log('RESULT: PASS');
 {
   const s2 = B.newState(10, 8, 1);
   B.draw(s2, 0, 2, 1, { t: 'wall' });
-  B.draw(s2, 0, 3, 1, { t: 'item', kind: 'bed' });
+  B.draw(s2, 0, 3, 1, { t: 'item', kind: 'bed' }); B.build(s2);
   let sawMid = false, t2 = 0, wallEnd = 0, bedEnd = 0;
   while (B.pending(s2).length && t2 < 60) {
     B.step(s2, 0.05); t2 += 0.05;
@@ -67,6 +78,7 @@ console.log('RESULT: PASS (animation)');
   for (let x = 2; x <= 8; x++) for (let y = 3; y <= 9; y++) if (x === 2 || x === 8 || y === 3 || y === 9) B.draw(st, 0, x, y, { t: 'wall' });
   B.draw(st, 0, 5, 9, { t: 'door' }); B.draw(st, 0, 4, 6, { t: 'item', kind: 'bed' }); B.draw(st, 0, 5, 8, { t: 'item', kind: 'stove' });
   const solid = (x, y) => { const c = st.floors[0].cells[y * 12 + x], p = st.floors[0].plan[y * 12 + x]; return (c && c.t !== 'item') || (p && p.t !== 'item'); };
+  B.build(st);
   let n = 0, onWall = 0;
   while (B.pending(st).length && n++ < 20000) { B.step(st, 0.05); if (st.work && solid(Math.round(st.builder.x), Math.round(st.builder.y))) onWall++; }
   assert.strictEqual(B.pending(st).length, 0, 'everything is built');
@@ -93,3 +105,27 @@ console.log('RESULT: PASS (animation)');
   assert.strictEqual(P()[4 * 6 + 2], null, 'Delete on the head removes the whole bed');
 }
 console.log('RESULT: PASS (collision, delete)');
+
+// ORDERS: a draft is free to change; ordered and built things are locked; demolish cancels an open order or marks a standing thing
+{
+  const st = B.newState(8, 8, 1), fl = st.floors[0], wall = { t: 'wall' }, bed = { t: 'item', kind: 'bed' };
+  const run = () => { for (let n = 0; n < 4000 && B.pending(st).length; n++) B.step(st, 0.05); };
+  B.draw(st, 0, 2, 2, wall);
+  assert.strictEqual(B.draw(st, 0, 2, 2, null), true, 'a draft can be deleted'); assert.strictEqual(B.drafts(st).length, 0);
+  B.draw(st, 0, 2, 2, wall);
+  assert.strictEqual(B.demolish(st, 0, 2, 2, true), null, 'nothing to demolish in a draft');
+  B.build(st);
+  assert.strictEqual(B.draw(st, 0, 2, 2, null), false, 'an order cannot be deleted');
+  assert.strictEqual(B.draw(st, 0, 2, 2, { t: 'door' }), false, 'nor changed');
+  assert.strictEqual(B.demolish(st, 0, 2, 2, true), 'cancelled'); assert.ok(!fl.plan[2 * 8 + 2] && !B.pending(st).length);
+  B.draw(st, 0, 4, 5, bed); B.build(st); run();
+  assert.strictEqual(B.draw(st, 0, 4, 4, wall), false, 'no wall into the head of a built bed');
+  assert.strictEqual(B.demolish(st, 0, 4, 4, true), 'marked', 'demolish works on the head of the bed too');
+  assert.strictEqual(B.draw(st, 0, 4, 5, { t: 'item', kind: 'chair' }), false, 'not free before it is torn down');
+  assert.strictEqual(B.demolish(st, 0, 4, 5, false), null, 'dragging does not take the mark back');
+  assert.strictEqual(B.demolish(st, 0, 4, 5, true), 'cancelled', 'a second tap does'); assert.ok(!B.pending(st).length && fl.plan[5 * 8 + 4]);
+  B.demolish(st, 0, 4, 5, true); run();
+  assert.deepStrictEqual(st.builder.inv, { wood: 3, cloth: 2 }); assert.strictEqual(fl.cells[5 * 8 + 4], null);
+  assert.strictEqual(B.draw(st, 0, 4, 5, wall), true, 'free again');
+}
+console.log('RESULT: PASS (build button, demolish, materials)');

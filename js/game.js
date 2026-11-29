@@ -16,7 +16,8 @@
     { id: 'plant', label: 'Plant', cell: { t: 'item', kind: 'plant' } },
     { id: 'rug', label: 'Rug', cell: { t: 'item', kind: 'rug' } },
     { id: 'lamp', label: 'Lamp', cell: { t: 'item', kind: 'lamp' } },
-    { id: 'erase', label: 'Delete', cell: null },
+    { id: 'erase', label: 'Delete', cell: null },                              // removes what is only drawn
+    { id: 'demolish', label: 'Demolish', cell: null, demolish: true },         // the builder tears down what stands
     { id: 'zone', label: 'Zone', cell: null, zone: true }, // tap a room: public (guests may enter) <-> private (residents only)
   ];
   const TIMES = ['day', 'dusk', 'night'];
@@ -31,7 +32,7 @@
   let cs = 20, ox = 0, oy = 0, cw = 0, ch = 0, clock = 0;
 
   function load() {
-    try { const s = JSON.parse(localStorage.getItem(SAVE) || 'null'); if (s && s.w === W && s.h === H && s.floors.length === 1) { s.events = []; s.work = null; return s; } } catch (e) { /* no save */ }
+    try { const s = JSON.parse(localStorage.getItem(SAVE) || 'null'); if (s && s.w === W && s.h === H && s.floors.length === 1) { s.events = []; s.work = null; for (const f of s.floors) if (!f.ordered) f.ordered = f.plan.map((p, i) => JSON.stringify(p) !== JSON.stringify(f.cells[i])); s.builder.inv = s.builder.inv || {}; return s; } } catch (e) { /* no save */ }
     return null;
   }
   function save() { try { localStorage.setItem(SAVE, JSON.stringify(st)); } catch (e) { /* full */ } }
@@ -125,6 +126,7 @@
         const p = fl().plan[i];
         if (p && !(c && c.t === p.t && c.kind === p.kind) && !(working && !w.erase)) {
           ctx.globalAlpha = 0.4; drawBlockAt(p, x, y, wallOpts(x, y, { t: clock })); ctx.globalAlpha = 1;
+          if (!fl().ordered[i]) { ctx.strokeStyle = 'rgba(255,255,255,0.8)'; ctx.lineWidth = 1; ctx.setLineDash([3, 3]); ctx.strokeRect(ox + x * cs + 1.5, oy + y * cs + 1.5, cs - 3, cs - 3); ctx.setLineDash([]); } // dashed = draft, not ordered yet
         } else if (!p && c) { ctx.strokeStyle = '#ff5050'; ctx.lineWidth = 2; ctx.strokeRect(ox + x * cs + 2, oy + y * cs - (isWallish(c) ? cs * WALL_H * 0.5 : 0), cs - 4, cs - 2); }
       }
       if (Math.floor(b.y + 0.5) === y || (y === H - 1 && b.y >= H - 0.5)) drawBuilder();
@@ -219,8 +221,8 @@
     const f = fl();
     for (let i = 0; i < f.plan.length; i++) {
       const p = f.plan[i], x = i % W, y = Math.floor(i / W);
-      if (p && (p.t === 'window' || p.t === 'door') && isSide(x, y)) f.plan[i] = { t: 'wall' };
-      if (p && p.kind === 'bed' && (y === 0 || f.plan[i - W])) f.plan[i] = null;
+      if (p && !f.cells[i] && (p.t === 'window' || p.t === 'door') && isSide(x, y)) f.plan[i] = { t: 'wall' };
+      if (p && p.kind === 'bed' && (y === 0 || f.plan[i - W])) { f.plan[i] = null; if (f.cells[i]) f.ordered[i] = true; }
     }
   }
   let hintUntil = 0, hint = '';
@@ -229,8 +231,11 @@
     sanitize();
     rooms = Rooms.findRooms(fl());
     const lines = rooms.map((rm) => rm.kind + (rm.zone === 'private' ? ' [private: residents only]' : rm.guestOk ? ' [public: guests welcome]' : ' [public, but guests cannot get in]') + (rm.needsDoor ? ' (needs a door)' : '') + ': doors ' + rm.doors + ', windows ' + rm.windows + ', decoration ' + rm.deco + (rm.lit ? ', lit at night' : ', dark at night') + ' = happiness ' + rm.happiness);
-    const pend = Builder.pending(st).length;
-    document.getElementById('info').textContent = (clock < hintUntil ? hint + ' ' : '') + (pend ? 'Builder: ' + pend + ' blocks to go. ' : '') + (lines.length ? lines.join('\n') : 'Draw walls around a space: a closed space is a room.');
+    const pend = Builder.pending(st).length, drawn = Builder.drafts(st).length;
+    const bb = document.getElementById('build'); bb.textContent = 'Build' + (drawn ? ' (' + drawn + ')' : ''); bb.disabled = !drawn;
+    const inv = Object.entries(st.builder.inv || {}).map(([m, n]) => n + ' ' + m).join(', ');
+    document.getElementById('inv').textContent = 'Builder carries: ' + (inv || 'nothing');
+    document.getElementById('info').textContent = (clock < hintUntil ? hint + ' ' : '') + (pend ? 'Builder: ' + pend + ' blocks to go. ' : '') + (lines.length ? lines.join('\n') : (drawn ? 'This is only a draft - press Build.' : 'Draw walls around a space, then press Build: a closed space is a room.'));
     save();
   }
 
@@ -248,8 +253,12 @@
     const [x, y] = cellFromEvent(e);
     if (x < 0 || y < 0 || x >= W || y >= H) return;
     if (tool.zone) { if (first) toggleZone(x, y); return; }
+    if (tool.demolish) {
+      if (!Builder.demolish(st, 0, x, y, first) && first && Builder.drafts(st).some((d) => d.i === Builder.occupant(st, 0, x, y))) showHint('That is only drawn - use Delete.'); else refresh();
+      return;
+    }
     if (tool.cell && (tool.cell.t === 'window' || tool.cell.t === 'door') && isSide(x, y)) { showHint('No windows or doors in side walls - leave a tile empty for a passage.'); return; }
-    if (!Builder.draw(st, 0, x, y, tool.cell)) { if (first) showHint(tool.id === 'bed' ? 'No room: a bed needs two free tiles (this one and the one above).' : 'No room: this tile is taken - use Delete first.'); return; }
+    if (!Builder.draw(st, 0, x, y, tool.cell)) { if (first) showHint(!tool.cell ? 'That is built or ordered - use Demolish.' : tool.id === 'bed' ? 'No room: a bed needs two free tiles (this one and the one above).' : 'No room: this tile is taken - remove that first.'); return; }
     refresh();
   }
   canvas.addEventListener('pointerdown', (e) => { drawing = true; canvas.setPointerCapture(e.pointerId); paint(e, true); });
@@ -278,6 +287,7 @@
       b.onclick = () => setHour(PRESET[t]);
       tm.appendChild(b);
     });
+    document.getElementById('build').onclick = () => { Builder.build(st); refresh(); };
     const sl = document.getElementById('hour'), pl = document.getElementById('play');
     sl.oninput = () => setHour(parseFloat(sl.value));
     pl.onclick = () => { playing = !playing; pl.classList.toggle('on', playing); };
