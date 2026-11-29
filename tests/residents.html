@@ -1,0 +1,25 @@
+<!DOCTYPE html><html><body style="margin:0"><iframe id="f" style="width:390px;height:760px;border:0"></iframe><pre id="out">waiting</pre>
+<script>
+// the real game in the browser: draw a hut with two beds, build it, let the time run over two mornings, then into the day or the night (#night)
+const KEY = 'warrenwick-pocket-v3', before = localStorage.getItem(KEY); localStorage.removeItem(KEY);
+const f = document.getElementById('f');
+f.onload = () => setTimeout(() => {
+  const w = f.contentWindow, g = w.__game, B = w.Builder, d = (x, y, c) => B.draw(g.st, 0, x, y, c), out = [];
+  out.push('clockRunsAtStart=' + w.document.getElementById('play').classList.contains('on'));
+  g.setPlaying(false); g.setHour(5);
+  for (let x = 2; x <= 9; x++) for (let y = 3; y <= 9; y++) if (x === 2 || x === 9 || y === 3 || y === 9) d(x, y, { t: 'wall' });
+  d(5, 9, { t: 'door' }); d(4, 3, { t: 'window' }); d(3, 5, { t: 'item', kind: 'bed' }); d(8, 5, { t: 'item', kind: 'bed' }); d(6, 6, { t: 'item', kind: 'table' }); d(7, 6, { t: 'item', kind: 'chair' });
+  B.build(g.st); g.advance(120);
+  const info = () => w.document.getElementById('info').textContent;
+  out.push('beforeMorning="' + info().split('\n')[0] + '"');
+  g.live(2); out.push('after6=' + g.st.citizens.length + ' info="' + info().split('\n')[0] + '"');
+  g.live(24); out.push('nextDay=' + g.st.citizens.length);
+  if (location.hash === '#night') { g.setHour(21); g.live(2); } else g.live(3.4);
+  out.push('hour=' + g.hour.toFixed(1) + ' states=' + g.st.citizens.map((c) => c.state).join(','));
+  g.refresh();
+  const saved = JSON.parse(w.localStorage.getItem(KEY)); out.push('savedResidents=' + saved.citizens.length);
+  document.getElementById('out').textContent = 'RESIDENTS ' + out.join(' ');
+  if (before === null) localStorage.removeItem(KEY); else localStorage.setItem(KEY, before);
+}, 500);
+f.src = '../index.html';
+</script></body></html>

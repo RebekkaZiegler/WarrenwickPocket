@@ -304,6 +304,25 @@
   };
   const ANIMATED = { candle: 6, fireplace: 6, clock: 1.2 }; // frames per second of the two-frame pictures
 
+  // residents: four looks (hair, shirt, trousers or skirt); frame 1 = the other step. "sleeper" lies in the bed (head on the pillow)
+  const LOOKS = [['#7a4a26', '#4f86d6', '#46557a'], ['#e2b43e', '#5fb36a', '#6e4222'], ['#2f2a2a', '#9b5fd6', '#4a3a5c'], ['#b8502e', '#e8a23a', '#3c4048']];
+  function villagerSprite(look, frame) {
+    const [hair, shirt, legs] = LOOKS[look % LOOKS.length];
+    return outline(mk(16, 26, (r) => {
+      r(5, 22, 3, frame ? 2 : 3, '#4a2f1b'); r(9, 22, 3, frame ? 3 : 2, '#4a2f1b'); r(5, 18, 3, 4, legs); r(9, 18, 3, 4, legs);
+      r(4, 12, 9, 7, shirt); r(4, 12, 9, 1, shade(shirt, 0.3)); r(12, 13, 1, 6, shade(shirt, -0.3)); r(2, 13, 2, 5, shade(shirt, -0.15)); r(13, 13, 2, 5, shade(shirt, -0.15)); r(2, 18, 2, 2, '#ffd2a8'); r(13, 18, 2, 2, '#ffd2a8');
+      r(5, 4, 7, 8, '#ffd2a8'); r(6, 7, 1, 2, '#2a2a2a'); r(10, 7, 1, 2, '#2a2a2a'); r(7, 10, 3, 1, '#c98a64');
+      r(4, 2, 9, 3, hair); r(4, 4, 2, 5, hair); r(11, 4, 2, 5, hair); r(5, 1, 6, 1, hair); r(6, 2, 3, 1, shade(hair, 0.35));
+    }), OL);
+  }
+  function sleeperSprite(look) {
+    const hair = LOOKS[look % LOOKS.length][0];
+    return mk(16, 32, (r) => {
+      r(5, 9, 6, 6, '#ffd2a8'); r(5, 8, 6, 3, hair); r(4, 9, 1, 4, hair); r(11, 9, 1, 4, hair); r(6, 12, 2, 1, '#5a3a2a'); r(9, 12, 2, 1, '#5a3a2a'); // head, closed eyes
+      r(4, 18, 8, 8, 'rgba(120,20,40,0.28)'); r(5, 17, 6, 1, 'rgba(255,255,255,0.35)');                                                         // the body under the blanket
+    });
+  }
+
   // the builder: three frames (0 idle, 1 hammer raised, 2 hammer struck)
   function builderSprite(frame) {
     return outline(mk(16, 30, (r) => {
@@ -327,6 +346,8 @@
     if (id === 'grass') key += (o.v || 0) % 3;
     else if (id === 'stove') key += ((o.t || 0) * 6 | 0) % 2;
     else if (id === 'builder') key += o.frame || 0;
+    else if (id === 'villager') key += (o.look || 0) + '_' + (o.frame || 0);
+    else if (id === 'sleeper') key += o.look || 0;
     else if (ANIMATED[id]) key += ((o.t || 0) * ANIMATED[id] | 0) % 2;
     else if (id === 'chair') key += o.face || '';
     else if (id.indexOf('side_') === 0) key += '|' + (o.g0 | 0) + '|' + (o.g1 | 0);
@@ -350,6 +371,8 @@
       case 'plant': c = plantSprite(); break;
       case 'rug': c = rugSprite(); break;
       case 'lamp': c = lampSprite(); break;
+      case 'villager': c = villagerSprite(o.look || 0, o.frame || 0); break;
+      case 'sleeper': c = sleeperSprite(o.look || 0); break;
       case 'builder': c = builderSprite(o.frame || 0); break;
       default: if (!MORE[id]) return null; c = MORE[id](ANIMATED[id] ? ((o.t || 0) * ANIMATED[id] | 0) % 2 : 0);
     }

@@ -1,7 +1,7 @@
 <!DOCTYPE html><html><body style="margin:0"><iframe id="f" src="../index.html" style="width:400px;height:760px;border:0"></iframe><pre id="out">waiting</pre>
 <script>
 document.getElementById('f').onload = () => setTimeout(() => {
-  const w = document.getElementById('f').contentWindow, doc = w.document, g = w.__game;
+  const w = document.getElementById('f').contentWindow, doc = w.document, g = (w.__game.setPlaying(false), w.__game.setHour(12), w.__game);
   const cv = doc.getElementById('c'), r = cv.getBoundingClientRect();
   const gm = g.geometry(), cs = gm.cs, ox = gm.ox, oy = gm.oy;
   const at = (x, y) => { const q = cv.getBoundingClientRect(), now = g.geometry(); return { clientX: q.left + now.ox + (x + 0.5) * now.cs, clientY: q.top + now.oy + (y + 0.5) * now.cs, pointerId: 1, bubbles: true }; }; // the info text can move the canvas

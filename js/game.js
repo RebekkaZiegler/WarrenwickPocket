@@ -27,7 +27,9 @@
 
   let st = load() || Builder.newState(W, H, 1);
   const PRESET = { day: 12, dusk: 18.8, night: 23 };
-  let tool = TOOLS[0], rooms = [], hour = 12, playing = false; // hour: time of day 0..24
+  let tool = TOOLS[0], rooms = [], hour = st.hour != null ? st.hour : 12, playing = true; // hour: time of day 0..24; the clock runs unless paused
+  const HOUR_SECONDS = 8;                                     // one game hour (a day lasts a bit over 3 minutes)
+  let residentsText = '', saveIn = 5;
   const pops = {};                  // cell index -> time the furniture was placed (a little pop)
   const canvas = document.getElementById('c');
   const ctx = canvas.getContext('2d');
@@ -149,6 +151,7 @@
         } else if (!p && c) { ctx.strokeStyle = '#ff5050'; ctx.lineWidth = 2; ctx.strokeRect(ox + x * cs + 2, oy + y * cs - (isWallish(c) ? cs * WALL_H * 0.5 : 0), cs - 4, cs - 2); }
       }
       if (Math.floor(b.y + 0.5) === y || (y === H - 1 && b.y >= H - 0.5)) drawBuilder();
+      for (const r of st.citizens || []) if (Math.floor(r.y + 0.5) === y) drawResident(r);
     }
     lighting();
     if (tool.zone) for (const rm of rooms) { // zone tool: private rooms purple, public ones green
@@ -170,6 +173,25 @@
     const bob = working ? 0 : Math.abs(Math.sin(clock * 10)) * cs * 0.05 * (Builder.pending(st).length ? 1 : 0);
     const frame = working ? (Math.floor(clock * 5) % 2 ? 2 : 1) : 0;
     Art.draw(ctx, 'builder', Math.round(ox + b.x * cs), Math.round(oy + b.y * cs - bob), cs, { t: clock, frame });
+  }
+
+  function drawResident(r) {
+    const px = Math.round(ox + r.x * cs), py = Math.round(oy + r.y * cs);
+    if (r.state === 'asleep') { // in bed, with a "z" rising
+      Art.draw(ctx, 'sleeper', px, py, cs, { look: r.look });
+      const k = (clock * 0.7 + r.id * 0.37) % 1;
+      ctx.font = 'bold ' + Math.round(cs * (0.3 + k * 0.2)) + 'px sans-serif'; ctx.textAlign = 'center'; ctx.fillStyle = 'rgba(255,255,255,' + (1 - k) + ')'; ctx.fillText('z', px + cs * (0.85 + k * 0.25), py - cs * (0.5 + k * 0.6));
+      return;
+    }
+    ctx.fillStyle = 'rgba(30,20,10,0.3)'; ctx.beginPath(); ctx.ellipse(px + cs * 0.5, py + cs * 0.93, cs * 0.28, cs * 0.09, 0, 0, 7); ctx.fill();
+    Art.draw(ctx, 'villager', px, py, cs, { look: r.look, frame: r.path.length ? Math.floor(clock * 6 + r.id) % 2 : 0 });
+  }
+  // who lives here and what they are doing
+  function residentsLine() {
+    const list = st.citizens || [], free = Citizens.beds(st, rooms).filter((b) => !list.some((c) => c.bed === b)).length;
+    const words = { asleep: 'asleep', walking: 'walking', up: 'up', 'cannot reach the bed': 'cannot reach the bed' };
+    const who = list.map((c) => c.name + ' ' + (c.bed == null ? 'has no bed' : words[c.state])).join(', ');
+    return (list.length ? 'Residents: ' + who + '. ' : '') + (free && !list.some((c) => c.bed == null) ? 'Free bed: someone new arrives at 06:00.' : '');
   }
 
   function labels() {
@@ -261,7 +283,8 @@
     const bb = document.getElementById('build'); bb.textContent = 'Build' + (drawn ? ' (' + drawn + ')' : ''); bb.disabled = !drawn;
     const inv = Object.entries(st.builder.inv || {}).map(([m, n]) => n + ' ' + m).join(', ');
     document.getElementById('inv').textContent = 'Builder carries: ' + (inv || 'nothing');
-    document.getElementById('info').textContent = (clock < hintUntil ? hint + ' ' : '') + (pend ? 'Builder: ' + pend + ' blocks to go. ' : '') + (lines.length ? lines.join('\n') : (drawn ? 'This is only a draft - press Build.' : 'Draw walls around a space, then press Build: a closed space is a room.'));
+    residentsText = residentsLine();
+    document.getElementById('info').textContent = (clock < hintUntil ? hint + ' ' : '') + (residentsText ? residentsText + '\n' : '') + (pend ? 'Builder: ' + pend + ' blocks to go. ' : '') + (lines.length ? lines.join('\n') : (drawn ? 'This is only a draft - press Build.' : 'Draw walls around a space, then press Build: a closed space is a room.'));
     save();
   }
 
@@ -338,6 +361,7 @@
     });
     showMenu();
   }
+  function setPlaying(v) { playing = v; const pl = document.getElementById('play'); pl.classList.toggle('on', v); pl.innerHTML = v ? '&#10074;&#10074;' : '&#9654;'; }
   function buildUi() {
     buildMenu();
     const tm = document.getElementById('times');
@@ -350,7 +374,8 @@
     document.getElementById('build').onclick = () => { Builder.build(st); refresh(); };
     const sl = document.getElementById('hour'), pl = document.getElementById('play');
     sl.oninput = () => setHour(parseFloat(sl.value));
-    pl.onclick = () => { playing = !playing; pl.classList.toggle('on', playing); };
+    pl.onclick = () => setPlaying(!playing);
+    setPlaying(playing);
     setHour(hour);
     const LOOKS = ['', 'kenney_rpg'], LOOK_NAMES = ['Look: own', 'Look: Kenney'];
     let lookI = Math.max(0, LOOKS.indexOf(new URLSearchParams(location.search).get('theme') || ''));
@@ -362,7 +387,13 @@
   let last = performance.now();
   function frame(now) {
     const dt = Math.min(0.1, (now - last) / 1000); last = now; clock += dt;
-    if (playing) setHour(hour + dt * 0.5); // a day lasts 48 seconds
+    const before = hour;
+    if (playing) setHour(hour + dt / HOUR_SECONDS);
+    const arrived = Citizens.update(st, rooms, dt, hour, playing ? before : null); // (moving the slider does not count as time passing)
+    st.hour = hour;
+    if (arrived) showHint(arrived.name + ' has moved in.');
+    else if (residentsLine() !== residentsText) refresh();
+    if ((saveIn -= dt) <= 0) { saveIn = 5; save(); }
     const was = Builder.pending(st).length;
     Builder.step(st, dt);
     for (const e of st.events) if (e.cell && e.cell.t === 'item') pops[e.i] = clock;
@@ -378,6 +409,6 @@
   const themeName = new URLSearchParams(location.search).get('theme');
   if (themeName) Art.loadTheme('themes/' + themeName + '/theme.json').catch(() => { /* no such theme: default look */ });
   requestAnimationFrame(frame);
-  window.__game = { get rooms() { return rooms; }, seeThrough, rugShift, geometry() { return { cs, ox, oy }; }, get st() { return st; }, setMode(m) { setHour(PRESET[m]); }, setHour, get hour() { return hour; }, shadeOf, isSide, darkness, sunBeam, setTool(id) { tool = TOOLS.find((t) => t.id === id); }, refresh, get clock() { return clock; }, advance(sec) { const n = Math.ceil(sec / 0.05); for (let i = 0; i < n; i++) { Builder.step(st, 0.05); clock += 0.05; for (const e of st.events) if (e.cell && e.cell.t === 'item') pops[e.i] = clock; st.events.length = 0; } refresh(); render(); } };
+  window.__game = { get rooms() { return rooms; }, setPlaying, live(hours) { for (let n = 0; n < Math.round(hours * HOUR_SECONDS / 0.05); n++) { const prev = hour; setHour(hour + 0.05 / HOUR_SECONDS); Citizens.update(st, rooms, 0.05, hour, prev); } refresh(); render(); }, seeThrough, rugShift, geometry() { return { cs, ox, oy }; }, get st() { return st; }, setMode(m) { setHour(PRESET[m]); }, setHour, get hour() { return hour; }, shadeOf, isSide, darkness, sunBeam, setTool(id) { tool = TOOLS.find((t) => t.id === id); }, refresh, get clock() { return clock; }, advance(sec) { const n = Math.ceil(sec / 0.05); for (let i = 0; i < n; i++) { Builder.step(st, 0.05); clock += 0.05; for (const e of st.events) if (e.cell && e.cell.t === 'item') pops[e.i] = clock; st.events.length = 0; } refresh(); render(); } };
   if ('serviceWorker' in navigator) navigator.serviceWorker.register('sw.js').catch(() => {});
 })();
