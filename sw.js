@@ -1,5 +1,5 @@
-const CACHE = 'wp-v14';
-const FILES = ['./', 'index.html', 'js/rooms.js', 'js/art.js', 'js/builder.js', 'js/citizens.js', 'js/game.js', 'manifest.json', 'icon-192.png', 'icon-512.png'];
+const CACHE = 'wp-v15';
+const FILES = ['./', 'index.html', 'js/rooms.js', 'js/art.js', 'js/builder.js', 'js/citizens.js', 'js/population.js', 'js/game.js', 'manifest.json', 'icon-192.png', 'icon-512.png'];
 self.addEventListener('install', (e) => { e.waitUntil(caches.open(CACHE).then((c) => c.addAll(FILES)).then(() => self.skipWaiting())); });
 self.addEventListener('activate', (e) => {
   e.waitUntil(caches.keys().then((ks) => Promise.all(ks.filter((k) => k !== CACHE).map((k) => caches.delete(k)))).then(() => self.clients.claim()));

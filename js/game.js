@@ -7,6 +7,7 @@
   // the build menu: HOUSE (walls, windows, doors) and FURNITURE with its groups; Delete, Demolish and Zone are always there
   const HOUSE = [['wall', 'Wall'], ['window', 'Window'], ['door', 'Door']];
   const FURNITURE_MENU = [
+    ['Work', [['townhall', 'Town Hall'], ['tavernbar', 'Tavern bar']]],
     ['Bed & Bath', [['bed', 'Bed'], ['nightstand', 'Nightstand'], ['wardrobe', 'Wardrobe'], ['tub', 'Bathtub']]],
     ['Seating', [['table', 'Table'], ['chair', 'Chair'], ['stool', 'Stool'], ['bench', 'Bench'], ['armchair', 'Armchair']]],
     ['Kitchen', [['stove', 'Stove'], ['counter', 'Counter'], ['sink', 'Sink'], ['barrel', 'Barrel']]],
@@ -151,7 +152,7 @@
         } else if (!p && c) { ctx.strokeStyle = '#ff5050'; ctx.lineWidth = 2; ctx.strokeRect(ox + x * cs + 2, oy + y * cs - (isWallish(c) ? cs * WALL_H * 0.5 : 0), cs - 4, cs - 2); }
       }
       if (Math.floor(b.y + 0.5) === y || (y === H - 1 && b.y >= H - 0.5)) drawBuilder();
-      for (const r of st.citizens || []) if (Math.floor(r.y + 0.5) === y) drawResident(r);
+      for (const r of [...(st.citizens || []), ...(st.guests || [])]) if (Math.floor(r.y + 0.5) === y) drawResident(r);
     }
     lighting();
     if (tool.zone) for (const rm of rooms) { // zone tool: private rooms purple, public ones green
@@ -175,23 +176,60 @@
     Art.draw(ctx, 'builder', Math.round(ox + b.x * cs), Math.round(oy + b.y * cs - bob), cs, { t: clock, frame });
   }
 
+  const CHILD_SCALE = 0.62;
   function drawResident(r) {
-    const px = Math.round(ox + r.x * cs), py = Math.round(oy + r.y * cs);
-    if (r.state === 'asleep') { // in bed, with a "z" rising
-      Art.draw(ctx, 'sleeper', px, py, cs, { look: r.look });
-      const k = (clock * 0.7 + r.id * 0.37) % 1;
-      ctx.font = 'bold ' + Math.round(cs * (0.3 + k * 0.2)) + 'px sans-serif'; ctx.textAlign = 'center'; ctx.fillStyle = 'rgba(255,255,255,' + (1 - k) + ')'; ctx.fillText('z', px + cs * (0.85 + k * 0.25), py - cs * (0.5 + k * 0.6));
-      return;
-    }
-    ctx.fillStyle = 'rgba(30,20,10,0.3)'; ctx.beginPath(); ctx.ellipse(px + cs * 0.5, py + cs * 0.93, cs * 0.28, cs * 0.09, 0, 0, 7); ctx.fill();
+    const px = Math.round(ox + r.x * cs), py = Math.round(oy + r.y * cs), size = r.child ? CHILD_SCALE : 1;
+    const zzz = () => { const k = (clock * 0.7 + r.id * 0.37) % 1; ctx.font = 'bold ' + Math.round(cs * (0.3 + k * 0.2)) + 'px sans-serif'; ctx.textAlign = 'center'; ctx.fillStyle = 'rgba(255,255,255,' + (1 - k) + ')'; ctx.fillText('z', px + cs * (0.85 + k * 0.25), py - cs * (0.5 + k * 0.6)); };
+    if (r.state === 'asleep') { Art.draw(ctx, 'sleeper', px, py, cs, { look: r.look }); zzz(); return; } // in bed, with a "z" rising
+    ctx.fillStyle = 'rgba(30,20,10,0.3)'; ctx.beginPath(); ctx.ellipse(px + cs * 0.5, py + cs * 0.93, cs * 0.28 * size, cs * 0.09 * size, 0, 0, 7); ctx.fill();
+    ctx.save(); ctx.translate(px + cs * 0.5, py + cs); ctx.scale(size, size); ctx.translate(-(px + cs * 0.5), -(py + cs)); // a child is smaller
     Art.draw(ctx, 'villager', px, py, cs, { look: r.look, frame: r.path.length ? Math.floor(clock * 6 + r.id) % 2 : 0 });
+    ctx.restore();
+    if (r.state === 'camping') zzz(); // sleeping without a bed
   }
-  // who lives here and what they are doing
+  // who lives here, who visits and what they are doing
+  const WORDS = { asleep: 'asleep', camping: 'sleeping without a bed', walking: 'walking', up: 'up', 'cannot reach the bed': 'cannot reach the bed' };
+  const doing = (c) => c.name + (c.child ? ' (child)' : '') + ' ' + (c.bed == null && !Citizens.sleeping(c) ? 'has no home' : WORDS[c.state]);
   function residentsLine() {
-    const list = st.citizens || [], free = Citizens.beds(st, rooms).filter((b) => !list.some((c) => c.bed === b)).length;
-    const words = { asleep: 'asleep', walking: 'walking', up: 'up', 'cannot reach the bed': 'cannot reach the bed' };
-    const who = list.map((c) => c.name + ' ' + (c.bed == null ? 'has no bed' : words[c.state])).join(', ');
-    return (list.length ? 'Residents: ' + who + '. ' : '') + (free && !list.some((c) => c.bed == null) ? 'Free bed: someone new arrives at 06:00.' : '');
+    const list = st.citizens || [], guests = st.guests || [];
+    if (!list.length && !guests.length) return Population.townHall(st, rooms) ? '' : 'To get residents: put a Town Hall desk into a closed room with a door.';
+    return (list.length ? 'Residents: ' + list.map(doing).join(', ') + '.' : '') +
+      (guests.length ? (list.length ? ' ' : '') + 'Guests: ' + guests.map((g) => g.name + (g.visitor ? ' (visitor)' : '') + ' ' + (g.phase === 'leaving' ? 'leaving' : WORDS[g.state])).join(', ') + '.' : '');
+  }
+
+  // ------------------------------------------------------------------ the Town Hall window
+  let panelText = '';
+  const el = (parent, tag, text, cls) => { const e = document.createElement(tag); if (text != null) e.textContent = text; if (cls) e.className = cls; parent.appendChild(e); return e; };
+  const nameOf = (id) => { const c = st.citizens.find((o) => o.id === id); return c ? c.name : '?'; };
+  function panelData() {
+    Population.init(st);
+    const k = Citizens.bedKinds(st, rooms);
+    return {
+      money: st.colony.money, price: Population.price(st), why: Population.whyNotInvite(st, rooms), way: Population.onTheWay(st),
+      free: Population.freeHomeBeds(st, rooms), inn: k.inn.length, innFree: Math.max(0, Population.freeRooms(st, rooms)), income: st.colony.guestIncome, nights: st.colony.guestNights, taverns: Population.taverns(st, rooms).length,
+      visitors: st.guests.filter((g) => g.visitor && g.phase === 'stay').map((g) => ({ id: g.id, text: g.name + (g.musician ? ', travelling musician (pays no room)' : ', purse ' + g.purse + (g.boredom > 60 ? ', getting bored' : '')), why: Population.whyNotRecruit(st, rooms, g) })),
+      people: st.citizens.map((c) => c.name + ': ' + [c.child ? 'child, grows up in ' + Math.max(1, Math.ceil((Population.CHILD_HOURS - (st.time - c.born)) / 24)) + ' days' : '', c.partner != null ? 'partner of ' + nameOf(c.partner) : '', c.parents.length ? 'child of ' + c.parents.map(nameOf).join(' and ') : '', c.bed == null ? 'no home' : '', Object.entries(c.rel).filter(([id, v]) => v >= 50 && +id !== c.partner && !c.parents.includes(+id) && !c.children.includes(+id) && st.citizens.some((o) => o.id === +id)).map(([id, v]) => 'friend of ' + nameOf(+id) + ' ' + v + '%').join(', ')].filter(Boolean).join('; ')),
+    };
+  }
+  function renderPanel() {
+    const box = document.getElementById('panel');
+    if (box.hidden) return;
+    const d = panelData(), text = JSON.stringify(d);
+    if (text === panelText) return;
+    panelText = text; box.textContent = '';
+    const head = el(box, 'div', null, 'phead'); el(head, 'b', 'Town Hall'); el(head, 'button', 'Close').onclick = () => { box.hidden = true; };
+    el(box, 'p', 'Colony money: ' + d.money + '. Free home beds: ' + d.free + '. On their way: ' + d.way + '.');
+    const inv = el(box, 'button', 'Invite ' + Population.GROUP + ' settlers (' + d.price + ' money)'); inv.id = 'invite'; inv.disabled = !!d.why;
+    inv.onclick = () => { const r = Population.invite(st, rooms); showHint(r || 'Invitation sent: they arrive in a day.'); panelText = ''; renderPanel(); };
+    el(box, 'p', d.why ? 'Not now: ' + d.why + '.' : 'They arrive after ' + Population.DELAY_HOURS + ' hours. Every invitation costs more than the one before.', 'why');
+    el(box, 'h4', 'Tavern');
+    el(box, 'p', d.taverns ? 'Guest beds: ' + d.inn + ' (free tonight: ' + d.innFree + '). Earned from guests: ' + d.income + ' money, ' + d.nights + ' nights.' : 'No tavern yet.');
+    el(box, 'p', 'A tavern is a building with a Tavern bar. Beds in a PUBLIC room of it are guest beds (a bedroom is private until you change it with Zone).', 'why');
+    el(box, 'h4', 'Visitors');
+    if (!d.visitors.length) el(box, 'p', 'None. They come to a tavern with a free guest bed while nobody is without a home.', 'why');
+    for (const v of d.visitors) { const row = el(box, 'div', null, 'prow'); el(row, 'span', v.text + (v.why ? ' - ' + v.why : '')); const b = el(row, 'button', 'Recruit', 'recruit'); b.disabled = !!v.why; b.onclick = () => { const r = Population.recruit(st, rooms, v.id); showHint(r || 'Recruited: a new resident.'); panelText = ''; renderPanel(); }; }
+    el(box, 'h4', 'Residents (' + d.people.length + ')');
+    for (const line of d.people) el(box, 'p', line.endsWith(': ') ? line.slice(0, -2) : line);
   }
 
   function labels() {
@@ -283,7 +321,9 @@
     const bb = document.getElementById('build'); bb.textContent = 'Build' + (drawn ? ' (' + drawn + ')' : ''); bb.disabled = !drawn;
     const inv = Object.entries(st.builder.inv || {}).map(([m, n]) => n + ' ' + m).join(', ');
     document.getElementById('inv').textContent = 'Builder carries: ' + (inv || 'nothing');
+    document.getElementById('hall').disabled = !Population.townHall(st, rooms);
     residentsText = residentsLine();
+    renderPanel();
     document.getElementById('info').textContent = (clock < hintUntil ? hint + ' ' : '') + (residentsText ? residentsText + '\n' : '') + (pend ? 'Builder: ' + pend + ' blocks to go. ' : '') + (lines.length ? lines.join('\n') : (drawn ? 'This is only a draft - press Build.' : 'Draw walls around a space, then press Build: a closed space is a room.'));
     save();
   }
@@ -334,7 +374,7 @@
     const hh = document.getElementById('hh'); if (hh) hh.textContent = String(Math.floor(hour)).padStart(2, '0') + ':' + String(Math.floor((hour % 1) * 60)).padStart(2, '0');
     document.querySelectorAll('.timebtn').forEach((x) => x.classList.toggle('on', Math.abs(PRESET[x.dataset.t] - hour) < 0.01));
   }
-  let tab = 'house', group = FURNITURE_MENU[0][0]; // which part of the menu is open
+  let tab = 'house', group = 'Bed & Bath'; // which part of the menu is open
   function showMenu() {
     document.querySelectorAll('.tabbtn').forEach((b) => b.classList.toggle('open', b.dataset.tab === tab));
     document.querySelectorAll('.groupbtn').forEach((b) => b.classList.toggle('open', b.textContent === group));
@@ -368,12 +408,13 @@
     TIMES.forEach((t) => {
       const b = document.createElement('button');
       b.textContent = t === 'day' ? 'Day' : t === 'dusk' ? 'Dusk' : 'Night'; b.className = 'timebtn'; b.dataset.t = t;
-      b.onclick = () => setHour(PRESET[t]);
+      b.onclick = () => jumpTo(PRESET[t]);
       tm.appendChild(b);
     });
     document.getElementById('build').onclick = () => { Builder.build(st); refresh(); };
     const sl = document.getElementById('hour'), pl = document.getElementById('play');
-    sl.oninput = () => setHour(parseFloat(sl.value));
+    sl.oninput = () => jumpTo(parseFloat(sl.value));
+    document.getElementById('hall').onclick = () => { const p = document.getElementById('panel'); p.hidden = !p.hidden; panelText = ''; renderPanel(); };
     pl.onclick = () => setPlaying(!playing);
     setPlaying(playing);
     setHour(hour);
@@ -381,18 +422,23 @@
     let lookI = Math.max(0, LOOKS.indexOf(new URLSearchParams(location.search).get('theme') || ''));
     const lb = document.getElementById('look'); lb.textContent = LOOK_NAMES[lookI];
     lb.onclick = () => { lookI = (lookI + 1) % LOOKS.length; lb.textContent = LOOK_NAMES[lookI]; if (LOOKS[lookI]) Art.loadTheme('themes/' + LOOKS[lookI] + '/theme.json').catch(() => {}); else Art.setTheme(null); };
-    document.getElementById('reset').onclick = () => { if (confirm('Start a new house?')) { st = Builder.newState(W, H, 1); refresh(); } };
+    document.getElementById('reset').onclick = () => { if (confirm('Start a new house?')) { st = Builder.newState(W, H, 1); Population.init(st); Population.setClock(st, hour); document.getElementById('panel').hidden = true; refresh(); } };
   }
 
+  function liveOn(dt, passed) { // residents, guests and everything that happens by the hour
+    const said = Population.update(st, rooms, dt, hour, passed);
+    st.hour = hour;
+    if (said.length) showHint(said.join(' '));
+    else if (residentsLine() !== residentsText) refresh();
+    else renderPanel();
+  }
+  function jumpTo(h) { setHour(h); Population.setClock(st, hour); st.hour = hour; } // set by hand: no hours pass
   let last = performance.now();
   function frame(now) {
     const dt = Math.min(0.1, (now - last) / 1000); last = now; clock += dt;
     const before = hour;
     if (playing) setHour(hour + dt / HOUR_SECONDS);
-    const arrived = Citizens.update(st, rooms, dt, hour, playing ? before : null); // (moving the slider does not count as time passing)
-    st.hour = hour;
-    if (arrived) showHint(arrived.name + ' has moved in.');
-    else if (residentsLine() !== residentsText) refresh();
+    liveOn(dt, playing ? dt / HOUR_SECONDS : 0); // (moving the slider does not count as time passing)
     if ((saveIn -= dt) <= 0) { saveIn = 5; save(); }
     const was = Builder.pending(st).length;
     Builder.step(st, dt);
@@ -409,6 +455,6 @@
   const themeName = new URLSearchParams(location.search).get('theme');
   if (themeName) Art.loadTheme('themes/' + themeName + '/theme.json').catch(() => { /* no such theme: default look */ });
   requestAnimationFrame(frame);
-  window.__game = { get rooms() { return rooms; }, setPlaying, live(hours) { for (let n = 0; n < Math.round(hours * HOUR_SECONDS / 0.05); n++) { const prev = hour; setHour(hour + 0.05 / HOUR_SECONDS); Citizens.update(st, rooms, 0.05, hour, prev); } refresh(); render(); }, seeThrough, rugShift, geometry() { return { cs, ox, oy }; }, get st() { return st; }, setMode(m) { setHour(PRESET[m]); }, setHour, get hour() { return hour; }, shadeOf, isSide, darkness, sunBeam, setTool(id) { tool = TOOLS.find((t) => t.id === id); }, refresh, get clock() { return clock; }, advance(sec) { const n = Math.ceil(sec / 0.05); for (let i = 0; i < n; i++) { Builder.step(st, 0.05); clock += 0.05; for (const e of st.events) if (e.cell && e.cell.t === 'item') pops[e.i] = clock; st.events.length = 0; } refresh(); render(); } };
+  window.__game = { get rooms() { return rooms; }, setPlaying, live(hours) { for (let n = 0; n < Math.round(hours * HOUR_SECONDS / 0.05); n++) { setHour(hour + 0.05 / HOUR_SECONDS); liveOn(0.05, 0.05 / HOUR_SECONDS); } refresh(); render(); }, seeThrough, rugShift, geometry() { return { cs, ox, oy }; }, get st() { return st; }, setMode(m) { jumpTo(PRESET[m]); }, setHour: jumpTo, get hour() { return hour; }, shadeOf, isSide, darkness, sunBeam, setTool(id) { tool = TOOLS.find((t) => t.id === id); }, refresh, get clock() { return clock; }, advance(sec) { const n = Math.ceil(sec / 0.05); for (let i = 0; i < n; i++) { Builder.step(st, 0.05); clock += 0.05; for (const e of st.events) if (e.cell && e.cell.t === 'item') pops[e.i] = clock; st.events.length = 0; } refresh(); render(); } };
   if ('serviceWorker' in navigator) navigator.serviceWorker.register('sw.js').catch(() => {});
 })();

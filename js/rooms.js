@@ -4,7 +4,7 @@
 // What stands in it names it. Every room needs a door. Windows and decoration make residents happier.
 (function (root) {
   const FURNITURE = ['bed', 'nightstand', 'wardrobe', 'tub', 'chair', 'stool', 'bench', 'armchair', 'table', 'stove', 'counter', 'sink', 'barrel',
-    'bookshelf', 'chest', 'lamp', 'candle', 'fireplace', 'plant', 'rug', 'vase', 'clock'];
+    'townhall', 'tavernbar', 'bookshelf', 'chest', 'lamp', 'candle', 'fireplace', 'plant', 'rug', 'vase', 'clock'];
   const DECO = ['plant', 'rug', 'lamp', 'candle', 'vase', 'clock'];
   const LIGHTS = ['lamp', 'candle', 'fireplace', 'stove'];
   const SEATS = ['chair', 'stool', 'bench', 'armchair'];
@@ -12,6 +12,8 @@
   function cellAt(floor, x, y) { return floor.cells[y * floor.w + x] || null; }
 
   function kindOf(items) {
+    if (items.townhall) return 'town hall';
+    if (items.tavernbar) return 'tavern';
     if (items.bed) return 'bedroom';
     if (items.stove) return 'kitchen';
     if (items.tub) return 'bathroom';

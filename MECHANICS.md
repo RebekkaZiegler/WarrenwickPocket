@@ -1,12 +1,19 @@
 # Mechanics taken over from Warrenwick (ColonySim)
 
-| Mechanic | State | Rule used here |
-|---|---|---|
-| Residents: one bed per person | done 2026-11-29 | a bed counts when it stands in a closed room with a door |
-| Day and night | done 2026-11-29 | sleep 21:00-06:00 (as in ColonySim); by day they walk around; 1 game hour = 8 s |
-| Zones | done 2026-11-29 | rooms joined by doors are one building; residents use all of their own building, elsewhere only rooms open to guests |
-| Move-in | PLACEHOLDER | every morning at 06:00 one new resident if a bed is free and nobody is homeless |
-| Hunger (saturation 0..20, see ColonySim/docs/HUNGER.md) | not yet | needs a source of food |
-| Jobs, tavern guests, money, families | not yet | |
+Source of the numbers: ColonySim `scripts/settlers.gd`, `guests.gd`, `families.gd`, `relations.gd`, `sleeping.gd`, docs `TAVERN.md`, `FAMILIES.md`.
 
-Code: js/citizens.js (pure logic), tests/citizens.test.js, tests/residents.html (in the browser).
+| Mechanic | State | Rule here |
+|---|---|---|
+| Beds, day and night | done 2026-11-29 | one bed per person, in a closed room with a door; sleep 21-06; 1 game hour = 8 s. Without a bed: tavern guest bed, else the Town Hall floor, else on the spot |
+| Zones | done 2026-11-29 | rooms joined by doors are one building; residents use their whole building, elsewhere only rooms open to guests; guests and homeless only what is open to guests |
+| Town Hall | done 2026-11-29 | "Town Hall desk" in a closed room with a door. 3 settlers come with it. Invite 2: 200 money, each time x1.5, arrive after 24 h; needs a free home bed or guest bed. Start money 1000 |
+| Tavern guests | done 2026-11-29 | building with a "Tavern bar"; beds in a public room of it = guest beds, the homeless first. 06:00: 55 % per tavern, 1-2 guests, arrive 16:00-19:30, pay 12, leave 08:00 |
+| Visitors + recruiting | done 2026-11-29 | only while nobody is homeless: 35 % per day, purse 60-140, 40 % musicians (pay nothing, never bored); boredom +2/h, evening talks -8; leave when bored (85), broke or without bed; recruit into a free home bed |
+| Friendship, couples, children | done 2026-11-29 | +1/h near each other, +2/h same building; 75 % both ways -> 50 % a day (18:00) a couple, relatives (3 generations) never; 05:00: couple 12 % birth, single 4 % adoption, free bed, max 2; grown after 2880 h; 5 days later own home |
+| Move-in every morning | removed | was a placeholder |
+
+Different from Warrenwick, because this game lacks the thing: "near" = same room or 2 tiles (the map is small; there 8 blocks); no shared work (+2 there); couples/births do not check hunger or illness; guests have no riding animals, order no food or drinks.
+Not taken over yet: hunger and food, jobs, money beyond invitations and rooms (wages, taxes), old age and death, sadness, friends' beds, couples' double beds, family names.
+Traders: in Warrenwick the caravans trade goods only, they bring no people.
+
+Code: js/population.js (who comes and goes), js/citizens.js (beds, day, walking). Tests: tests/population.test.js, citizens.test.js, residents.html (browser, by clicks; #panel, #night).

@@ -7,7 +7,7 @@
 // nightstand wardrobe tub stool bench armchair counter sink barrel chest candle fireplace vase clock builder.
 (function (root) {
   const theme = { name: 'default', sprites: {} };
-  const IDS = ['floor', 'grass', 'wall', 'wall_low', 'window', 'window_low', 'door', 'bed', 'chair', 'table', 'stove', 'bookshelf', 'plant', 'rug', 'lamp', 'nightstand', 'wardrobe', 'tub', 'stool', 'bench', 'armchair', 'counter', 'sink', 'barrel', 'chest', 'candle', 'fireplace', 'vase', 'clock', 'builder'];
+  const IDS = ['floor', 'grass', 'wall', 'wall_low', 'window', 'window_low', 'door', 'bed', 'chair', 'table', 'stove', 'bookshelf', 'plant', 'rug', 'lamp', 'townhall', 'tavernbar', 'nightstand', 'wardrobe', 'tub', 'stool', 'bench', 'armchair', 'counter', 'sink', 'barrel', 'chest', 'candle', 'fireplace', 'vase', 'clock', 'builder'];
   const TILE = 16;           // pixels of the default art per tile
   const WALL_PX = 14;        // a tall wall is this many pixels higher than its tile
   const LOW_PX = 4;          // the low (cutaway) wall
@@ -302,15 +302,28 @@
       r(3, 29, 10, 3, WOOD.d); r(3, 29, 10, 1, WOOD.l); r(4, 14, 1, 14, WOOD.l);
     }), OL),
   };
+  // the two work blocks: the desk of the Town Hall (map, papers, a banner) and the bar of a tavern (counter with a tap and mugs)
+  Object.assign(MORE, {
+    townhall: () => outline(mk(16, 28, (r) => {
+      r(7, 1, 1, 14, WOOD.d); r(8, 2, 6, 7, '#4f86d6'); r(8, 9, 2, 2, '#4f86d6'); r(12, 9, 2, 2, '#4f86d6'); r(10, 4, 2, 3, '#f2c84b');          // banner
+      r(1, 14, 14, 4, WOOD.l); r(1, 14, 14, 1, WOOD.h); r(2, 18, 12, 8, WOOD.m); r(3, 19, 4, 6, WOOD.d); r(9, 19, 4, 6, WOOD.d); r(2, 26, 2, 1, WOOD.d); r(12, 26, 2, 1, WOOD.d);
+      r(2, 12, 6, 3, '#f4f0e6'); r(3, 13, 4, 1, '#bdb8a8'); r(10, 11, 2, 3, '#2a2a2a'); r(11, 9, 1, 2, '#f4f0e6');                                // paper, ink and quill
+    }), OL),
+    tavernbar: () => outline(mk(16, 22, (r) => {
+      r(0, 9, 16, 4, WOOD.h); r(0, 12, 16, 1, WOOD.d); r(1, 13, 14, 8, WOOD.m); for (let x = 4; x < 15; x += 4) r(x, 13, 1, 8, WOOD.d); r(1, 18, 14, 1, '#c9a24a');
+      r(2, 5, 3, 4, '#d99a4a'); r(2, 4, 3, 1, '#fff6e0'); r(5, 6, 1, 2, '#d99a4a'); r(8, 2, 2, 7, '#c9a24a'); r(6, 2, 4, 2, '#f2d878'); r(11, 6, 3, 3, '#d99a4a'); r(11, 5, 3, 1, '#fff6e0'); // mugs and the tap
+    }), OL),
+  });
   const ANIMATED = { candle: 6, fireplace: 6, clock: 1.2 }; // frames per second of the two-frame pictures
 
   // residents: four looks (hair, shirt, trousers or skirt); frame 1 = the other step. "sleeper" lies in the bed (head on the pillow)
-  const LOOKS = [['#7a4a26', '#4f86d6', '#46557a'], ['#e2b43e', '#5fb36a', '#6e4222'], ['#2f2a2a', '#9b5fd6', '#4a3a5c'], ['#b8502e', '#e8a23a', '#3c4048']];
+  const LOOKS = [['#7a4a26', '#4f86d6', '#46557a'], ['#e2b43e', '#5fb36a', '#6e4222'], ['#2f2a2a', '#9b5fd6', '#4a3a5c'], ['#b8502e', '#e8a23a', '#3c4048'], ['#2f2a2a', '#7a2f6a', '#2f2433']]; // (the last one: guests in fine clothes with a golden collar)
   function villagerSprite(look, frame) {
     const [hair, shirt, legs] = LOOKS[look % LOOKS.length];
     return outline(mk(16, 26, (r) => {
       r(5, 22, 3, frame ? 2 : 3, '#4a2f1b'); r(9, 22, 3, frame ? 3 : 2, '#4a2f1b'); r(5, 18, 3, 4, legs); r(9, 18, 3, 4, legs);
       r(4, 12, 9, 7, shirt); r(4, 12, 9, 1, shade(shirt, 0.3)); r(12, 13, 1, 6, shade(shirt, -0.3)); r(2, 13, 2, 5, shade(shirt, -0.15)); r(13, 13, 2, 5, shade(shirt, -0.15)); r(2, 18, 2, 2, '#ffd2a8'); r(13, 18, 2, 2, '#ffd2a8');
+      if (look === 4) { r(4, 12, 9, 1, '#f2c84b'); r(8, 13, 1, 6, '#f2c84b'); }
       r(5, 4, 7, 8, '#ffd2a8'); r(6, 7, 1, 2, '#2a2a2a'); r(10, 7, 1, 2, '#2a2a2a'); r(7, 10, 3, 1, '#c98a64');
       r(4, 2, 9, 3, hair); r(4, 4, 2, 5, hair); r(11, 4, 2, 5, hair); r(5, 1, 6, 1, hair); r(6, 2, 3, 1, shade(hair, 0.35));
     }), OL);
