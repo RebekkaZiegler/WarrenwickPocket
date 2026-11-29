@@ -163,3 +163,19 @@ console.log('RESULT: PASS (build button, demolish, materials)');
   assert.ok(fl.cells[at(4, 5)] && !fl.cells[at(4, 4)] && count('bed') === 1); assert.deepStrictEqual(st.builder.inv, {});
 }
 console.log('RESULT: PASS (move furniture)');
+
+// MOVE cancelled half way: the piece is already taken away, Demolish on the new place only cancels setting it down
+{
+  const st = B.newState(10, 10, 1), fl = st.floors[0], from = 5 * 10 + 2, to = 8 * 10 + 8;
+  B.draw(st, 0, 2, 5, { t: 'item', kind: 'chair' }); B.build(st);
+  for (let n = 0; n < 4000 && B.pending(st).length; n++) B.step(st, 0.05);
+  st.builder.inv = {};
+  B.move(st, 0, from, 8, 8);
+  for (let n = 0; n < 4000 && fl.cells[from]; n++) B.step(st, 0.01);
+  assert.ok(!fl.cells[from] && !fl.cells[to], 'he is carrying it');
+  assert.strictEqual(B.demolish(st, 0, 8, 8, true), 'cancelled');
+  for (let n = 0; n < 400; n++) B.step(st, 0.05);
+  assert.ok(!fl.cells[from] && !fl.cells[to] && !fl.plan[from] && !fl.plan[to] && !B.pending(st).length && !Object.keys(fl.after).length, 'nothing is set down, nothing is left over');
+  assert.deepStrictEqual(st.builder.inv, { wood: 1 }, 'the materials stay with him');
+}
+console.log('RESULT: PASS (move cancelled half way)');
