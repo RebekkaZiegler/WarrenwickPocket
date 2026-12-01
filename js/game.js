@@ -22,14 +22,16 @@
     { id: 'demolish', label: 'Demolish', cell: null, demolish: true },         // the builder tears down what stands
     { id: 'move', label: 'Move', cell: null, move: true },                      // drag a piece of furniture to another place
     { id: 'zone', label: 'Zone', cell: null, zone: true },                     // tap a room: public (guests may enter) <-> private (residents only)
-    { id: 'look', label: 'Pan', cell: null, look: true, nav: true },           // drag to look around, tap to see what something is
+    { id: 'select', label: 'Select', cell: null, look: true, nav: true },      // THE NORMAL MODE: click = select and see what it is; drag = move the map
   ];
   const TIMES = ['day', 'dusk', 'night'];
   const WALL_H = 14 / 16; // wall height in tiles (the art: 14 pixels above the tile)
 
   let st = load() || freshGame();
   const PRESET = { day: 12, dusk: 18.8, night: 23 };
-  let tool = TOOLS[0], rooms = [], hour = st.hour != null ? st.hour : 12, playing = true; // hour: time of day 0..24; the clock runs unless paused
+  const SELECT = TOOLS.find((t) => t.id === 'select');
+  let picked = null; // what is selected: {person: id} | {builder: true} | {tile: index}
+  let tool = SELECT, rooms = [], hour = st.hour != null ? st.hour : 12, playing = true; // hour: time of day 0..24; the clock runs unless paused
   const HOUR_SECONDS = 8;                                     // one game hour (a day lasts a bit over 3 minutes)
   let residentsText = '', saveIn = 5;
   const pops = {};                  // cell index -> time the furniture was placed (a little pop)
@@ -289,6 +291,7 @@
       ctx.strokeStyle = ok ? '#7dff7a' : '#ff5050'; ctx.lineWidth = 2;
       for (const [tx, ty] of Builder.footprint(piece, carry.x, carry.y)) ctx.strokeRect(ox + tx * cs + 1, oy + ty * cs + 1, cs - 2, cs - 2);
     }
+    drawPicked();
     labels();
     pointer();
   }
@@ -464,7 +467,7 @@
     document.getElementById('inv').textContent = 'Builder carries: ' + (inv || 'nothing');
     document.getElementById('hall').disabled = !Population.townHall(st, rooms);
     residentsText = residentsLine();
-    renderPanel();
+    renderPanel(); renderCard();
     document.getElementById('info').textContent = (clock < hintUntil ? hint + ' ' : '') + (residentsText ? residentsText + '\n' : '') + (pend ? (st.stuck ? 'The builder cannot get to ' + st.stuck + (st.stuck === 1 ? ' job' : ' jobs') + ': is a door or a bridge missing? ' : 'Builder: ' + pend + ' jobs to go. ') : '') + (lines.length ? lines.join('\n') : (drawn ? 'This is only a draft - press Build.' : 'Draw walls around a space, then press Build: a closed space is a room.'));
     save();
   }
@@ -491,7 +494,7 @@
       } else if (carry) { carry.x = x + carry.dx; carry.y = y + carry.dy; }
       return;
     }
-    if (tool.look) { if (first) showHint(whatIsAt(x, y)); return; } // (the Pan tool)
+    if (tool.look) { if (first) pickAt(x, y); return; }
     if (tool.demolish) {
       if (!Builder.demolish(st, 0, x, y, first) && first && Builder.drafts(st).some((d) => d.i === Builder.occupant(st, 0, x, y))) showHint('That is only drawn - use Delete.'); else refresh();
       return;
@@ -506,10 +509,74 @@
     else { const bad = tiles.find((i) => !World.buildable(st, i)); if (bad != null) { const g = st.land.ground[bad]; return g === World.ICE ? 'One cannot build on ice.' : World.isRock(g) ? 'One cannot build on a mountain.' : 'One cannot build on water - a Bridge goes there.'; } }
     return cell.kind === 'bed' ? 'No room: a bed needs two free tiles (this one and the one above).' : 'No room: this tile is taken - remove that first.';
   }
-  function whatIsAt(x, y) {
-    const i = y * W + x, c = fl().cells[i], what = c ? (c.kind || c.t) : World.describe(st, i), t = st.land.tree[i];
-    return 'Here: ' + what + (t ? ' (felling it gives ' + World.WOOD[t] + ' wood - use Demolish)' : '') + ', in the ' + World.BIOMES[st.land.biome[i]] + '.';
+  // ------------------------------------------------------------------ selecting: a click shows what is there, it never builds
+  const people = () => [...(st.citizens || []), ...(st.guests || [])];
+  function pickAt(x, y) { // a person is taller than a tile: the tile above their feet counts too
+    const at = (o) => Math.round(o.x) === x && (Math.round(o.y) === y || Math.round(o.y) === y + 1);
+    const who = people().find(at);
+    if (who) picked = { person: who.id };
+    else if (at(st.builder)) picked = { builder: true };
+    else { const o = Builder.occupant(st, 0, x, y), built = cellAt(x, y) ? y * W + x : isBedCell(cellAt(x, y + 1)) ? (y + 1) * W + x : -1; picked = { tile: built >= 0 ? built : o >= 0 ? o : y * W + x }; }
+    cardText = ''; renderCard();
   }
+  const isBedCell = (c) => !!c && c.kind === 'bed';
+  function unpick() { picked = null; cardText = ''; renderCard(); }
+  const labelOf = (id) => { const t = TOOLS.find((o) => o.id === id); return t ? t.label : id; };
+  const roomText = (rm) => 'Room: ' + rm.kind + ' (' + (rm.zone === 'private' ? 'private: residents only' : rm.guestOk ? 'public: guests welcome' : 'public, but guests cannot get in') + ')' + (rm.needsDoor ? ', needs a door' : '') + '. Doors ' + rm.doors + ', windows ' + rm.windows + ', decoration ' + rm.deco + ', ' + (rm.lit ? 'lit at night' : 'dark at night') + ', happiness ' + rm.happiness + '.';
+  function cardData() { // {title, lines}; null = nothing is selected (any more)
+    if (!picked) return null;
+    if (picked.builder) {
+      const w = st.work, jobs = Builder.pending(st).length, inv = Object.entries(st.builder.inv || {}).map(([m, n]) => n + ' ' + m).join(', ');
+      return { title: 'Your builder', lines: [!jobs ? 'Nothing to do.' : st.stuck ? 'Cannot get to ' + st.stuck + ' of the jobs: is a door or a bridge missing?' : w ? (w.fell ? 'Felling a tree.' : w.erase ? 'Tearing something down.' : 'Building.') : 'On the way to the next job.', 'Jobs left: ' + jobs + '.', 'Carries: ' + (inv || 'nothing') + '.'] };
+    }
+    if (picked.person != null) {
+      const c = people().find((o) => o.id === picked.person); if (!c) return null;
+      const lines = [(c.guest ? (c.visitor ? 'A visitor at the tavern' : 'An overnight guest') : c.child ? 'A child' : 'A resident') + ', ' + (c.phase === 'leaving' ? 'leaving' : WORDS[c.state]) + '.'];
+      if (!c.guest) lines.push(c.bed == null ? 'Has no home.' : 'Has a bed.');
+      if (c.partner != null) lines.push('Partner of ' + nameOf(c.partner) + '.');
+      if (c.parents && c.parents.length) lines.push('Child of ' + c.parents.map(nameOf).join(' and ') + '.');
+      const friends = Object.entries(c.rel || {}).filter(([id, v]) => v >= 50 && +id !== c.partner && st.citizens.some((o) => o.id === +id)).sort((a, b) => b[1] - a[1]).slice(0, 5);
+      if (friends.length) lines.push('Friends: ' + friends.map(([id, v]) => nameOf(+id) + ' ' + v + '%').join(', ') + '.');
+      if (c.visitor) lines.push(c.musician ? 'Travelling musician (pays no room).' : 'Purse ' + c.purse + (c.boredom > 60 ? ', getting bored.' : '.'));
+      return { title: c.name, lines };
+    }
+    const i = picked.tile, x = i % W, y = Math.floor(i / W), f = fl(), c = f.cells[i], p = f.plan[i], lines = [];
+    const thing = c || p, title = thing ? labelOf(thing.kind || thing.t) : capital(World.describe(st, i));
+    if (c && !p) lines.push('Marked: the builder will tear it down.');
+    else if (thing && !c) lines.push(f.ordered[i] ? 'Ordered: the builder will build it.' : 'Only drawn: press Build.');
+    if (thing) lines.push('Material: ' + Object.entries(Builder.MATERIALS[thing.kind || thing.t] || {}).map(([m, n]) => n + ' ' + m).join(', ') + '.');
+    if (c && c.kind === 'bed') { const who = people().find((o) => Citizens.bedOf(o) === i); lines.push(who ? 'Bed of ' + who.name + '.' : 'Nobody sleeps in it yet.'); }
+    if (!thing) { const t = st.land.tree[i]; if (t) lines.push((st.chop[i] ? 'Marked for felling. ' : '') + 'Gives ' + World.WOOD[t] + ' wood (use Demolish to fell it).'); }
+    const rm = roomOf(x, y); if (rm) lines.push(roomText(rm)); else if (!thing) lines.push('In the ' + World.BIOMES[st.land.biome[i]] + '.');
+    return { title, lines };
+  }
+  const capital = (t) => t.charAt(0).toUpperCase() + t.slice(1);
+  let cardText = '';
+  function renderCard() {
+    const box = document.getElementById('card'), d = cardData();
+    if (!d) { picked = null; box.hidden = true; cardText = ''; return; }
+    box.hidden = false;
+    const text = JSON.stringify(d); if (text === cardText) return;
+    cardText = text; box.textContent = '';
+    const head = el(box, 'div', null, 'phead'); el(head, 'b', d.title); el(head, 'button', 'Close').onclick = unpick;
+    for (const line of d.lines) el(box, 'p', line);
+  }
+  function drawPicked() { // a gold frame round what is selected
+    if (!picked) return;
+    let x, y;
+    if (picked.tile != null) { x = picked.tile % W; y = Math.floor(picked.tile / W); } else { const o = picked.builder ? st.builder : people().find((q) => q.id === picked.person); if (!o) return; x = o.x; y = o.y; }
+    const px = Math.round(ox + x * cs), py = Math.round(oy + y * cs), bed = picked.tile != null && isBedCell(fl().cells[picked.tile] || fl().plan[picked.tile]), top = bed ? py - cs : py, h = bed ? 2 * cs : cs;
+    ctx.strokeStyle = '#2c180c'; ctx.lineWidth = 4; ctx.strokeRect(px, top, cs, h);
+    ctx.strokeStyle = '#ffd860'; ctx.lineWidth = 2; ctx.strokeRect(px, top, cs, h);
+  }
+
+  // -------- choosing a tool; clicking the chosen one again goes back to Select
+  function choose(t) {
+    tool = t; document.querySelectorAll('.toolbtn').forEach((b) => b.classList.toggle('on', b.dataset.tool === t.id));
+    if (t !== SELECT) unpick();
+  }
+
+  // -------- input: look around with Select, two fingers, the right or middle mouse button, the wheel and the keys
   const fingers = new Map(); // pointer id -> last position
   let drag = null, pinch = null, waiting = null; // drag: looking around; waiting: a finger that has not drawn yet (a second one may follow)
   const pos = (e) => { const r = canvas.getBoundingClientRect(); return { x: e.clientX - r.left, y: e.clientY - r.top }; };
@@ -519,7 +586,7 @@
     try { canvas.setPointerCapture(e.pointerId); } catch (x) { /* a made-up pointer */ }
     fingers.set(e.pointerId, pos(e));
     if (fingers.size === 2) { if (waiting) { clearTimeout(waiting.timer); waiting = null; } drawing = false; carry = null; drag = null; pinch = middle(); return; }
-    if (e.button === 1 || e.button === 2 || tool.look) { drag = Object.assign(pos(e), { far: 0, e, tap: tool.look && !e.button }); return; }
+    if (e.button === 1 || e.button === 2 || tool.look) { drag = Object.assign(pos(e), { far: 0, e, tap: tool.look && !e.button, back: e.button === 2 }); return; }
     if (e.pointerType === 'touch') { waiting = { e, timer: setTimeout(flush, 90) }; return; }
     drawing = true; paint(e, true);
   });
@@ -539,6 +606,7 @@
   canvas.addEventListener('contextmenu', (e) => e.preventDefault());
   canvas.addEventListener('wheel', (e) => { e.preventDefault(); const p = pos(e); zoom(e.deltaY < 0 ? 1 : -1, p.x, p.y); }, { passive: false });
   window.addEventListener('keydown', (e) => {
+    if (e.key === 'Escape') { choose(SELECT); unpick(); return; }
     const d = { ArrowLeft: [1, 0], a: [1, 0], ArrowRight: [-1, 0], d: [-1, 0], ArrowUp: [0, 1], w: [0, 1], ArrowDown: [0, -1], s: [0, -1] }[e.key];
     if (d && e.target.tagName !== 'INPUT') { e.preventDefault(); pan(d[0] * cs * 2, d[1] * cs * 2); }
   });
@@ -549,7 +617,7 @@
   }
   canvas.addEventListener('pointerup', (e) => {
     const was = pinch; lift(e);
-    if (drag) { if (drag.tap && drag.far < 6) paint(drag.e, true); drag = null; return; }
+    if (drag) { if (drag.tap && drag.far < 6) paint(drag.e, true); else if (drag.back && drag.far < 6) { choose(SELECT); unpick(); } drag = null; return; }
     if (was) return;
     flush();
     if (drawing && carry) { paint(e, false); drop(); }
@@ -585,7 +653,8 @@
     const gap = document.createElement('span'); gap.className = 'gap'; tabs.appendChild(gap);
     for (const [name] of FURNITURE_MENU) button(groups, name, 'groupbtn', () => { group = name; showMenu(); });
     TOOLS.forEach((t) => {
-      const b = button(t.nav ? document.getElementById('nav') : t.menu ? items : tabs, t.label, 'toolbtn' + (t === tool ? ' on' : ''), () => { tool = t; document.querySelectorAll('.toolbtn').forEach((x) => x.classList.toggle('on', x === b)); });
+      const b = button(t.nav ? document.getElementById('nav') : t.menu ? items : tabs, t.label, 'toolbtn' + (t === tool ? ' on' : ''), () => choose(tool === t ? SELECT : t));
+      b.dataset.tool = t.id;
       if (t.menu) { b.dataset.menu = t.menu; b.prepend(icon(t.id)); }
     });
     const nav = document.getElementById('nav');
@@ -632,7 +701,7 @@
       b.onclick = () => jumpTo(PRESET[t]);
       tm.appendChild(b);
     });
-    document.getElementById('build').onclick = () => { Builder.build(st); refresh(); };
+    document.getElementById('build').onclick = () => { Builder.build(st); choose(SELECT); refresh(); };
     const sl = document.getElementById('hour'), pl = document.getElementById('play');
     sl.oninput = () => jumpTo(parseFloat(sl.value));
     document.getElementById('hall').onclick = () => { const p = document.getElementById('panel'); p.hidden = !p.hidden; panelText = ''; renderPanel(); };
@@ -643,7 +712,7 @@
     let lookI = Math.max(0, LOOKS.indexOf(new URLSearchParams(location.search).get('theme') || ''));
     const lb = document.getElementById('look'); lb.textContent = LOOK_NAMES[lookI];
     lb.onclick = () => { lookI = (lookI + 1) % LOOKS.length; lb.textContent = LOOK_NAMES[lookI]; if (LOOKS[lookI]) Art.loadTheme('themes/' + LOOKS[lookI] + '/theme.json').catch(() => {}); else Art.setTheme(null); };
-    document.getElementById('reset').onclick = () => { if (confirm('Start a new game? Your buildings and residents are removed.')) { st = freshGame(); Population.init(st); Population.setClock(st, hour); lookAt(World.START.x, World.START.y); document.getElementById('panel').hidden = true; refresh(); } };
+    document.getElementById('reset').onclick = () => { if (confirm('Start a new game? Your buildings and residents are removed.')) { st = freshGame(); Population.init(st); Population.setClock(st, hour); lookAt(World.START.x, World.START.y); document.getElementById('panel').hidden = true; picked = null; choose(SELECT); refresh(); } };
   }
 
   function liveOn(dt, passed) { // residents, guests and everything that happens by the hour
@@ -651,7 +720,7 @@
     st.hour = hour;
     if (said.length) showHint(said.join(' '));
     else if (residentsLine() !== residentsText) refresh();
-    else renderPanel();
+    else { renderPanel(); renderCard(); }
   }
   function jumpTo(h) { setHour(h); Population.setClock(st, hour); st.hour = hour; } // set by hand: no hours pass
   let last = performance.now();
@@ -677,6 +746,6 @@
   const themeName = new URLSearchParams(location.search).get('theme');
   if (themeName) Art.loadTheme('themes/' + themeName + '/theme.json').catch(() => { /* no such theme: default look */ });
   requestAnimationFrame(frame);
-  window.__game = { cam, lookAt, zoom, openMap, get rooms() { return rooms; }, setPlaying, live(hours) { for (let n = 0; n < Math.round(hours * HOUR_SECONDS / 0.05); n++) { setHour(hour + 0.05 / HOUR_SECONDS); liveOn(0.05, 0.05 / HOUR_SECONDS); } refresh(); render(); }, seeThrough, rugShift, geometry() { return { cs, ox, oy }; }, get st() { return st; }, setMode(m) { jumpTo(PRESET[m]); }, setHour: jumpTo, get hour() { return hour; }, shadeOf, isSide, darkness, sunBeam, setTool(id) { tool = TOOLS.find((t) => t.id === id); }, refresh, get clock() { return clock; }, advance(sec) { const n = Math.ceil(sec / 0.05); for (let i = 0; i < n; i++) { Builder.step(st, 0.05); clock += 0.05; for (const e of st.events) if (e.cell && e.cell.t === 'item') pops[e.i] = clock; st.events.length = 0; } refresh(); render(); } };
+  window.__game = { cam, lookAt, zoom, openMap, get rooms() { return rooms; }, setPlaying, live(hours) { for (let n = 0; n < Math.round(hours * HOUR_SECONDS / 0.05); n++) { setHour(hour + 0.05 / HOUR_SECONDS); liveOn(0.05, 0.05 / HOUR_SECONDS); } refresh(); render(); }, seeThrough, rugShift, geometry() { return { cs, ox, oy }; }, get st() { return st; }, setMode(m) { jumpTo(PRESET[m]); }, setHour: jumpTo, get hour() { return hour; }, shadeOf, isSide, darkness, sunBeam, setTool(id) { choose(TOOLS.find((t) => t.id === id)); }, get tool() { return tool.id; }, get picked() { return picked; }, refresh, get clock() { return clock; }, advance(sec) { const n = Math.ceil(sec / 0.05); for (let i = 0; i < n; i++) { Builder.step(st, 0.05); clock += 0.05; for (const e of st.events) if (e.cell && e.cell.t === 'item') pops[e.i] = clock; st.events.length = 0; } refresh(); render(); } };
   if ('serviceWorker' in navigator) navigator.serviceWorker.register('sw.js').catch(() => {});
 })();

@@ -34,6 +34,8 @@
   button { font-size: 13px; padding: 6px 9px; border: 2px solid #3d5545; border-radius: 8px; background: #2b3d31; color: #eee; flex: none; }
   button.on, button.timebtn.on { background: #e5b36a; color: #222; border-color: #fff; }
   /* parchment and wood */
+  #card { position: absolute; left: 6px; right: 6px; bottom: 6px; max-width: 460px; max-height: 45%; overflow-y: auto; background: #cba97c; color: #24140a; border: 3px solid #2c180c; border-radius: 6px; box-shadow: 0 0 0 2px #e0a850; padding: 6px 10px; font-size: 13px; touch-action: pan-y; } #card[hidden] { display: none; }
+  #card p { margin: 3px 0; } #card .phead { display: flex; justify-content: space-between; align-items: center; gap: 8px; } #card button { padding: 2px 8px; }
   html, body { background: #2a190e; color: #f4e4c4; }
   #top, #timebar, #tools, #orders, #info { background: #2a190e; }
   #info { color: #f0dcb4; }
@@ -59,7 +61,7 @@
   <div id="info"></div>
   <div id="panel" hidden></div>
   <div id="mapbox" hidden><div class="phead"><b>World map</b><button id="mapclose">Close</button></div><canvas id="mapc" width="256" height="192"></canvas><div>Tap a place to look there. White: what you see. Red: buildings. Yellow: your builder.</div></div>
-  <div id="view"><canvas id="c"></canvas><div id="nav"></div></div>
+  <div id="view"><canvas id="c"></canvas><div id="nav"></div><div id="card" hidden></div></div>
   <div id="tools"><div id="tabs"></div><div id="groups"></div><div id="items"></div></div>
   <div id="orders"><button id="build">Build</button><button id="hall" disabled>Town Hall</button><span id="inv"></span></div>
 </div>
