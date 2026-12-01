@@ -25,3 +25,13 @@
 
 **Was dafür schon da ist:** die große Welt mit Biomen (passende Orte je Biom), Wege über Land und Brücken, Bewohner mit eigenen Betten.
 **Was vorher gebraucht wird:** Gegenstände mit Lager (für Proviant, Zelt und Loot), Essen und Berufe.
+
+## Geld und Balancing (To-do, Entscheidungen von 2026-12-02, noch nicht gebaut)
+Erst gründlich durchdenken, nicht in einem Zug bauen.
+
+- **Lohn:** Vorerst für alle gleich (20 pro Tag, Platzhalter). Pro Beruf verschieden kommt erst mit dem Balancing.
+- **Lohn nur für Arbeit:** Verdient wird nur so viel, wie gearbeitet wird. Wer untätig herumsteht, bekommt weniger oder gar nichts. Heute wird noch pauschal um 21 Uhr gezahlt.
+- **Bürger zahlen selbst:** Was Bewohner kaufen, bezahlen sie aus ihrem eigenen Geld bzw. dem Haushaltsgeld.
+- **Wer bezahlt das Bauen:** Das Bauen kommt aus den Stadtfunds, zumindest Upgrades der Stufe 1. Mehr als Basic-Möbel kommen wohl aus den Hausfunds. Offen: wo genau die Grenze liegt (heute bezahlt das Bauen niemand, der builder nutzt nur Material).
+- **Jährliche Steuerrückzahlung:** Nur wenn der Spieler es will und die Kolonie gut gewirtschaftet hat. Offen, wie weit das Spiel ins Management gehen soll.
+- **Offen:** Wie hoch Löhne, Preise und Baukosten im Verhältnis stehen, damit weder die Stadtkasse noch die Haushalte leerlaufen oder überquellen.
