@@ -3,7 +3,7 @@
 // All pictures come from Art (js/art.js): default = drawn with shapes, exchangeable by a theme (?theme=name loads themes/name/theme.json).
 (function () {
   const W = World.W, H = World.H;
-  const SAVE = 'warrenwick-pocket-v6'; // (a new map: games saved on an earlier one start afresh - they were test games)
+  const SAVE = 'warrenwick-pocket-v7'; // (a new map: games saved on an earlier one start afresh - they were test games)
   // the build menu: HOUSE (walls, windows, doors) and FURNITURE with its groups; Delete, Demolish and Zone are always there
   const HOUSE = [['wall', 'Wall'], ['window', 'Window'], ['door', 'Door'], ['bridge', 'Bridge']];
   const FURNITURE_MENU = [
@@ -720,7 +720,7 @@
     g.fillStyle = '#ffe030'; g.fillRect(Math.round(st.builder.x / PER) - 1, Math.round(st.builder.y / PER) - 1, 3, 3);
     g.strokeStyle = '#fff'; g.lineWidth = 1; g.strokeRect(-ox / cs / PER + 0.5, -oy / cs / PER + 0.5, Math.max(3, cw / cs / PER), Math.max(3, ch / cs / PER));
     g.font = 'bold 15px sans-serif'; g.textAlign = 'center'; g.fillStyle = '#fff'; g.strokeStyle = 'rgba(0,0,0,0.7)'; g.lineWidth = 3;
-    World.BIOMES.forEach((name, b) => { const s = World.SITES.find((q) => q[2] === b), label = ['Temperate', 'Desert', 'Rainforest', 'Tundra', 'Snow'][b]; g.strokeText(label, s[0] * MAP_W, s[1] * MAP_H); g.fillText(label, s[0] * MAP_W, s[1] * MAP_H); });
+    for (const n of World.REGION_NAMES) { const [fx, fy, b] = World.SITES[n], label = ['Temperate', 'Desert', 'Rainforest', 'Tundra', 'Snow'][b], tx = Math.max(32, Math.min(MAP_W - 32, fx * MAP_W)), ty = Math.max(14, fy * MAP_H); g.strokeText(label, tx, ty); g.fillText(label, tx, ty); }
   }
   function setPlaying(v) { playing = v; const pl = document.getElementById('play'); pl.classList.toggle('on', v); pl.innerHTML = v ? '&#10074;&#10074;' : '&#9654;'; }
   function buildUi() {

@@ -55,6 +55,37 @@ const W = Wd.W, H = Wd.H, at = (x, y) => y * W + x;
     const all = count(walk);
     assert.ok(queue.length / all > 0.999, 'land that can be reached from the start: ' + (100 * queue.length / all).toFixed(3) + ' %');
   }
+  // EVERY BIOME OCCURS MORE THAN ONCE: at least two regions of their own, each big enough for a colony of its own
+  for (let b = 0; b < 5; b++) {
+    const seen = new Uint8Array(mw * mh), regions = [];
+    for (let s = 0; s < mw * mh; s++) {
+      const mine = (k) => cells[k].biome === b && cells[k].ground > Wd.SHALLOW;
+      if (seen[s] || !mine(s)) continue;
+      const queue = [s]; seen[s] = 1;
+      for (let n = 0; n < queue.length; n++) { const i = queue[n], x = i % mw; for (const j of [x > 0 ? i - 1 : -1, x < mw - 1 ? i + 1 : -1, i - mw, i + mw]) if (j >= 0 && j < mw * mh && !seen[j] && mine(j)) { seen[j] = 1; queue.push(j); } }
+      regions.push(queue.length * STEP * STEP);
+    }
+    const big = regions.filter((a) => a > 100000).sort((x, y) => y - x);
+    assert.ok(big.length >= 2, 'the ' + Wd.BIOMES[b] + ' occurs in separate regions: ' + big.join(', '));
+  }
+  // RIVERS LIKE REAL ONES: every one runs into the sea, never gets narrower on its way down, and they branch (many springs,
+  // few mouths); there is far more river than lake
+  {
+    const net = Wd.rivers(4), at_ = [];
+    for (let k = 0; k < net.rw * net.rh; k++) if (net.width[k]) at_.push(k);
+    assert.ok(at_.length > 2000, 'many rivers (' + at_.length + ' squares)');
+    const fed = new Set(), mouths = new Set();
+    for (const k of at_) {
+      const d = net.down[k];
+      if (net.main[d]) { assert.ok(net.width[d] >= net.width[k] - 1e-6, 'a river does not get narrower or end on land'); fed.add(d); }
+      let c = k, steps = 0, last = k; while (net.main[c] && steps++ < 100000) { last = c; c = net.down[c]; }
+      assert.ok(!net.main[c], 'every river reaches the sea'); mouths.add(last);
+    }
+    const springs = at_.filter((k) => !fed.has(k)).length;
+    assert.ok(springs > mouths.size * 1.5, 'rivers join each other: ' + springs + ' springs, ' + mouths.size + ' mouths');
+    const rivers = count((c) => c.ground === Wd.RIVER), lakes = count((c) => c.ground === Wd.LAKE);
+    assert.ok(rivers > lakes * 1.5, 'more river than lake: ' + rivers + ' to ' + lakes);
+  }
   // the land of a game is made only where somebody looks
   const st = B.newState(W, H, 1); Wd.attach(st);
   assert.strictEqual(st.land.made, 0);

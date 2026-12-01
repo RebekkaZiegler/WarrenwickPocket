@@ -3,7 +3,7 @@
 <script>
 // pictures of the world: #start (the meadow with a house), #river (builds a bridge over the nearest river, by the builder),
 // #desert #snow #rain #mountain #map (the world map). The line beside the game says how long one picture takes to draw.
-const KEY = 'warrenwick-pocket-v6', before = localStorage.getItem(KEY); localStorage.removeItem(KEY);
+const KEY = 'warrenwick-pocket-v7', before = localStorage.getItem(KEY); localStorage.removeItem(KEY);
 const f = document.getElementById('f');
 f.onload = () => setTimeout(() => { try {
   const w = f.contentWindow, g = w.__game, B = w.Builder, Wd = w.World, st = g.st, W = Wd.W, H = Wd.H, hash = location.hash.slice(1) || 'start';
@@ -25,12 +25,12 @@ f.onload = () => setTimeout(() => { try {
     // a straight crossing: land, river tiles in a row (west to east), land
     let cross = null;
     const wet = (x, y) => Wd.groundAt(st, y * W + x) === Wd.RIVER;
-    const dry = (x, y) => Wd.buildable(st, y * W + x);
+    const dry = (x, y) => Wd.buildable(st, y * W + x) && !Wd.treeAt(st, y * W + x);
     const spot = find((i, x, y) => { if (!dry(x, y) || !wet(x + 1, y)) return false; let n = 1; while (n < 6 && wet(x + n, y)) n++; return n <= 4 && dry(x + n, y); });
     const [x, y] = spot; let n = 1; while (wet(x + n, y)) n++;
     let drawn = 0; for (let k = 1; k < n; k++) if (B.draw(st, 0, x + k, y, { t: 'bridge' })) drawn++;
     const me = { id: 99, guest: false, bed: null }, m = w.Citizens.map(st, g.rooms), way = () => { const prev = w.Citizens.reach(st, g.rooms, m, me, y * W + x, y * W + x + n, 12); let len = 0; for (let k = y * W + x + n; prev.has(k) && prev.get(k) !== -1; k = prev.get(k)) len++; return prev.has(y * W + x + n) ? len : -1; };
-    const wayBefore = way(); st.builder.x = x - 1; st.builder.y = y; B.build(st); g.advance(30);
+    const banks = [Wd.treeAt(st, y * W + x), Wd.treeAt(st, y * W + x + n)]; out.push('treesOnBanks=' + banks.join('/')); const wayBefore = way(); st.builder.x = x - 1; st.builder.y = y; B.build(st); g.advance(30);
     out.push('bridgeTiles=' + drawn + ' left=' + B.pending(st).length + ' wayBefore=' + wayBefore + ' wayAfter=' + way() + ' width=' + (n - 1));
     g.lookAt(x + 2, y);
   } else if (hash === 'desert') { const p = find((i) => Wd.treeAt(st, i) === Wd.PALM && Wd.biomeAt(st, i) === Wd.DESERT, site(Wd.DESERT)); g.lookAt(p[0], p[1]); g.zoom(-1); }

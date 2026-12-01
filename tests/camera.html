@@ -2,7 +2,7 @@
 <script>
 // looking around and working on the land, by real pointer events: Pan tool, two fingers, right mouse button, wheel, + -, world map,
 // Home, drawing with a finger, no building on water (with the reason), a bridge, felling a tree with Demolish
-const KEY = 'warrenwick-pocket-v6', before = localStorage.getItem(KEY); localStorage.removeItem(KEY);
+const KEY = 'warrenwick-pocket-v7', before = localStorage.getItem(KEY); localStorage.removeItem(KEY);
 const f = document.getElementById('f');
 f.onload = () => setTimeout(async () => { const out = []; try {
   const w = f.contentWindow, doc = w.document, g = w.__game, Wd = w.World, st = g.st, W = Wd.W, cv = doc.getElementById('c');
