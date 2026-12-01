@@ -517,14 +517,14 @@
   }
 
   // ------------------------------------------------------------------ the panel: what the rooms are worth
-  // windows and doors only go into walls that are seen from the front; in a side wall (or an inner wall) the passage is simply an empty tile
+  // windows only go into walls that are seen from the front; a door also goes into a side wall (seen edge-on)
   // (older saves may still hold a bed whose head sticks into something: it is taken away)
   function sanitize() {
     const f = fl();
     for (const key of Object.keys(f.plan)) {
       const i = +key;
       const p = f.plan[i], x = i % W, y = Math.floor(i / W);
-      if (p && !f.cells[i] && (p.t === 'window' || p.t === 'door') && isSide(x, y)) f.plan[i] = { t: 'wall' };
+      if (p && !f.cells[i] && p.t === 'window' && isSide(x, y)) f.plan[i] = { t: 'wall' };
       if (p && p.kind === 'bed' && (y === 0 || f.plan[i - W])) { delete f.plan[i]; if (f.cells[i]) f.ordered[i] = true; }
     }
   }
@@ -576,7 +576,7 @@
       if (!Builder.demolish(st, 0, x, y, first) && first && Builder.drafts(st).some((d) => d.i === Builder.occupant(st, 0, x, y))) showHint('That is only drawn - use Delete.'); else refresh();
       return;
     }
-    if (tool.cell && (tool.cell.t === 'window' || tool.cell.t === 'door') && isSide(x, y)) { showHint('No windows or doors in side walls - leave a tile empty for a passage.'); return; }
+    if (tool.cell && tool.cell.t === 'window' && isSide(x, y)) { showHint('No windows in side walls - a door is fine there.'); return; }
     if (!Builder.draw(st, 0, x, y, tool.cell)) { if (first) showHint(!tool.cell ? 'That is built or ordered - use Demolish.' : whyNot(tool.cell, x, y)); return; }
     refresh();
   }

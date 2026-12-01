@@ -142,6 +142,19 @@
     const from = cap ? 5 : 0; r(0, from, 2, 30 - from, 'rgba(255,240,210,0.18)'); r(14, from, 2, 30 - from, 'rgba(20,10,30,0.25)');  // the corner towards the room is lit, the far one dark
     return c;
   }
+  // A DOOR IN A SIDE WALL: the doorway seen edge-on - a wooden frame round the opening, the floor of the room showing through (darker
+  // further in), the open leaf standing along one post
+  // (the wall piece south of it covers the lower half of the picture, so the doorway is made to show in its upper 16 rows)
+  function sideDoor(cap, g0, g1) {
+    const c = sideFace('wall', cap, g0, g1), g = c.getContext('2d'), r = (x, y, w, h, col) => { g.fillStyle = col; g.fillRect(x, y, w, h); };
+    r(0, 2, 16, 28, '#1e100a');                                                         // the opening with its dark edge
+    g.save(); g.beginPath(); g.rect(3, 6, 10, 24); g.clip(); g.drawImage(floorTile(), 0, 6); g.drawImage(floorTile(), 0, 22); g.restore();
+    const gr = g.createLinearGradient(0, 6, 0, 16); gr.addColorStop(0, 'rgba(15,8,5,0.5)'); gr.addColorStop(1, 'rgba(15,8,5,0)'); g.fillStyle = gr; g.fillRect(3, 6, 10, 10);
+    r(1, 2, 14, 3, WOOD.l); r(1, 2, 14, 1, WOOD.h); r(1, 5, 14, 1, WOOD.d);              // lintel
+    r(1, 5, 3, 25, WOOD.m); r(1, 5, 1, 25, WOOD.l); r(12, 5, 3, 25, WOOD.m); r(14, 5, 1, 25, WOOD.d); // posts
+    r(4, 6, 2, 24, WOOD.d); r(4, 6, 1, 24, WOOD.m); r(5, 11, 1, 2, '#e8b43a');           // the open door leaf, edge-on, with its handle
+    return c;
+  }
   // a bed is two tiles long (the head is drawn on the tile north of the one it stands on): headboard, two pillows, blanket, footboard
   function bedSprite() {
     return outline(mk(16, 32, (r) => {                                                                                       // exactly two tiles: it never reaches into the wall
@@ -502,6 +515,7 @@
       case 'ground': c = GROUND_ART[o.g](o.v || 0, o.f || 0); break;
       case 'bridge': c = bridgeTile(!!o.ns); break;
       case 'side_wall': case 'side_wallC': c = sideFace('wall', id === 'side_wallC', o.g0 | 0, o.g1 | 0); break;
+      case 'side_door': case 'side_doorC': c = sideDoor(id === 'side_doorC', o.g0 | 0, o.g1 | 0); break;
       case 'grass': c = grassTile(((o.v || 0) % 3 + 3) % 3); break;
       case 'floor': c = floorTile(); break;
       case 'wall': c = brickWall(TILE + WALL_PX); break;
@@ -532,7 +546,7 @@
     ctx.imageSmoothingEnabled = false;
     const p = o.p == null ? 1 : Math.max(0, Math.min(1, o.p));
     if (o.side && !th && (id === 'wall' || id === 'wall_low' || id === 'window' || id === 'window_low' || id === 'door')) { // a left/right wall: its own pictures
-      id = 'side_wall' + (o.cap ? 'C' : ''); // (a side wall has no window and no door: it is a wall, a passage is an empty tile)
+      id = (id === 'door' ? 'side_door' : 'side_wall') + (o.cap ? 'C' : ''); // (a side wall has no window: a door in it is seen edge-on)
     }
     if (th) { // (a rising wall shows only its lower part)
       const w = th.tiles[0] * s, h = th.tiles[1] * s, ih = th.img.height, iw = th.img.width;
