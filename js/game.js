@@ -114,11 +114,11 @@
     if (solidAt(x - 1, y)) return 'e'; if (solidAt(x + 1, y)) return 'w';
     return '';
   }
-  // how dark a side wall is: nothing at the top of its run (the colour of the back wall), up to MAXSHADE percent at the bottom
+  // how dark a side wall is: up to MAXSHADE percent at the top of its run, getting lighter down to nothing at the bottom (the front)
   const MAXSHADE = 32;
   function shadeOf(x, y) {
     let a = y, b = y; while (solidAt(x, a - 1)) a--; while (solidAt(x, b + 1)) b++;
-    const top = a * 16 - 14, bottom = b * 16, A = (wy) => Math.round(MAXSHADE * Math.max(0, Math.min(1, (wy - top) / Math.max(1, bottom - top))));
+    const top = a * 16 - 14, bottom = b * 16, A = (wy) => Math.round(MAXSHADE * (1 - Math.max(0, Math.min(1, (wy - top) / Math.max(1, bottom - top)))));
     return { g0: A(y * 16 - 14), g1: A(y * 16 + 16) };
   }
   // the door or wall south of a tile sticks up into it and would hide a rug (a doormat behind the door): the rug moves up, clear of it (art pixels)
@@ -177,11 +177,12 @@
     const bridge = fl().cells[i] && fl().cells[i].t === 'bridge';
     if (inRoom.has(i) && !bridge) { Art.draw(ctx, 'floor', px, py, cs); return; }
     const water = World.isWater(g);
-    if (g === World.GRASS) Art.draw(ctx, 'meadow', px, py, cs, { col: World.tintAt(st, i), v: v % 31 === 0 ? 2 : v % 6 === 0 ? 3 : v % 5 === 0 ? 1 : v % 7 === 0 ? 4 : 0 });
+    if (g === World.GRASS) Art.draw(ctx, 'meadow', px, py, cs, { col: World.tintAt(st, i), v: v % 6 === 0 ? 3 : v % 5 === 0 ? 1 : v % 7 === 0 ? 4 : 0 });
     else {
       const pic = g === World.ROCK && st.land.biome[i] === World.DESERT ? 'drock' : GROUND_PIC[g];
       Art.draw(ctx, 'ground', px, py, cs, { g: pic, v: v % 3, f: water ? (Math.floor(clock * 1.6 + (x + y) * 0.35) % 3) : 0 });
     }
+    if (g === World.GRASS && !fl().cells[i] && !st.land.tree[i]) World.flowersAt(st, i).forEach((f, k) => Art.draw(ctx, 'flower', px, py, cs, { f: f.kind, n: f.blooms, v: (v >>> (3 + k * 4)) % 4, second: k }));
     const u = cs / 16, at = (xx, yy) => (xx < 0 || yy < 0 || xx >= W || yy >= H) ? g : st.land.ground[yy * W + xx];
     if (water) { // shallows and a line of foam where the water meets the land; a dark bank where the land lies above
       const land = (xx, yy) => !World.isWater(at(xx, yy)) && at(xx, yy) !== World.ICE;

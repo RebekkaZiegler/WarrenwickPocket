@@ -378,8 +378,27 @@
       if (v === 1) grassTuft(r, 5, 10, false, base);
       if (v === 4) { grassTuft(r, 2, 6, false, base); grassTuft(r, 9, 13, false, base); }
       if (v === 3) { grassTuft(r, 1, 9, true, base); grassTuft(r, 8, 13, true, base); }
-      if (v === 2) { for (const [x, y, c] of [[4, 5, '#f2e9c8'], [11, 11, '#f0c838'], [9, 4, '#f2e9c8']]) { r(x, y + 1, 1, 2, shade(base, -0.3)); r(x - 1, y, 3, 1, c); r(x, y - 1, 1, 3, c); r(x, y, 1, 1, '#c8781e'); } grassTuft(r, 2, 13, false, base); }
     });
+  }
+  // flowers: a bloom is a few pixels round (x, y); the stem goes down from it
+  const STEM = '#2c4a12', LEAFLET = '#4c7a1c';
+  const BLOOM = {
+    poppy: (r, x, y) => { r(x, y + 1, 1, 3, STEM); r(x - 1, y - 1, 3, 2, '#d8321e'); r(x - 2, y, 1, 1, '#d8321e'); r(x + 2, y, 1, 1, '#a81e12'); r(x - 1, y - 1, 2, 1, '#f46a4a'); r(x, y, 1, 1, '#26120c'); },
+    dandelion: (r, x, y) => { r(x, y + 1, 1, 2, STEM); r(x - 1, y - 1, 3, 3, '#e8a818'); r(x - 1, y - 1, 2, 2, '#ffd830'); r(x, y - 1, 1, 1, '#fff4a0'); r(x + 1, y + 2, 2, 1, LEAFLET); },
+    cornflower: (r, x, y) => { r(x, y + 1, 1, 3, STEM); for (const [dx, dy] of [[0, -2], [-2, 0], [2, 0], [-1, -1], [1, -1], [-1, 1], [1, 1]]) r(x + dx, y + dy, 1, 1, dy < 0 ? '#7ab0ff' : '#3c6ee0'); r(x - 1, y, 3, 1, '#4c82ee'); r(x, y - 1, 1, 1, '#4c82ee'); r(x, y, 1, 1, '#24347c'); r(x - 1, y + 3, 1, 1, LEAFLET); },
+    daisy: (r, x, y) => { r(x, y + 1, 1, 2, STEM); r(x - 2, y, 5, 1, '#f4f0e4'); r(x, y - 2, 1, 5, '#f4f0e4'); r(x - 1, y - 1, 1, 1, '#d8d2c0'); r(x + 1, y - 1, 1, 1, '#d8d2c0'); r(x - 1, y + 1, 1, 1, '#d8d2c0'); r(x + 1, y + 1, 1, 1, '#d8d2c0'); r(x, y, 1, 1, '#f0b420'); },
+    orchid: (r, x, y) => { r(x, y + 1, 1, 4, STEM); r(x + 1, y + 3, 2, 1, LEAFLET); r(x, y - 2, 1, 2, '#e478e0'); r(x - 2, y, 2, 2, '#c84cc8'); r(x + 1, y, 2, 2, '#c84cc8'); r(x - 2, y, 1, 1, '#f4a8f0'); r(x, y, 1, 2, '#fff0fa'); r(x, y + 1, 1, 1, '#f0c030'); },
+    hibiscus: (r, x, y) => { r(x - 3, y + 3, 3, 1, LEAFLET); r(x + 1, y + 3, 3, 1, STEM); r(x, y + 2, 1, 3, STEM);                    // five petals with gaps between them
+      r(x - 1, y - 3, 3, 2, '#f4608a'); r(x - 3, y - 1, 2, 2, '#e8386a'); r(x + 2, y - 1, 2, 2, '#c01c4c'); r(x - 2, y + 1, 2, 2, '#c01c4c'); r(x + 1, y + 1, 2, 2, '#a8103c');
+      r(x - 1, y - 1, 3, 2, '#d82458'); r(x, y, 1, 1, '#6a0420'); r(x + 1, y - 2, 1, 1, '#ffe040'); r(x + 2, y - 3, 1, 1, '#ffe040'); },
+    heliconia: (r, x, y) => { r(x, y - 3, 1, 8, STEM); for (let k = 0; k < 3; k++) { const yy = y - 3 + k * 2, left = k % 2 === 0; r(left ? x - 3 : x + 1, yy, 3, 1, '#f45a1a'); r(left ? x - 2 : x + 1, yy + 1, 2, 1, '#c8340c'); r(left ? x - 3 : x + 3, yy, 1, 1, '#ffd028'); } r(x - 2, y + 4, 2, 1, LEAFLET); r(x + 1, y + 3, 2, 1, LEAFLET); },
+    bromeliad: (r, x, y) => { for (const [dx, dy, w] of [[-4, 2, 3], [2, 2, 3], [-3, 0, 2], [2, 0, 2], [-2, -1, 2], [1, -1, 2], [-3, 3, 7]]) r(x + dx, y + dy, w, 1, '#2f8a30'); r(x - 2, y + 1, 5, 2, '#46a83c'); r(x - 4, y + 2, 1, 1, '#7ccc5a'); r(x + 4, y + 2, 1, 1, '#7ccc5a'); r(x - 1, y - 1, 3, 3, '#e03428'); r(x, y - 3, 1, 2, '#ff6a40'); r(x, y, 1, 1, '#ffd040'); },
+  };
+  // where the blooms of a tile stand: four looks, and a second set for a second kind on the same tile
+  const SPOTS = [[[[4, 5], [11, 9], [7, 12]], [[10, 4], [4, 10], [12, 12]], [[7, 6], [3, 12], [12, 6]], [[5, 8], [12, 4], [10, 12]]],
+    [[[11, 4], [5, 10], [12, 12]], [[5, 5], [11, 10], [7, 12]], [[10, 11], [4, 5], [7, 11]], [[4, 12], [8, 4], [12, 8]]]];
+  function flowerTile(kind, blooms, v, second) {
+    return outline(mk(16, 18, (r) => { for (const [x, y] of SPOTS[second ? 1 : 0][v % 4].slice(0, Math.max(1, Math.min(3, blooms)))) BLOOM[kind](r, x, y + 1); }), '#18300a');
   }
   const GROUND_ART = {
     sand: (v) => mk(16, 16, (r) => { speckle(r, v, '#d9b26e', '#c39a58', '#e8c98a', 0.07, 0.07); for (const [x, y, w] of [[2, 4, 5], [9, 11, 4]]) { const xx = (x + v * 4) % 11; r(xx, y, w, 1, '#c39a58'); r(xx + 1, y + 1, w - 2, 1, '#ead099'); } if (v === 2) { r(11, 4, 2, 2, '#9c7842'); r(11, 4, 1, 1, '#c8a468'); } }),
@@ -464,6 +483,7 @@
     else if (id === 'meadow') key += o.col + '_' + (o.v || 0);
     else if (id === 'ground') key += o.g + (o.v || 0) + '_' + (o.f || 0);
     else if (id === 'bridge') key += o.ns ? 'v' : 'h';
+    else if (id === 'flower') key += o.f + o.n + '_' + o.v + '_' + (o.second || 0);
     else if (ANIMATED[id]) key += ((o.t || 0) * ANIMATED[id] | 0) % 2;
     else if (id === 'chair') key += o.face || '';
     else if (id.indexOf('side_') === 0) key += '|' + (o.g0 | 0) + '|' + (o.g1 | 0);
@@ -472,6 +492,7 @@
     let c = null;
     switch (id) {
       case 'meadow': c = meadowTile(o.col, o.v || 0); break;
+      case 'flower': c = flowerTile(o.f, o.n, o.v || 0, o.second || 0); break;
       case 'ground': c = GROUND_ART[o.g](o.v || 0, o.f || 0); break;
       case 'bridge': c = bridgeTile(!!o.ns); break;
       case 'side_wall': case 'side_wallC': c = sideFace('wall', id === 'side_wallC', o.g0 | 0, o.g1 | 0); break;

@@ -332,6 +332,22 @@
   // a free tile to stand on: nothing built on it (a door or bridge is not counted as free here) and not in the way
   const standable = (st, i, f) => !st.floors[f || 0].cells[i] && !blocked(st, i, null, f);
 
+  // FLOWERS (the kinds of Warrenwick, cover.gd). Every kind has patches of its own, so patches of different kinds run into each other
+  // and mix where they meet; here and there a single flower stands by itself, but not as often. Only for the eye: they block nothing.
+  const FLOWERS = [['poppy', 'dandelion', 'cornflower', 'daisy'], [], ['orchid', 'hibiscus', 'heliconia', 'bromeliad'], ['cornflower', 'daisy'], []]; // by biome
+  const PATCH_SIZE = 15, SINGLE = 0.009;
+  function flowers(seed, x, y, biome) { // the flowers of one meadow tile: [] or up to two of {kind, blooms}
+    const list = FLOWERS[biome], out = [];
+    for (let k = 0; k < list.length && out.length < 2; k++) {
+      const id = ['poppy', 'dandelion', 'cornflower', 'daisy', 'orchid', 'hibiscus', 'heliconia', 'bromeliad'].indexOf(list[k]);
+      const thick = smooth(0.3, 0.52, noise(x, y, seed + 80 + id * 7, PATCH_SIZE, 2)); // 0 outside this kind's patches .. 1 in their middle
+      if (thick > 0 && hash(x, y, seed + 81 + id * 7) < thick * (biome === TUNDRA ? 0.38 : 0.62)) out.push({ kind: list[k], blooms: 1 + Math.floor(hash(x, y, seed + 82 + id * 7) * (1.2 + thick * 1.8)) });
+    }
+    if (!out.length && list.length && hash(x, y, seed + 90) < SINGLE) out.push({ kind: list[Math.floor(hash(x, y, seed + 91) * list.length)], blooms: 1 });
+    return out;
+  }
+  const flowersAt = (st, i) => st.world ? flowers(st.world.seed, i % W, Math.floor(i / W), biomeAt(st, i)) : [];
+
   // the colour of a place on the world map, worked out without making the land there
   const tintColour = (k) => palette[k];
   function describe(st, i) {
@@ -339,6 +355,6 @@
     return GROUND[groundAt(st, i)];
   }
 
-  const api = { W, H, CHUNK, START, SITES: PLACES, REGION_NAMES, BIOMES, GROUND, TREES, WOOD, TEMPERATE, DESERT, RAINFOREST, TUNDRA, SNOW, WATER, SEA, SHALLOW, RIVER, LAKE, ICE, SAND, GRASS, DIRT, SNOWFIELD, ROCK, PEAK, PALM, column, rivers, tintColour, attach, groundAt, treeAt, biomeAt, tintAt, isWater, isRock, buildable, describe, WALKABLE, bedHead, blocksWay, blocked, standable, noise };
+  const api = { W, H, CHUNK, START, SITES: PLACES, REGION_NAMES, BIOMES, GROUND, TREES, WOOD, TEMPERATE, DESERT, RAINFOREST, TUNDRA, SNOW, WATER, SEA, SHALLOW, RIVER, LAKE, ICE, SAND, GRASS, DIRT, SNOWFIELD, ROCK, PEAK, PALM, column, FLOWERS, flowers, flowersAt, rivers, tintColour, attach, groundAt, treeAt, biomeAt, tintAt, isWater, isRock, buildable, describe, WALKABLE, bedHead, blocksWay, blocked, standable, noise };
   if (typeof module !== 'undefined') module.exports = api; else root.World = api;
 })(typeof window !== 'undefined' ? window : globalThis);

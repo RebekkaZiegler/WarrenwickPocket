@@ -1,0 +1,20 @@
+<!DOCTYPE html><html><head><meta charset="utf-8"></head><body style="margin:0;background:#000"><canvas id="c" width="760" height="520"></canvas>
+<script src="../js/art.js"></script><script src="../js/world.js"></script>
+<script>
+// every flower kind large (left to right: 1, 2, 3 blooms and two kinds mixed), and below them a meadow as the game scatters them
+const g = document.getElementById('c').getContext('2d'); g.imageSmoothingEnabled = false;
+const kinds = ['poppy', 'dandelion', 'cornflower', 'daisy', 'orchid', 'hibiscus', 'heliconia', 'bromeliad'], col = '#70b040';
+kinds.forEach((k, n) => { const x = (n % 4) * 190, y = Math.floor(n / 4) * 74;
+  for (let b = 1; b <= 3; b++) { Art.draw(g, 'meadow', x + (b - 1) * 60, y, 56, { col, v: 0 }); Art.draw(g, 'flower', x + (b - 1) * 60, y, 56, { f: k, n: b, v: b % 4 }); }
+  g.fillStyle = '#fff'; g.font = '12px sans-serif'; g.fillText(k, x + 4, y + 70); });
+const seed = 4, W = World.W, S = 32;
+[[0, 0, 'temperate'], [2, 9, 'rainforest']].forEach(([biome, site, name], part) => {
+  const q = World.SITES[site], x0 = Math.round(q[0] * World.W) - 6, y0 = Math.round(q[1] * World.H) + 30;
+  let best = [x0, y0], most = -1;
+  for (let a = -60; a <= 60; a += 12) for (let b = -60; b <= 60; b += 12) { const kindsHere = new Set(); let n = 0; for (let y = 0; y < 10; y++) for (let x = 0; x < 11; x++) for (const f of World.flowers(seed, x0 + a + x, y0 + b + y, part ? World.RAINFOREST : World.TEMPERATE)) { kindsHere.add(f.kind); n++; } const score = kindsHere.size * 100 + Math.min(n, 60); if (score > most) { most = score; best = [x0 + a, y0 + b]; } }
+  for (let y = 0; y < 10; y++) for (let x = 0; x < 11; x++) { const px = part * 384 + x * S, py = 168 + y * S, h = (x * 73856093 ^ y * 19349663) >>> 0;
+    Art.draw(g, 'meadow', px, py, S, { col: part ? '#1f9a30' : col, v: h % 6 === 0 ? 3 : h % 5 === 0 ? 1 : 0 });
+    World.flowers(seed, best[0] + x, best[1] + y, part ? World.RAINFOREST : World.TEMPERATE).forEach((f, k) => Art.draw(g, 'flower', px, py, S, { f: f.kind, n: f.blooms, v: (h >>> (3 + k * 4)) % 4, second: k })); }
+  g.fillStyle = '#fff'; g.font = '14px sans-serif'; g.fillText(name, part * 384 + 4, 505);
+});
+</script></body></html>

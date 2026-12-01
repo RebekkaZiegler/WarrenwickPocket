@@ -86,6 +86,27 @@ const W = Wd.W, H = Wd.H, at = (x, y) => y * W + x;
     const rivers = count((c) => c.ground === Wd.RIVER), lakes = count((c) => c.ground === Wd.LAKE);
     assert.ok(rivers > lakes * 1.5, 'more river than lake: ' + rivers + ' to ' + lakes);
   }
+  // FLOWERS: many kinds, in patches that run into each other; single ones stand about too, but less often
+  {
+    const seen = new Set(); let tiles = 0, with_ = 0, mixed = 0, alone = 0, grouped = 0;
+    for (const [bx, by, biome] of [[0, 5, Wd.TEMPERATE], [3, 9, Wd.RAINFOREST]]) {
+      const f = (x, y) => Wd.flowers(4, x, y, biome), q = Wd.SITES[by];
+      const x0 = Math.round(q[0] * W) - 150, y0 = Math.round(q[1] * H) - 150;
+      for (let y = y0; y < y0 + 300; y++) for (let x = x0; x < x0 + 300; x++) {
+        const here = f(x, y); tiles++;
+        if (!here.length) continue;
+        with_++; here.forEach((o) => seen.add(o.kind)); if (here.length > 1) mixed++;
+        let near = 0; for (let b = -2; b <= 2; b++) for (let a = -2; a <= 2; a++) if ((a || b) && f(x + a, y + b).some((o) => o.kind === here[0].kind)) near++;
+        if (near >= 3) grouped++; else if (!near) alone++;
+      }
+    }
+    assert.strictEqual(seen.size, 8, 'all eight kinds grow: ' + [...seen].join(', '));
+    assert.ok(with_ / tiles > 0.03 && with_ / tiles < 0.3, 'flowers on some of the meadow: ' + (100 * with_ / tiles).toFixed(1) + ' %');
+    assert.ok(grouped > with_ * 0.6, 'most stand in patches of their kind (' + grouped + ' of ' + with_ + ')');
+    assert.ok(alone > with_ * 0.01 && alone < with_ * 0.25, 'some stand alone, not often (' + alone + ')');
+    assert.ok(mixed > with_ * 0.02, 'patches overlap (' + mixed + ' tiles with two kinds)');
+    assert.deepStrictEqual(Wd.flowers(4, 100, 100, Wd.SNOW), []);
+  }
   // the land of a game is made only where somebody looks
   const st = B.newState(W, H, 1); Wd.attach(st);
   assert.strictEqual(st.land.made, 0);
