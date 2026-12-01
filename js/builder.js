@@ -5,7 +5,7 @@
 (function (root) {
   const Wd = typeof module !== 'undefined' ? require('./world.js') : root.World;
   const S = typeof module !== 'undefined' ? require('./search.js') : root.Search;
-  const NEARBY = 12000, FAR = 160000, AROUND = 14; // how many tiles a search may look at; how far around a new block is checked
+  const NEARBY = 12000, FAR = 160000, AROUND = 14, SHUT = 2500; // how many tiles a search may look at; how far around a new block is checked; a shut-in place is smaller than this
   // THE MAP IS BIG AND MOSTLY EMPTY: plan, cells and ordered are sparse lists, only tiles with something on them take room
   const used = (list) => Object.keys(list).map(Number).filter((i) => list[i]);
   const put = (list, i, v) => { if (v) list[i] = v; else delete list[i]; };
@@ -279,9 +279,11 @@
       };
       const walk = (k) => !Wd.blocked(st, k, null, f);
       let result = S.search(w, st.h, here, walk, judge, NEARBY);
-      if (!chosen && !second && !last && list.length) { // far off: aimed at the closest job
-        const target = list[0].y * w + list[0].x;
-        result = S.search(w, st.h, here, walk, judge, FAR, target);
+      if (!chosen && !second && !last && list.length) { // far off: aimed at the closest job that is not shut in
+        // (seen from the job: a place with only a few tiles round it and him not among them cannot be walked to from anywhere)
+        const shutIn = (tiles) => tiles.every(([k]) => { if (!walk(k)) return true; const r = S.search(w, st.h, k, walk, (t) => t === here, SHUT); return r.found < 0 && r.prev.size < SHUT; });
+        const open_ = spots.slice(0, 8).find((o) => !shutIn(o.tiles));
+        if (open_) result = S.search(w, st.h, here, walk, judge, FAR, open_.job.y * w + open_.job.x);
       }
       const pick = chosen || second || last;
       if (pick) return { job: pick.o.job, f, spot: pick.spot, path: S.pathTo(result.prev, pick.spot) || [] };
@@ -392,31 +394,6 @@
     delete s.packed; s.events = []; s.work = null; s.builder.aim = null; s.builder.path = [];
     return s;
   }
-  // houses saved on an older, smaller map move into the world: everything is shifted by (dx, dy) tiles. The ground under what was
-  // built or drawn is made flat and dry there (st.flat), whatever the new land would have had in that place.
-  function migrate(old, w, h, dx, dy) {
-    const st = newState(w, h, old.floors.length), at = (i) => (Math.floor(i / old.w) + dy) * w + (i % old.w) + dx;
-    old.floors.forEach((from, f) => {
-      const to = st.floors[f];
-      for (const i of new Set([...used(from.plan), ...used(from.cells), ...used(from.ordered || [])])) {
-        put(to.plan, at(i), from.plan[i]); put(to.cells, at(i), from.cells[i]);
-        put(to.ordered, at(i), from.ordered ? !!from.ordered[i] : !same(from.plan[i], from.cells[i]));
-        const c = from.cells[i] || from.plan[i];
-        if (c && c.t !== 'bridge') for (const [x, y] of footprint(c, at(i) % w, Math.floor(at(i) / w))) st.flat[y * w + x] = 1;
-      }
-      for (const [a, b] of Object.entries(from.after || {})) to.after[at(+a)] = at(b);
-      if (from.zones) { to.zones = {}; for (const [i, z] of Object.entries(from.zones)) to.zones[at(+i)] = z; }
-    });
-    st.builder = Object.assign({}, old.builder, { x: Math.round(old.builder.x) + dx, y: Math.round(old.builder.y) + dy, job: null, aim: null, path: [], inv: old.builder.inv || {} });
-    for (const k of ['citizens', 'guests', 'book', 'colony', 'seed', 'nextId', 'time', 'hour']) if (old[k] !== undefined) st[k] = old[k];
-    for (const c of [...(st.citizens || []), ...(st.guests || [])]) {
-      c.x += dx; c.y += dy; c.path = []; c.goal = null; c.spot = null;
-      for (const k of ['bed', 'inn']) if (c[k] != null) c[k] = at(c[k]);
-      if (c.state === 'walking' || c.state === 'camping') c.state = 'up';
-    }
-    return st;
-  }
-
-  const api = { FELL_TIME, pack, unpack, migrate, MATERIALS, movable, canMove, move, drafts, build, demolish, footprint, occupant, canPlace, newState, draw, pending, step, workTime, BUILD_TIME, FURNITURE_TIME };
+  const api = { FELL_TIME, pack, unpack, MATERIALS, movable, canMove, move, drafts, build, demolish, footprint, occupant, canPlace, newState, draw, pending, step, workTime, BUILD_TIME, FURNITURE_TIME };
   if (typeof module !== 'undefined') module.exports = api; else root.Builder = api;
 })(typeof window !== 'undefined' ? window : globalThis);

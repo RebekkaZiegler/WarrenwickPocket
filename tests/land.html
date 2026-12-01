@@ -3,7 +3,7 @@
 <script>
 // pictures of the world: #start (the meadow with a house), #river (builds a bridge over the nearest river, by the builder),
 // #desert #snow #rain #mountain #map (the world map). The line beside the game says how long one picture takes to draw.
-const KEY = 'warrenwick-pocket-v5', before = localStorage.getItem(KEY); localStorage.removeItem(KEY);
+const KEY = 'warrenwick-pocket-v6', before = localStorage.getItem(KEY); localStorage.removeItem(KEY);
 const f = document.getElementById('f');
 f.onload = () => setTimeout(() => { try {
   const w = f.contentWindow, g = w.__game, B = w.Builder, Wd = w.World, st = g.st, W = Wd.W, H = Wd.H, hash = location.hash.slice(1) || 'start';

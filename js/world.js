@@ -6,7 +6,7 @@
 // can be worked out on its own from the seed, and a square of 32 x 32 tiles is made the first time somebody needs it.
 // Only what changes (felled trees, ground levelled for a moved house) is saved.
 (function (root) {
-  const W = 2048, H = 1536;
+  const W = 4096, H = 3072; // (the map data is a rectangle; the land in it is a continent with sea all round)
   const CHUNK = 32;
   const TEMPERATE = 0, DESERT = 1, RAINFOREST = 2, TUNDRA = 3, SNOW = 4, WATER = 5;
   const BIOMES = ['temperate forest land', 'desert', 'rainforest', 'tundra', 'snow'];
@@ -26,10 +26,10 @@
     [0.32, 0.50, TUNDRA], [0.50, 0.26, TUNDRA], [0.55, 0.42, TUNDRA], [0.12, 0.58, TUNDRA],
     [0.19, 0.25, SNOW], [0.29, 0.30, SNOW],
   ];
-  const MOUNTAIN_RANGES = [[17, 13], [4, 14], [6, 11], [8, 12]];
+  const MOUNTAIN_RANGES = [[17, 13], [4, 14], [6, 11], [8, 12], [3, 13], [1, 2], [12, 14], [9, 10]];
   const GRASS_COLORS = [[0x6f, 0xb2, 0x3f], [0xd8, 0xc8, 0x70], [0x1f, 0x9a, 0x30], [0x8d, 0x9c, 0x63], [0x8f, 0xae, 0x86]];
   const TINT_STRENGTH = [1.0, 2.5, 1.0, 1.0, 1.0];
-  const START = { x: Math.round(0.78 * W), y: Math.round(0.40 * H) }; // the home spot in the temperate land
+  const START = { x: Math.round((0.5 + 0.28 * 0.84) * W), y: Math.round((0.5 - 0.07 * 0.92) * H) }; // the home spot in the temperate land
   const CLEAR_X = 16, CLEAR_Y = 16; // the building ground around the start is dry and free of trees
 
   // ------------------------------------------------------------------ noise (seeded value noise)
@@ -55,9 +55,10 @@
   const noise01 = (x, y, s, size) => clamp(0.5 + noise(x, y, s, size) * 0.85, 0, 1);
 
   // ------------------------------------------------------------------ the shape of the land (all lengths in tiles)
-  const sites = SITES.map(([x, y, t]) => ({ x: x * W, y: y * H, t }));
+  const PLACES = SITES.map(([x, y, t]) => [0.5 + (x - 0.5) * 0.84, 0.5 + (y - 0.47) * 0.92, t]);
+  const sites = PLACES.map(([x, y, t]) => ({ x: x * W, y: y * H, t }));
   function distances(x, y, seed) { // from the wobbled point to every biome site
-    const px = x + noise(x, y, seed + 1, 230) * 62 + noise(x, y, seed + 12, 40, 2) * 7, py = y + noise(x + 683, y - 683, seed + 2, 230) * 62 + noise(x, y, seed + 13, 40, 2) * 7;
+    const px = x + noise(x, y, seed + 1, 460) * 135 + noise(x, y, seed + 12, 70, 2) * 12, py = y + noise(x + 1383, y - 1383, seed + 2, 460) * 135 + noise(x, y, seed + 13, 70, 2) * 12;
     const d = new Array(sites.length);
     for (let i = 0; i < sites.length; i++) { const dx = px - sites[i].x, dy = py - sites[i].y; d[i] = Math.sqrt(dx * dx + dy * dy); }
     return { px, py, d };
@@ -67,27 +68,68 @@
   function desertWeight(d) {
     let dd = Infinity, dn = Infinity;
     for (let i = 0; i < d.length; i++) if (sites[i].t === DESERT) { if (d[i] < dd) dd = d[i]; } else if (d[i] < dn) dn = d[i];
-    return clamp((dn - dd) / 210 + 0.5, 0, 1);
+    return clamp((dn - dd) / 420 + 0.5, 0, 1);
   }
+  // THE SHAPE OF THE CONTINENT (lengths as parts of the map width): a lump of land round every biome place, necks of land between
+  // neighbours (so that everything hangs together), peninsulas that reach out into the sea and bays that cut into the land
+  const LUMP = [0.083, 0.07, 0.078, 0.072, 0.09, 0.098, 0.1, 0.085, 0.095, 0.082, 0.068, 0.078, 0.092, 0.082, 0.09, 0.07, 0.08, 0.075];
+  const NECKS = [[0, 1], [0, 2], [2, 3], [0, 4], [3, 13], [13, 14], [14, 4], [4, 9], [9, 10], [9, 11], [11, 6], [6, 5], [5, 7], [6, 8], [8, 12], [12, 15], [14, 12], [12, 17], [17, 16], [13, 17], [0, 3], [4, 8]];
+  const PENINSULAS = [ // [from place, to x, to y, width at the root, width at the tip]
+    [1, 0.975, 0.30, 0.055, 0.012], [3, 0.74, 0.045, 0.045, 0.014], [7, 0.075, 0.93, 0.05, 0.012], [15, 0.035, 0.47, 0.04, 0.011],
+    [10, 0.955, 0.86, 0.05, 0.016], [16, 0.075, 0.12, 0.05, 0.02], [13, 0.47, 0.05, 0.05, 0.016], [11, 0.60, 0.955, 0.045, 0.012], [2, 0.93, 0.07, 0.045, 0.01], [6, 0.37, 0.955, 0.05, 0.018],
+  ];
+  const BAYS = [[0.385, 0.12, 0.085], [0.985, 0.565, 0.085], [0.515, 0.93, 0.07], [0.05, 0.68, 0.085], [0.875, 0.10, 0.04], [0.215, 0.94, 0.05], [0.77, 0.93, 0.06], [0.13, 0.36, 0.06], [0.61, 0.06, 0.045]]; // [x, y, size]
+  const segment = (px, py, ax, ay, bx, by) => { const dx = bx - ax, dy = by - ay, t = clamp(((px - ax) * dx + (py - ay) * dy) / (dx * dx + dy * dy), 0, 1); return [Math.hypot(px - ax - dx * t, py - ay - dy * t), t]; };
+  const softMax = (a, b, k) => { const h = Math.max(k - Math.abs(a - b), 0) / k; return Math.max(a, b) + h * h * k * 0.25; };
   // tiles from the coast: positive inland, negative out at sea
   function landDistance(x, y, d, seed) {
-    const edge = Math.min(x, y, W - 1 - x, H - 1 - y), R = 600;
-    const qx = Math.max(Math.abs(x - W / 2) - (W / 2 - R), 0), qy = Math.max(Math.abs(y - H / 2) - (H / 2 - R), 0);
-    let v = Math.min(edge, R - Math.hypot(qx, qy)) - 140 + noise(x, y, seed + 3, 450, 4) * 330 + noise(x, y, seed + 4, 880, 2) * 80 + noise(x, y, seed + 5, 48, 3) * 11;
-    v += desertWeight(d) * 270; // the desert is dry: no gulfs or inland seas there
-    if (v < 0 && v > -280) { const isl = noise(x, y, seed + 6, 170); if (isl > 0.45) v = Math.max(v, (isl - 0.45) * 240); }
-    return Math.min(v, edge - 48 + noise(x, y, seed + 7, 150) * 24);
+    // the coast is bent twice, in big sweeps and in small ones, so that nothing looks round or straight
+    const px = x + noise(x, y, seed + 3, 620, 3) * 230 + noise(x, y, seed + 15, 190, 3) * 85, py = y + noise(x, y, seed + 4, 620, 3) * 230 + noise(x, y, seed + 16, 190, 3) * 85;
+    let v = -1e9, spine = -1e9;
+    for (let i = 0; i < sites.length; i++) { const r = LUMP[i] * W - Math.hypot(px - sites[i].x, py - sites[i].y); if (r > v - 130) v = softMax(v, r, 130); }
+    for (const [a, b] of NECKS) {
+      const far = segment(px, py, sites[a].x, sites[a].y, sites[b].x, sites[b].y)[0];
+      v = softMax(v, 0.055 * W - far, 130);
+      spine = Math.max(spine, 0.022 * W - far);
+    }
+    for (const [a, tx, ty, r0, r1] of PENINSULAS) { const [far, t] = segment(px, py, sites[a].x, sites[a].y, tx * W, ty * H); v = softMax(v, lerp(r0, r1, t) * W - far, 70); }
+    for (const [bx, by, r] of BAYS) { const cut_ = Math.hypot(px - bx * W, py - by * H) - r * W; if (cut_ < v) v = cut_; }
+    v = Math.max(v, spine); // (a bay never cuts a neck of land through)
+    v += noise(x, y, seed + 17, 90, 3) * 26 + noise(x, y, seed + 5, 28, 2) * 6 + desertWeight(d) * 22;
+    return Math.min(v, Math.min(x, y, W - 1 - x, H - 1 - y) - 40 + noise(x, y, seed + 7, 200) * 30);
+  }
+  // ISLANDS: there is one continent, everything on it can be walked to (there are no ships). Looked at roughly (every 8th tile), all
+  // land that does not hang together with the start counts as sea.
+  const ROUGH = 8, mainlands = new Map();
+  function mainland(seed) {
+    let m = mainlands.get(seed);
+    if (m) return m;
+    const rw = Math.ceil(W / ROUGH), rh = Math.ceil(H / ROUGH), land = new Uint8Array(rw * rh);
+    for (let j = 0; j < rh; j++) for (let i = 0; i < rw; i++) { const x = i * ROUGH + ROUGH / 2, y = j * ROUGH + ROUGH / 2; land[j * rw + i] = landDistance(x, y, distances(x, y, seed).d, seed) > 0 ? 1 : 0; }
+    const main = new Uint8Array(rw * rh), start = Math.floor(START.y / ROUGH) * rw + Math.floor(START.x / ROUGH), queue = [start];
+    main[start] = 1;
+    for (let n = 0; n < queue.length; n++) {
+      const k = queue[n], i = k % rw;
+      for (const j of [i > 0 ? k - 1 : -1, i < rw - 1 ? k + 1 : -1, k - rw, k + rw]) if (j >= 0 && j < rw * rh && land[j] && !main[j]) { main[j] = 1; queue.push(j); }
+    }
+    // a tile belongs to the continent if the rough square it lies in, or one next to it, does
+    m = { on: (x, y) => { const i = Math.floor(x / ROUGH), j = Math.floor(y / ROUGH); if (main[j * rw + i]) return true; for (let b = -1; b <= 1; b++) for (let a = -1; a <= 1; a++) if (main[(j + b) * rw + i + a] && !land[j * rw + i]) return true; return false; } };
+    mainlands.set(seed, m);
+    return m;
   }
   // 0..1: how much of a mountain stands here (ranges run along the border between two sites, with passes)
   const rangeKey = new Set(MOUNTAIN_RANGES.flatMap(([a, b]) => [a * 32 + b, b * 32 + a]));
   function mountain(x, y, d, seed) {
     let i1 = -1, i2 = -1, i3 = -1;
     for (let i = 0; i < d.length; i++) if (i1 < 0 || d[i] < d[i1]) { i3 = i2; i2 = i1; i1 = i; } else if (i2 < 0 || d[i] < d[i2]) { i3 = i2; i2 = i; } else if (i3 < 0 || d[i] < d[i3]) i3 = i;
-    if (!rangeKey.has(i1 * 32 + i2)) return 0;
-    const across = 1 - smooth(0, 30, (d[i2] - d[i1]) / 2);
-    if (across <= 0) return 0;
-    const taper = smooth(0, 40, (d[i3] - d[i2]) / 2), along = smooth(-0.34, -0.06, noise(x, y, seed + 8, 190));
-    return fade(across * taper * along) * (0.8 + 0.35 * (1 - Math.abs(noise(x, y, seed + 9, 22))));
+    const ragged = 0.8 + 0.35 * (1 - Math.abs(noise(x, y, seed + 9, 30)));
+    // massifs: here and there a group of mountains by itself, with valleys through it
+    const lone = smooth(0.4, 0.62, noise(x, y, seed + 50, 340, 3)) * smooth(0.03, 0.2, Math.abs(noise(x, y, seed + 51, 130, 2))) * (nearSite(x, y, 170) ? 0 : 1) * ragged * 0.95;
+    if (!rangeKey.has(i1 * 32 + i2)) return lone;
+    const across = 1 - smooth(0, 52, (d[i2] - d[i1]) / 2);
+    if (across <= 0) return lone;
+    const taper = smooth(0, 70, (d[i3] - d[i2]) / 2), along = smooth(-0.34, -0.06, noise(x, y, seed + 8, 300));
+    return Math.max(lone, fade(across * taper * along) * ragged);
   }
   // rivers: the lines where a slow noise crosses zero; the distance to the line is estimated, so a river keeps its width
   const riverNoise = (x, y, seed) => noise(x, y, seed + 10, 430, 3);
@@ -139,7 +181,7 @@
     // grass colour: a soft mix of the biome colours
     let r = 0, g = 0, bl = 0, sum = 0;
     for (let k = 0; k < sites.length; k++) {
-      let w = q.d[best] + 150 - q.d[k]; if (w <= 0) continue;
+      let w = q.d[best] + 300 - q.d[k]; if (w <= 0) continue;
       w = w * w * TINT_STRENGTH[sites[k].t]; const c = GRASS_COLORS[sites[k].t];
       r += w * c[0]; g += w * c[1]; bl += w * c[2]; sum += w;
     }
@@ -148,8 +190,9 @@
     const out = (ground, tree) => ({ biome: b, ground, tree: tree || 0, tint });
 
     const clear = inClearing(x, y);
-    const land = landDistance(x, y, q.d, seed);
     if (clear) return out(GRASS);
+    let land = landDistance(x, y, q.d, seed);
+    if (land > 0 && !mainland(seed).on(x, y)) land = -40; // (an island: open sea)
     if (land <= 0) return out(b === SNOW && land > -14 ? ICE : land > -12 ? SHALLOW : SEA);
     const lake = lakeDistance(x, y, seed);
     if (lake < 0) return out(b === SNOW ? ICE : LAKE);
@@ -242,6 +285,6 @@
     return GROUND[groundAt(st, i)];
   }
 
-  const api = { W, H, CHUNK, START, SITES, BIOMES, GROUND, TREES, WOOD, TEMPERATE, DESERT, RAINFOREST, TUNDRA, SNOW, WATER, SEA, SHALLOW, RIVER, LAKE, ICE, SAND, GRASS, DIRT, SNOWFIELD, ROCK, PEAK, PALM, column, tintColour, attach, groundAt, treeAt, biomeAt, tintAt, isWater, isRock, buildable, describe, WALKABLE, bedHead, blocksWay, blocked, standable, noise };
+  const api = { W, H, CHUNK, START, SITES: PLACES, BIOMES, GROUND, TREES, WOOD, TEMPERATE, DESERT, RAINFOREST, TUNDRA, SNOW, WATER, SEA, SHALLOW, RIVER, LAKE, ICE, SAND, GRASS, DIRT, SNOWFIELD, ROCK, PEAK, PALM, column, tintColour, attach, groundAt, treeAt, biomeAt, tintAt, isWater, isRock, buildable, describe, WALKABLE, bedHead, blocksWay, blocked, standable, noise };
   if (typeof module !== 'undefined') module.exports = api; else root.World = api;
 })(typeof window !== 'undefined' ? window : globalThis);

@@ -43,6 +43,14 @@ assert.strictEqual(B.pending(st).length, 0, 'the builder walks across the town a
 // a job nobody can get to must not hold up the game
 const sea = at(2, 2); st.chop[sea] = 1; Wd.treeAt(st, sea); st.land.tree[sea] = 1;
 const tStuck = ms(() => B.step(st, 0.05)), tStuckLater = ms(() => B.step(st, 0.05), 100);
+delete st.chop[sea];
+{ const hx = X0 + 5 * 9 + 30, hy = Y0 + 15 * 9; // a closed room without a door, with a table inside
+  for (let x = 0; x < 6; x++) for (let y = 0; y < 5; y++) if (x === 0 || x === 5 || y === 0 || y === 4) put(hx + x, hy + y, { t: 'wall' });
+  assert.ok(B.draw(st, 0, hx + 2, hy + 2, { t: 'item', kind: 'table' })); B.build(st); st.builder.x = hx - 3; st.builder.y = hy + 2; st.builder.aim = null; st.builder.path = []; }
+const tShut = ms(() => B.step(st, 0.05));
+assert.strictEqual(st.stuck, 1, 'the table behind walls cannot be reached');
+assert.ok(tShut < 150, 'a place shut in by walls is seen at once (' + Math.round(tShut) + ' ms)');
+console.log('shut-in job ms', Math.round(tShut));
 const tSave = ms(() => JSON.stringify(B.pack(st)), 3), size = JSON.stringify(B.pack(st)).length;
 const line = { houses, residents: st.citizens.length, rooms: tRooms, assignBeds: tBeds, frameByDay: tDay, worstFrameAtBedtime: worst, oneGameHour: tHour, build: tBuildCall, pending: tPending, slowestBuilderStep: slowest, unreachableFirst: tStuck, unreachableAfter: tStuckLater, save: tSave, saveKB: Math.round(size / 1024), landSquaresMade: st.land.made };
 console.log(JSON.stringify(line, (k, v) => typeof v === 'number' ? Math.round(v * 100) / 100 : v));

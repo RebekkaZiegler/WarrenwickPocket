@@ -3,9 +3,7 @@
 // All pictures come from Art (js/art.js): default = drawn with shapes, exchangeable by a theme (?theme=name loads themes/name/theme.json).
 (function () {
   const W = World.W, H = World.H;
-  // saves of the two older, smaller maps are read once and left untouched under their old names
-  const SAVE = 'warrenwick-pocket-v5', MIDDLE_SAVE = 'warrenwick-pocket-v4', OLD_SAVE = 'warrenwick-pocket-v3';
-  const MIDDLE_START = { x: 200, y: 77 }; // where the building ground lay on the 256 x 192 map
+  const SAVE = 'warrenwick-pocket-v6'; // (a new map: games saved on an earlier one start afresh - they were test games)
   // the build menu: HOUSE (walls, windows, doors) and FURNITURE with its groups; Delete, Demolish and Zone are always there
   const HOUSE = [['wall', 'Wall'], ['window', 'Window'], ['door', 'Door'], ['bridge', 'Bridge']];
   const FURNITURE_MENU = [
@@ -50,13 +48,6 @@
     try {
       const s = JSON.parse(localStorage.getItem(SAVE) || 'null');
       if (s && s.w === W && s.h === H && s.floors.length === 1) { Builder.unpack(s); s.builder.inv = s.builder.inv || {}; return World.attach(s); }
-      const m = JSON.parse(localStorage.getItem(MIDDLE_SAVE) || 'null');
-      if (m && m.w === 256 && m.h === 192 && m.floors.length === 1) return World.attach(Builder.migrate(Builder.unpack(m), W, H, World.START.x - MIDDLE_START.x, World.START.y - MIDDLE_START.y));
-      const o = JSON.parse(localStorage.getItem(OLD_SAVE) || 'null'); // the house from the very first small map moves onto the meadow at the start
-      if (o && o.w === 12 && o.h === 14 && o.floors.length === 1) {
-        for (const f of o.floors) { f.after = f.after || {}; if (!f.ordered) f.ordered = f.plan.map((p, i) => JSON.stringify(p) !== JSON.stringify(f.cells[i])); }
-        return World.attach(Builder.migrate(o, W, H, World.START.x - 6, World.START.y - 7));
-      }
     } catch (e) { /* no save */ }
     return null;
   }
@@ -702,7 +693,7 @@
     return best < 8 ? [Math.round(sx), Math.round(sy)] : [near % W, Math.floor(near / W)];
   }
   const MAP_COLORS = { [World.SEA]: [30, 60, 110], [World.SHALLOW]: [50, 100, 160], [World.RIVER]: [72, 150, 220], [World.LAKE]: [72, 150, 220], [World.ICE]: [196, 228, 244], [World.SAND]: [230, 212, 150], [World.DIRT]: [160, 120, 80], [World.SNOWFIELD]: [244, 248, 251], [World.ROCK]: [128, 118, 106], [World.PEAK]: [220, 224, 230] };
-  const MAP_W = 256, MAP_H = 192, PER = W / MAP_W; // one dot of the map stands for PER x PER tiles
+  const MAP_W = 512, MAP_H = 384, PER = W / MAP_W; // one dot of the map stands for PER x PER tiles
   let mapPicture = null, mapSeed = null;
   function landPicture() { // the land as seen from high above, from one tile out of every square (made once per world)
     if (mapPicture && mapSeed === st.world.seed) return mapPicture;
@@ -728,7 +719,7 @@
     for (const key of Object.keys(f.cells)) { const i = +key; if (f.cells[i]) g.fillRect(Math.floor(i % W / PER), Math.floor(Math.floor(i / W) / PER), 2, 2); }
     g.fillStyle = '#ffe030'; g.fillRect(Math.round(st.builder.x / PER) - 1, Math.round(st.builder.y / PER) - 1, 3, 3);
     g.strokeStyle = '#fff'; g.lineWidth = 1; g.strokeRect(-ox / cs / PER + 0.5, -oy / cs / PER + 0.5, Math.max(3, cw / cs / PER), Math.max(3, ch / cs / PER));
-    g.font = 'bold 8px sans-serif'; g.textAlign = 'center'; g.fillStyle = '#fff'; g.strokeStyle = 'rgba(0,0,0,0.7)'; g.lineWidth = 2;
+    g.font = 'bold 15px sans-serif'; g.textAlign = 'center'; g.fillStyle = '#fff'; g.strokeStyle = 'rgba(0,0,0,0.7)'; g.lineWidth = 3;
     World.BIOMES.forEach((name, b) => { const s = World.SITES.find((q) => q[2] === b), label = ['Temperate', 'Desert', 'Rainforest', 'Tundra', 'Snow'][b]; g.strokeText(label, s[0] * MAP_W, s[1] * MAP_H); g.fillText(label, s[0] * MAP_W, s[1] * MAP_H); });
   }
   function setPlaying(v) { playing = v; const pl = document.getElementById('play'); pl.classList.toggle('on', v); pl.innerHTML = v ? '&#10074;&#10074;' : '&#9654;'; }

@@ -4,7 +4,7 @@ const W = Wd.W, H = Wd.H, at = (x, y) => y * W + x;
 
 // ================ the map: five biomes, sea around it, rivers, lakes, forests, mountains; who may touch whom
 {
-  const STEP = 4, mw = W / STEP, mh = H / STEP, cells = [];
+  const STEP = 6, mw = Math.floor(W / STEP), mh = Math.floor(H / STEP), cells = [];
   for (let y = 0; y < mh; y++) for (let x = 0; x < mw; x++) cells.push(Wd.column(4, x * STEP + 1, y * STEP + 1));
   const again = Wd.column(4, 801, 401), first = Wd.column(4, 801, 401);
   assert.deepStrictEqual(again, first, 'the same seed gives the same world');
@@ -33,6 +33,28 @@ const W = Wd.W, H = Wd.H, at = (x, y) => y * W + x;
   const waterOf = (b) => count((c) => c.biome === b && (c.ground === Wd.RIVER || c.ground === Wd.LAKE)) / count((c) => c.biome === b && c.ground > Wd.SHALLOW);
   assert.ok(waterOf(Wd.DESERT) < 0.04 && waterOf(Wd.DESERT) > 0 && waterOf(Wd.TEMPERATE) > 0.03, 'the desert is dry, but not without water');
   for (let y = -16; y <= 16; y++) for (let x = -16; x <= 16; x++) { const c = Wd.column(4, Wd.START.x + x, Wd.START.y + y); assert.ok(c.ground === Wd.GRASS && !c.tree, 'the building ground at the start is a clear meadow'); }
+  // A CONTINENT, NOT A SQUARE: sea all round, no land at the map edge, a coast with bays and peninsulas
+  const isLand = (c) => c.ground > Wd.SHALLOW && c.ground !== Wd.ICE;
+  for (let y = 0; y < H; y += 7) assert.ok(!isLand(Wd.column(4, 0, y)) && !isLand(Wd.column(4, W - 1, y)), 'no land at the side edges');
+  {
+    let x0 = mw, x1 = 0, y0 = mh, y1 = 0, area = 0, coast = 0;
+    for (let y = 1; y < mh - 1; y++) for (let x = 1; x < mw - 1; x++) if (isLand(cells[y * mw + x])) {
+      area++; if (x < x0) x0 = x; if (x > x1) x1 = x; if (y < y0) y0 = y; if (y > y1) y1 = y;
+      if (cells[y * mw + x + 1].ground <= Wd.SHALLOW || cells[y * mw + x - 1].ground <= Wd.SHALLOW || cells[(y + 1) * mw + x].ground <= Wd.SHALLOW || cells[(y - 1) * mw + x].ground <= Wd.SHALLOW) coast++;
+    }
+    const filled = area / ((x1 - x0 + 1) * (y1 - y0 + 1)), wiggly = coast / (2 * ((x1 - x0) + (y1 - y0)));
+    assert.ok(filled < 0.65, 'the land is far from filling a rectangle (' + filled.toFixed(2) + ')');
+    assert.ok(wiggly > 1.2, 'the coast is much longer than the outline of a rectangle (' + wiggly.toFixed(2) + ')');
+  }
+  // ALL CONNECTED: from the start one can walk everywhere (rivers and lakes with a bridge, ice carries); only tiny valleys may be shut in by mountains
+  {
+    const walk = (c) => c.ground > Wd.SHALLOW && c.ground < Wd.ROCK;
+    const seen = new Uint8Array(mw * mh), start = Math.floor(Wd.START.y / STEP) * mw + Math.floor(Wd.START.x / STEP), queue = [start];
+    seen[start] = 1;
+    for (let n = 0; n < queue.length; n++) { const i = queue[n], x = i % mw; for (const j of [x > 0 ? i - 1 : -1, x < mw - 1 ? i + 1 : -1, i - mw, i + mw]) if (j >= 0 && j < mw * mh && !seen[j] && walk(cells[j])) { seen[j] = 1; queue.push(j); } }
+    const all = count(walk);
+    assert.ok(queue.length / all > 0.999, 'land that can be reached from the start: ' + (100 * queue.length / all).toFixed(3) + ' %');
+  }
   // the land of a game is made only where somebody looks
   const st = B.newState(W, H, 1); Wd.attach(st);
   assert.strictEqual(st.land.made, 0);
@@ -124,7 +146,7 @@ const work = (st) => { let n = 0; while (B.pending(st).length && n++ < 20000) B.
   assert.strictEqual(st.citizens.length, 3);
   for (const c of st.citizens) assert.ok(Wd.buildable(st, at(c.x, c.y)), 'a settler stands in the water or on rock at ' + c.x + ',' + c.y);
 }
-// ================ saving: small, and everything comes back; the old 12 x 14 house moves onto the building ground
+// ================ saving: small, and everything comes back
 {
   const st = B.newState(W, H, 1); Wd.attach(st); st.builder.x = Wd.START.x - 5; st.builder.y = Wd.START.y - 6;
   B.draw(st, 0, Wd.START.x, Wd.START.y, { t: 'wall' }); B.draw(st, 0, Wd.START.x + 1, Wd.START.y, { t: 'door' }); B.build(st); work(st);
@@ -134,12 +156,5 @@ const work = (st) => { let n = 0; while (B.pending(st).length && n++ < 20000) B.
   const back = B.unpack(JSON.parse(text)); Wd.attach(back);
   for (const k of ['cells', 'plan', 'ordered']) assert.strictEqual(JSON.stringify(B.pack(back).floors[0][k]), JSON.stringify(B.pack(st).floors[0][k]), k);
 
-  const old = B.newState(12, 14, 1), o = (x, y) => y * 12 + x;
-  old.floors[0].cells[o(3, 3)] = old.floors[0].plan[o(3, 3)] = { t: 'item', kind: 'bed' }; old.floors[0].plan[o(5, 5)] = { t: 'wall' }; old.floors[0].ordered[o(5, 5)] = true;
-  old.floors[0].zones = { [o(3, 2)]: 'public' }; old.citizens = [{ id: 1, name: 'Ada', x: 3, y: 4, bed: o(3, 3), inn: null, path: [4], state: 'asleep' }]; old.builder.inv = { wood: 7 };
-  const moved = B.migrate(old, W, H, Wd.START.x - 6, Wd.START.y - 7), n = (x, y) => at(Wd.START.x - 6 + x, Wd.START.y - 7 + y);
-  assert.strictEqual(moved.floors[0].cells[n(3, 3)].kind, 'bed'); assert.ok(moved.floors[0].plan[n(5, 5)] && moved.floors[0].ordered[n(5, 5)]);
-  assert.strictEqual(moved.floors[0].zones[n(3, 2)], 'public'); assert.strictEqual(moved.citizens[0].bed, n(3, 3)); assert.deepStrictEqual([moved.citizens[0].x, moved.citizens[0].y], [Wd.START.x - 3, Wd.START.y - 3]);
-  assert.strictEqual(moved.builder.inv.wood, 7);
 }
 console.log('RESULT: PASS (world: biomes, water, forests, mountains, building, bridges, felling, walking, saving)');
