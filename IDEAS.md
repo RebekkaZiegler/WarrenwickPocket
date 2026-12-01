@@ -1,0 +1,27 @@
+# Ideen (To-do, noch nicht gebaut)
+
+**Reihenfolge:** Erst wird die Kolonie weitergebaut. Nichts auf dieser Seite wird angefangen, bevor es drankommt.
+
+## Besondere Orte und Entdeckerreisen (Idee vom 2026-12-01)
+
+**Die Idee**
+- Besondere Orte (POIs) in der Welt, zum Beispiel eine Ruine, eine Höhle oder ein Wüstentempel.
+- Kann, muss nicht: Manche sind kleine begehbare Instanzen.
+- Dort gibt es passenden Loot und vielleicht kleine Geschichten.
+- Ziel: ein Anreiz, mit einem Entdecker zu reisen, also etwas Abenteuer im Koloniespiel.
+- Der Entdecker muss ein kleines Zelt und Proviant mitnehmen, später vielleicht auch ein Reittier.
+- Als Vorbild anschauen: wie RimWorld Reisen regelt.
+
+**Wie RimWorld Reisen regelt** (Quelle: [RimWorld Wiki, Caravan](https://rimworldwiki.com/wiki/Caravan), gelesen am 2026-12-01 über eine Zusammenfassung; die Seite ist im Wiki als unvollständig markiert, Zahlen vor dem Übernehmen nachprüfen)
+- **Aufbruch:** Man stellt zusammen, wer mitkommt, mit welchen Tieren und welchem Gepäck. Mit Packtieren dauert das Beladen länger.
+- **Proviant:** Gegessen wird aus dem Reisegepäck, eine Anzeige nennt, für wie viele Tage es reicht. Unterwegs kann man Nahrung sammeln, je nach Gegend, Können und Jahreszeit. Essen verdirbt unterschiedlich schnell, Reiseproviant gar nicht.
+- **Traglast:** Wie viel jemand trägt, hängt von der Körpergröße ab (Mensch 35 kg, Esel 49 kg, Pferd 84 kg). Mehr Last bedeutet langsameres Reisen.
+- **Reittiere:** Sie machen schneller (Pferd etwa 1,6-fach, Esel etwa 1,3-fach).
+- **Tagesablauf:** gereist wird von 6 bis 22 Uhr, nachts wird gerastet.
+- **Gelände:** Schwieriges Gelände bremst, Straßen helfen.
+- **Zelte und Schlafausrüstung, Quests:** Dazu sagt die Seite nichts.
+
+**Nicht übernehmen:** Überfälle, Raubzüge und Gefangene aus RimWorld. Warrenwick ist ein wholesome Spiel.
+
+**Was dafür schon da ist:** die große Welt mit Biomen (passende Orte je Biom), Wege über Land und Brücken, Bewohner mit eigenen Betten.
+**Was vorher gebraucht wird:** Gegenstände mit Lager (für Proviant, Zelt und Loot), Essen und Berufe.
