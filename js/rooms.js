@@ -27,10 +27,18 @@
     const { w, h } = floor;
     const seen = new Uint8Array(w * h);
     const rooms = [];
-    for (let sy = 0; sy < h; sy++) {
-      for (let sx = 0; sx < w; sx++) {
+    // a room can only lie between walls: the box around all walls, windows and doors, one tile wider. What reaches its border is outside.
+    let x0 = w, y0 = h, x1 = -1, y1 = -1;
+    for (let i = 0; i < w * h; i++) {
+      const c = floor.cells[i];
+      if (c && (c.t === 'wall' || c.t === 'window' || c.t === 'door')) { const x = i % w, y = (i - x) / w; if (x < x0) x0 = x; if (x > x1) x1 = x; if (y < y0) y0 = y; if (y > y1) y1 = y; }
+    }
+    if (x1 < 0) return rooms;
+    x0 = Math.max(0, x0 - 1); y0 = Math.max(0, y0 - 1); x1 = Math.min(w - 1, x1 + 1); y1 = Math.min(h - 1, y1 + 1);
+    for (let sy = y0; sy <= y1; sy++) {
+      for (let sx = x0; sx <= x1; sx++) {
         const c0 = cellAt(floor, sx, sy);
-        if (seen[sy * w + sx] || (c0 && c0.t !== 'item')) continue;
+        if (seen[sy * w + sx] || (c0 && c0.t !== 'item' && c0.t !== 'bridge')) continue;
         const cells = [], items = {};
         const doors = new Set(), windows = new Set();
         let open = false;
@@ -43,7 +51,7 @@
           if (c && c.t === 'item') items[c.kind] = (items[c.kind] || 0) + 1;
           for (const [dx, dy] of [[1, 0], [-1, 0], [0, 1], [0, -1]]) {
             const nx = x + dx, ny = y + dy;
-            if (nx < 0 || ny < 0 || nx >= w || ny >= h) { open = true; continue; }
+            if (nx < x0 || ny < y0 || nx > x1 || ny > y1) { open = true; continue; }
             const n = cellAt(floor, nx, ny);
             if (n && n.t === 'door') { doors.add(nx + ',' + ny); continue; }
             if (n && n.t === 'window') { windows.add(nx + ',' + ny); continue; }

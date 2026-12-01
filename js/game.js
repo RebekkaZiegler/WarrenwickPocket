@@ -2,10 +2,10 @@
 // closed spaces are rooms named by their furniture, windows and lamps matter at night. Stardew-like view: everything seen from the front / slightly above.
 // All pictures come from Art (js/art.js): default = drawn with shapes, exchangeable by a theme (?theme=name loads themes/name/theme.json).
 (function () {
-  const W = 12, H = 14;
-  const SAVE = 'warrenwick-pocket-v3';
+  const W = World.W, H = World.H;
+  const SAVE = 'warrenwick-pocket-v4', OLD_SAVE = 'warrenwick-pocket-v3'; // (the old small house is left untouched under its old name)
   // the build menu: HOUSE (walls, windows, doors) and FURNITURE with its groups; Delete, Demolish and Zone are always there
-  const HOUSE = [['wall', 'Wall'], ['window', 'Window'], ['door', 'Door']];
+  const HOUSE = [['wall', 'Wall'], ['window', 'Window'], ['door', 'Door'], ['bridge', 'Bridge']];
   const FURNITURE_MENU = [
     ['Work', [['townhall', 'Town Hall'], ['tavernbar', 'Tavern bar']]],
     ['Bed & Bath', [['bed', 'Bed'], ['nightstand', 'Nightstand'], ['wardrobe', 'Wardrobe'], ['tub', 'Bathtub']]],
@@ -22,11 +22,12 @@
     { id: 'demolish', label: 'Demolish', cell: null, demolish: true },         // the builder tears down what stands
     { id: 'move', label: 'Move', cell: null, move: true },                      // drag a piece of furniture to another place
     { id: 'zone', label: 'Zone', cell: null, zone: true },                     // tap a room: public (guests may enter) <-> private (residents only)
+    { id: 'look', label: 'Pan', cell: null, look: true, nav: true },           // drag to look around, tap to see what something is
   ];
   const TIMES = ['day', 'dusk', 'night'];
   const WALL_H = 14 / 16; // wall height in tiles (the art: 14 pixels above the tile)
 
-  let st = load() || Builder.newState(W, H, 1);
+  let st = load() || freshGame();
   const PRESET = { day: 12, dusk: 18.8, night: 23 };
   let tool = TOOLS[0], rooms = [], hour = st.hour != null ? st.hour : 12, playing = true; // hour: time of day 0..24; the clock runs unless paused
   const HOUR_SECONDS = 8;                                     // one game hour (a day lasts a bit over 3 minutes)
@@ -36,11 +37,46 @@
   const ctx = canvas.getContext('2d');
   let cs = 20, ox = 0, oy = 0, cw = 0, ch = 0, clock = 0;
 
+  function freshGame() {
+    const s = Builder.newState(W, H, 1); World.attach(s);
+    s.builder.x = World.START.x - 5; s.builder.y = World.START.y - 6;
+    return s;
+  }
   function load() {
-    try { const s = JSON.parse(localStorage.getItem(SAVE) || 'null'); if (s && s.w === W && s.h === H && s.floors.length === 1) { s.events = []; s.work = null; for (const f of s.floors) f.after = f.after || {}; for (const f of s.floors) if (!f.ordered) f.ordered = f.plan.map((p, i) => JSON.stringify(p) !== JSON.stringify(f.cells[i])); s.builder.inv = s.builder.inv || {}; return s; } } catch (e) { /* no save */ }
+    try {
+      const s = JSON.parse(localStorage.getItem(SAVE) || 'null');
+      if (s && s.w === W && s.h === H && s.floors.length === 1) { Builder.unpack(s); s.builder.inv = s.builder.inv || {}; return World.attach(s); }
+      const o = JSON.parse(localStorage.getItem(OLD_SAVE) || 'null'); // the house from the small map moves onto the meadow at the start
+      if (o && o.w === 12 && o.h === 14 && o.floors.length === 1) {
+        for (const f of o.floors) { f.after = f.after || {}; if (!f.ordered) f.ordered = f.plan.map((p, i) => JSON.stringify(p) !== JSON.stringify(f.cells[i])); }
+        return World.attach(Builder.migrate(o, W, H, World.START.x - 6, World.START.y - 7));
+      }
+    } catch (e) { /* no save */ }
     return null;
   }
-  function save() { try { localStorage.setItem(SAVE, JSON.stringify(st)); } catch (e) { /* full */ } }
+  function save() { try { localStorage.setItem(SAVE, JSON.stringify(Builder.pack(st))); } catch (e) { /* full */ } }
+
+  // ------------------------------------------------------------------ the camera: which part of the big world is seen, and how large
+  const ZOOMS = [1, 2, 3, 4];
+  const cam = { x: World.START.x, y: World.START.y, k: 2 }; // x, y: the tile in the middle of the screen; k: size of a tile in 16s
+  let vx0 = 0, vy0 = 0, vx1 = 0, vy1 = 0; // the tiles on the screen
+  function place() { // where tile (0,0) lies on the screen
+    cs = 16 * cam.k;
+    cam.x = Math.max(0, Math.min(W - 1, cam.x)); cam.y = Math.max(0, Math.min(H - 1, cam.y));
+    ox = Math.round(cw / 2 - (cam.x + 0.5) * cs); oy = Math.round(ch / 2 - (cam.y + 0.5) * cs);
+    vx0 = Math.max(0, Math.floor(-ox / cs)); vy0 = Math.max(0, Math.floor(-oy / cs));
+    vx1 = Math.min(W - 1, Math.ceil((cw - ox) / cs)); vy1 = Math.min(H - 1, Math.ceil((ch - oy) / cs));
+  }
+  const pan = (dx, dy) => { cam.x -= dx / cs; cam.y -= dy / cs; place(); };
+  function zoom(step, px, py) { // zoom in or out, the point (px, py) of the screen stays where it is
+    const k = ZOOMS[Math.max(0, Math.min(ZOOMS.length - 1, ZOOMS.indexOf(cam.k) + step))];
+    if (k === cam.k) return;
+    if (px == null) { px = cw / 2; py = ch / 2; }
+    const tx = (px - ox) / cs, ty = (py - oy) / cs;
+    cam.k = k; cs = 16 * k;
+    cam.x = tx - 0.5 - (px - cw / 2) / cs; cam.y = ty - 0.5 - (py - ch / 2) / cs; place();
+  }
+  function lookAt(x, y) { cam.x = x; cam.y = y; place(); }
 
   function layout() {
     const dpr = window.devicePixelRatio || 1;
@@ -48,10 +84,7 @@
     cw = r.width; ch = r.height;
     canvas.width = Math.round(cw * dpr); canvas.height = Math.round(ch * dpr);
     ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
-    const k = Math.max(1, Math.floor(Math.min(cw / W, ch / (H + WALL_H)) / 16)); // whole pixels only: the pixel art stays sharp
-    cs = 16 * k;
-    ox = Math.floor((cw - cs * W) / 2);
-    oy = Math.floor((ch - cs * (H + WALL_H)) / 2 + cs * WALL_H);
+    place(); // (whole pixels only: the pixel art stays sharp)
   }
 
   const fl = () => st.floors[0];
@@ -114,21 +147,86 @@
   function wallId(x, y) { return low(x, y) ? 'wall_low' : 'wall'; }
   function wallOpts(x, y, o) { return Object.assign({}, o || {}); }
 
+  const G_ = World;
+  const GROUND_PIC = { [G_.SEA]: 'sea', [G_.SHALLOW]: 'shallow', [G_.RIVER]: 'fresh', [G_.LAKE]: 'fresh', [G_.ICE]: 'ice', [G_.SAND]: 'sand', [G_.DIRT]: 'soil', [G_.SNOWFIELD]: 'snow', [G_.ROCK]: 'rock', [G_.PEAK]: 'peak' };
+  const scatter = (x, y) => { let h = Math.imul(x, 374761393) + Math.imul(y, 668265263) | 0; h = Math.imul(h ^ (h >>> 13), 1274126177); return (h ^ (h >>> 16)) >>> 0; }; // a fixed random number per tile
+  const CORNER = [6, 4, 3, 2, 1, 1]; // art pixels per row of a rounded shore corner
+  const shoreColour = (i) => { const g = st.land.ground[i]; return g === World.GRASS ? st.land.tint[i] : g === World.SNOWFIELD ? '#f2f6fa' : g === World.DIRT ? '#a87c50' : World.isRock(g) ? '#8d857a' : '#e8d696'; };
+  function drawGround(x, y) {
+    const i = y * W + x, g = st.land.ground[i], px = ox + x * cs, py = oy + y * cs, v = scatter(x, y);
+    const bridge = fl().cells[i] && fl().cells[i].t === 'bridge';
+    if (inRoom.has(i) && !bridge) { Art.draw(ctx, 'floor', px, py, cs); return; }
+    const water = World.isWater(g);
+    if (g === World.GRASS) Art.draw(ctx, 'meadow', px, py, cs, { col: st.land.tint[i], v: v % 29 === 0 ? 2 : v % 5 === 0 ? 1 : v % 7 === 0 ? 3 : 0 });
+    else {
+      const pic = g === World.ROCK && st.land.biome[i] === World.DESERT ? 'drock' : GROUND_PIC[g];
+      Art.draw(ctx, 'ground', px, py, cs, { g: pic, v: v % 3, f: water ? (Math.floor(clock * 1.6 + (x + y) * 0.35) % 3) : 0 });
+    }
+    const u = cs / 16, at = (xx, yy) => (xx < 0 || yy < 0 || xx >= W || yy >= H) ? g : st.land.ground[yy * W + xx];
+    if (water) { // a light line of foam where the water meets the land
+      ctx.fillStyle = 'rgba(225,245,255,0.7)';
+      const land = (xx, yy) => !World.isWater(at(xx, yy)) && at(xx, yy) !== World.ICE;
+      if (land(x, y - 1)) ctx.fillRect(px, py, cs, 2 * u);
+      if (land(x, y + 1)) ctx.fillRect(px, py + cs - u, cs, u);
+      if (land(x - 1, y)) ctx.fillRect(px, py, u, cs);
+      if (land(x + 1, y)) ctx.fillRect(px + cs - u, py, u, cs);
+      for (const [dx, dy] of [[-1, -1], [1, -1], [-1, 1], [1, 1]]) { // the bank is round where land lies on two sides of a corner
+        if (!land(x + dx, y) || !land(x, y + dy)) continue;
+        const colour = shoreColour(y * W + x + dx);
+        CORNER.forEach((len, row) => {
+          const ry = dy < 0 ? py + row * u : py + cs - (row + 1) * u;
+          ctx.fillStyle = colour; ctx.fillRect(dx < 0 ? px : px + cs - len * u, ry, len * u, u);
+          ctx.fillStyle = 'rgba(225,245,255,0.7)'; ctx.fillRect(dx < 0 ? px + len * u : px + cs - (len + 1) * u, ry, u, u);
+        });
+      }
+    } else if (World.isRock(g) && !World.isRock(at(x, y + 1))) { // the foot of a mountain: a cliff face
+      ctx.fillStyle = 'rgba(40,30,25,0.45)'; ctx.fillRect(px, py + cs - 6 * u, cs, 6 * u);
+      ctx.fillStyle = 'rgba(255,240,220,0.35)'; ctx.fillRect(px, py + cs - 6 * u, cs, u);
+      ctx.fillStyle = 'rgba(30,20,15,0.35)'; for (let k = 2; k < 16; k += 5) ctx.fillRect(px + k * u, py + cs - 5 * u, u, 5 * u);
+    }
+  }
+  const busyTiles = () => { // tiles that a tree crown must not hide: what is built or drawn, and where somebody is
+    const s = new Set([Math.round(st.builder.y) * W + Math.round(st.builder.x)]);
+    for (const r of [...(st.citizens || []), ...(st.guests || [])]) s.add(Math.round(r.y) * W + Math.round(r.x));
+    return s;
+  };
+  function crownHides(x, y, busy) { // is something just behind this tree?
+    if (seeThrough()) return true;
+    for (let dy = 1; dy <= 2; dy++) for (let dx = -1; dx <= 1; dx++) { const yy = y - dy, xx = x + dx; if (yy < 0 || xx < 0 || xx >= W) continue; const i = yy * W + xx; if (fl().cells[i] || fl().plan[i] || busy.has(i)) return true; }
+    return false;
+  }
+  function drawTreeAt(x, y, busy) {
+    const i = y * W + x, kind = st.land.tree[i], w = st.work, px = ox + x * cs, py = oy + y * cs;
+    const felling = w && w.fell && w.i === i, marked = st.chop[i];
+    ctx.save();
+    if (crownHides(x, y, busy)) ctx.globalAlpha = 0.4;
+    if (felling) { ctx.translate(px + cs / 2, py + cs); ctx.rotate(Math.sin(clock * 22) * 0.05 + (w.p > 0.75 ? (w.p - 0.75) * 4 : 0)); ctx.translate(-(px + cs / 2), -(py + cs)); } // it shakes, then tips over
+    Art.drawTree(ctx, kind, px, py, cs);
+    ctx.restore();
+    if (marked && !felling) { ctx.strokeStyle = '#ff5050'; ctx.lineWidth = 2; ctx.strokeRect(px + 2, py + 2, cs - 4, cs - 4); }
+  }
+
   function render() {
-    clock += 0;
     ctx.fillStyle = '#1d2a22'; ctx.fillRect(0, 0, cw, ch);
     inRoom = roomCellSet();
-    for (let y = 0; y < H; y++) for (let x = 0; x < W; x++) {
-      Art.draw(ctx, inRoom.has(y * W + x) ? 'floor' : 'grass', ox + x * cs, oy + y * cs, cs, { v: (x * 7 + y * 13) % 11 === 0 ? 2 : (x + y * 3) % 2 });
-    }
+    place();
+    for (let y = vy0; y <= vy1; y++) for (let x = vx0; x <= vx1; x++) drawGround(x, y);
+    const busy = busyTiles();
     const w = st.work, b = st.builder;
     const night = darkness(hour) > 0.45;
     const lit = new Set(rooms.filter((r) => r.lit).flatMap((r) => r.cells.map(([x, y]) => y * W + x)));
-    // everything in rows from the back to the front (so that the front hides the back)
-    for (let y = 0; y < H; y++) {
-      for (let x = 0; x < W; x++) {
-        const i = y * W + x, c = fl().cells[i];
-        const working = w && w.i === i;
+    // bridges lie flat on the water
+    for (let y = vy0; y <= vy1; y++) for (let x = vx0; x <= vx1; x++) {
+      const i = y * W + x, c = fl().cells[i], p = fl().plan[i];
+      if (c && c.t === 'bridge') drawBridge(x, y, 1);
+      if (p && p.t === 'bridge' && !c) drawBridge(x, y, w && w.i === i && !w.fell ? 0.4 + 0.6 * w.p : 0.4);
+    }
+    // everything in rows from the back to the front (so that the front hides the back); trees stand taller than a tile
+    for (let y = vy0; y <= Math.min(H - 1, vy1 + 3); y++) {
+      for (let x = Math.max(0, vx0 - 1); x <= Math.min(W - 1, vx1 + 1); x++) {
+        const i = y * W + x, c = fl().cells[i] && fl().cells[i].t !== 'bridge' ? fl().cells[i] : null;
+        const working = w && w.i === i && !w.fell;
+        if (st.land.tree[i]) drawTreeAt(x, y, busy);
         if (c && !(working && w.erase)) {
           const o = { t: clock, lit: night && [[0, 1], [1, 0], [-1, 0]].some(([dx, dy]) => lit.has((y + dy) * W + x + dx)) };
           if (c.t === 'item') {
@@ -139,19 +237,21 @@
             if (k !== 1) ctx.restore();
           } else drawBlockAt(c, x, y, wallOpts(x, y, o));
         }
-        if (working && !w.erase && w.cell.t !== 'item') {
+        if (working && !w.erase && w.cell.t !== 'item' && w.cell.t !== 'bridge') {
           // the wall rises while the builder works on it, with a little dust
           drawBlockAt(w.cell, x, y, wallOpts(x, y, { p: Math.max(0.05, w.p), t: clock }));
           for (let k = 0; k < 4; k++) { const a = clock * 9 + k * 1.7; const u = cs / 16; ctx.fillStyle = 'rgba(240,230,210,' + (0.85 - k * 0.15) + ')'; ctx.fillRect(Math.round(ox + (x + 0.5) * cs + Math.cos(a) * cs * 0.4), Math.round(oy + (y + 1) * cs - Math.abs(Math.sin(a * 1.3)) * cs * 0.3), Math.round(u * 2), Math.round(u * 2)); }
         }
         // the plan, not yet built (a ghost); furniture ghosts appear on the floor
         const p = fl().plan[i];
+        if (p && p.t === 'bridge') { if (!fl().cells[i] && !fl().ordered[i]) dashed(x, y); continue; }
+        if (!p && fl().cells[i] && !c) { ctx.strokeStyle = '#ff5050'; ctx.lineWidth = 2; ctx.strokeRect(ox + x * cs + 2, oy + y * cs + 2, cs - 4, cs - 4); continue; } // a bridge to be torn down
         if (p && !(c && c.t === p.t && c.kind === p.kind) && !(working && !w.erase)) {
           ctx.globalAlpha = 0.4; drawBlockAt(p, x, y, wallOpts(x, y, { t: clock })); ctx.globalAlpha = 1;
-          if (!fl().ordered[i]) { ctx.strokeStyle = 'rgba(255,255,255,0.8)'; ctx.lineWidth = 1; ctx.setLineDash([3, 3]); ctx.strokeRect(ox + x * cs + 1.5, oy + y * cs + 1.5, cs - 3, cs - 3); ctx.setLineDash([]); } // dashed = draft, not ordered yet
+          if (!fl().ordered[i]) dashed(x, y);
         } else if (!p && c) { ctx.strokeStyle = '#ff5050'; ctx.lineWidth = 2; ctx.strokeRect(ox + x * cs + 2, oy + y * cs - (isWallish(c) ? cs * WALL_H * 0.5 : 0), cs - 4, cs - 2); }
       }
-      if (Math.floor(b.y + 0.5) === y || (y === H - 1 && b.y >= H - 0.5)) drawBuilder();
+      if (Math.floor(b.y + 0.5) === y) drawBuilder();
       for (const r of [...(st.citizens || []), ...(st.guests || [])]) if (Math.floor(r.y + 0.5) === y) drawResident(r);
     }
     lighting();
@@ -166,6 +266,21 @@
       for (const [tx, ty] of Builder.footprint(piece, carry.x, carry.y)) ctx.strokeRect(ox + tx * cs + 1, oy + ty * cs + 1, cs - 2, cs - 2);
     }
     labels();
+    pointer();
+  }
+  function dashed(x, y) { ctx.strokeStyle = 'rgba(255,255,255,0.8)'; ctx.lineWidth = 1; ctx.setLineDash([3, 3]); ctx.strokeRect(ox + x * cs + 1.5, oy + y * cs + 1.5, cs - 3, cs - 3); ctx.setLineDash([]); } // dashed = draft, not ordered yet
+  function drawBridge(x, y, alpha) {
+    const solid = (xx, yy) => { if (xx < 0 || yy < 0 || xx >= W || yy >= H) return false; const c = fl().cells[yy * W + xx] || fl().plan[yy * W + xx]; return !!(c && c.t === 'bridge'); };
+    const wet = (xx, yy) => World.isWater(st.land.ground[yy * W + xx]) && !solid(xx, yy);
+    const ns = solid(x, y - 1) || solid(x, y + 1) || (!solid(x - 1, y) && !solid(x + 1, y) && !(wet(x, y - 1) || wet(x, y + 1)));
+    ctx.globalAlpha = alpha; Art.draw(ctx, 'bridge', ox + x * cs, oy + y * cs, cs, { ns }); ctx.globalAlpha = 1;
+  }
+  // while the builder is off the screen, an arrow at the edge shows where he is working
+  function pointer() {
+    const b = st.builder, bx = ox + (b.x + 0.5) * cs, by = oy + (b.y + 0.5) * cs;
+    if (!Builder.pending(st).length || (bx >= 0 && by >= 0 && bx <= cw && by <= ch)) return;
+    const a = Math.atan2(by - ch / 2, bx - cw / 2), px = Math.max(26, Math.min(cw - 70, bx)), py = Math.max(26, Math.min(ch - 26, by));
+    ctx.save(); ctx.translate(px, py); ctx.rotate(a); ctx.fillStyle = '#f4c030'; ctx.strokeStyle = '#3a2a22'; ctx.lineWidth = 2; ctx.beginPath(); ctx.moveTo(16, 0); ctx.lineTo(-8, -10); ctx.lineTo(-8, 10); ctx.closePath(); ctx.fill(); ctx.stroke(); ctx.restore();
   }
 
   function drawBuilder() {
@@ -237,6 +352,7 @@
     for (const rm of rooms) {
       let sx = 0, sy = 0; for (const [x, y] of rm.cells) { sx += x; sy += y; }
       const cx = ox + (sx / rm.cells.length + 0.5) * cs, cy = oy + (sy / rm.cells.length + 0.5) * cs - cs * 0.5;
+      if (cx < -80 || cy < -40 || cx > cw + 80 || cy > ch + 40) continue;
       const text = rm.needsDoor ? 'needs a door!' : rm.kind + (rm.zone === 'private' ? ' (private)' : '');
       ctx.font = 'bold ' + Math.max(10, cs * 0.45) + 'px sans-serif';
       const tw = ctx.measureText(text).width + 10;
@@ -264,7 +380,7 @@
   const cellCentre = (x, y) => [ox + (x + 0.5) * cs, oy + (y + 0.5) * cs];
   function beams(fn) {
     // a window in a wall with the inside of a room south of it throws a beam onto the floor
-    for (let y = 0; y < H - 1; y++) for (let x = 0; x < W; x++) {
+    for (let y = Math.max(0, vy0 - 6); y <= Math.min(H - 2, vy1); y++) for (let x = Math.max(0, vx0 - 4); x <= Math.min(W - 1, vx1 + 4); x++) {
       const c = cellAt(x, y);
       if (c && c.t === 'window' && !isSide(x, y) && inRoom.has((y + 1) * W + x)) fn(x, y);
     }
@@ -285,7 +401,7 @@
       o.fillStyle = 'rgba(' + Math.round(lerp(80, 8, dk)) + ',' + Math.round(lerp(44, 12, dk)) + ',' + Math.round(lerp(92, 48, dk)) + ',' + (0.66 * Math.min(1, dk * 1.15)).toFixed(3) + ')'; o.fillRect(0, 0, cw, ch);
       o.globalCompositeOperation = 'destination-out';
       const power = Math.min(1, dk * 1.6), lights = [];
-      for (let y = 0; y < H; y++) for (let x = 0; x < W; x++) { const c = cellAt(x, y); if (c && c.t === 'item' && (LIGHT_RADIUS[c.kind])) { const [cx, cy] = cellCentre(x, y); lights.push({ x: cx, y: cy - cs * (c.kind === 'lamp' || c.kind === 'candle' ? 0.2 : 0), r: cs * LIGHT_RADIUS[c.kind], kind: c.kind }); } }
+      for (let y = Math.max(0, vy0 - 5); y <= Math.min(H - 1, vy1 + 5); y++) for (let x = Math.max(0, vx0 - 5); x <= Math.min(W - 1, vx1 + 5); x++) { const c = cellAt(x, y); if (c && c.t === 'item' && (LIGHT_RADIUS[c.kind])) { const [cx, cy] = cellCentre(x, y); lights.push({ x: cx, y: cy - cs * (c.kind === 'lamp' || c.kind === 'candle' ? 0.2 : 0), r: cs * LIGHT_RADIUS[c.kind], kind: c.kind }); } }
       for (const L of lights) { const g = o.createRadialGradient(L.x, L.y, 0, L.x, L.y, L.r); g.addColorStop(0, 'rgba(0,0,0,' + (0.95 * power) + ')'); g.addColorStop(0.5, 'rgba(0,0,0,' + (0.55 * power) + ')'); g.addColorStop(1, 'rgba(0,0,0,0)'); o.fillStyle = g; o.beginPath(); o.arc(L.x, L.y, L.r, 0, 7); o.fill(); }
       ctx.save(); ctx.setTransform(1, 0, 0, 1, 0, 0); ctx.drawImage(off, 0, 0); ctx.restore();
       ctx.globalCompositeOperation = 'screen';
@@ -324,7 +440,7 @@
     document.getElementById('hall').disabled = !Population.townHall(st, rooms);
     residentsText = residentsLine();
     renderPanel();
-    document.getElementById('info').textContent = (clock < hintUntil ? hint + ' ' : '') + (residentsText ? residentsText + '\n' : '') + (pend ? 'Builder: ' + pend + ' blocks to go. ' : '') + (lines.length ? lines.join('\n') : (drawn ? 'This is only a draft - press Build.' : 'Draw walls around a space, then press Build: a closed space is a room.'));
+    document.getElementById('info').textContent = (clock < hintUntil ? hint + ' ' : '') + (residentsText ? residentsText + '\n' : '') + (pend ? 'Builder: ' + pend + ' jobs to go. ' : '') + (lines.length ? lines.join('\n') : (drawn ? 'This is only a draft - press Build.' : 'Draw walls around a space, then press Build: a closed space is a room.'));
     save();
   }
 
@@ -350,23 +466,71 @@
       } else if (carry) { carry.x = x + carry.dx; carry.y = y + carry.dy; }
       return;
     }
+    if (tool.look) { if (first) showHint(whatIsAt(x, y)); return; } // (the Pan tool)
     if (tool.demolish) {
       if (!Builder.demolish(st, 0, x, y, first) && first && Builder.drafts(st).some((d) => d.i === Builder.occupant(st, 0, x, y))) showHint('That is only drawn - use Delete.'); else refresh();
       return;
     }
     if (tool.cell && (tool.cell.t === 'window' || tool.cell.t === 'door') && isSide(x, y)) { showHint('No windows or doors in side walls - leave a tile empty for a passage.'); return; }
-    if (!Builder.draw(st, 0, x, y, tool.cell)) { if (first) showHint(!tool.cell ? 'That is built or ordered - use Demolish.' : tool.id === 'bed' ? 'No room: a bed needs two free tiles (this one and the one above).' : 'No room: this tile is taken - remove that first.'); return; }
+    if (!Builder.draw(st, 0, x, y, tool.cell)) { if (first) showHint(!tool.cell ? 'That is built or ordered - use Demolish.' : whyNot(tool.cell, x, y)); return; }
     refresh();
   }
-  canvas.addEventListener('pointerdown', (e) => { drawing = true; canvas.setPointerCapture(e.pointerId); paint(e, true); });
-  canvas.addEventListener('pointermove', (e) => { if (drawing) paint(e); });
+  function whyNot(cell, x, y) {
+    const tiles = Builder.footprint(cell, x, y).filter(([tx, ty]) => tx >= 0 && ty >= 0 && tx < W && ty < H).map(([tx, ty]) => ty * W + tx);
+    if (cell.t === 'bridge') { if (tiles.some((i) => !World.isWater(st.land.ground[i]))) return 'A bridge only goes over water.'; }
+    else { const bad = tiles.find((i) => !World.buildable(st, i)); if (bad != null) { const g = st.land.ground[bad]; return g === World.ICE ? 'One cannot build on ice.' : World.isRock(g) ? 'One cannot build on a mountain.' : 'One cannot build on water - a Bridge goes there.'; } }
+    return cell.kind === 'bed' ? 'No room: a bed needs two free tiles (this one and the one above).' : 'No room: this tile is taken - remove that first.';
+  }
+  function whatIsAt(x, y) {
+    const i = y * W + x, c = fl().cells[i], what = c ? (c.kind || c.t) : World.describe(st, i), t = st.land.tree[i];
+    return 'Here: ' + what + (t ? ' (felling it gives ' + World.WOOD[t] + ' wood - use Demolish)' : '') + ', in the ' + World.BIOMES[st.land.biome[i]] + '.';
+  }
+  const fingers = new Map(); // pointer id -> last position
+  let drag = null, pinch = null, waiting = null; // drag: looking around; waiting: a finger that has not drawn yet (a second one may follow)
+  const pos = (e) => { const r = canvas.getBoundingClientRect(); return { x: e.clientX - r.left, y: e.clientY - r.top }; };
+  const middle = () => { const [a, b] = [...fingers.values()]; return { x: (a.x + b.x) / 2, y: (a.y + b.y) / 2, d: Math.hypot(a.x - b.x, a.y - b.y) }; };
+  const flush = () => { if (!waiting) return; const e = waiting.e; clearTimeout(waiting.timer); waiting = null; drawing = true; paint(e, true); };
+  canvas.addEventListener('pointerdown', (e) => {
+    try { canvas.setPointerCapture(e.pointerId); } catch (x) { /* a made-up pointer */ }
+    fingers.set(e.pointerId, pos(e));
+    if (fingers.size === 2) { if (waiting) { clearTimeout(waiting.timer); waiting = null; } drawing = false; carry = null; drag = null; pinch = middle(); return; }
+    if (e.button === 1 || e.button === 2 || tool.look) { drag = Object.assign(pos(e), { far: 0, e, tap: tool.look && !e.button }); return; }
+    if (e.pointerType === 'touch') { waiting = { e, timer: setTimeout(flush, 90) }; return; }
+    drawing = true; paint(e, true);
+  });
+  canvas.addEventListener('pointermove', (e) => {
+    if (!fingers.has(e.pointerId)) return;
+    fingers.set(e.pointerId, pos(e));
+    if (pinch && fingers.size === 2) { // two fingers move the map; spreading or pinching them zooms
+      const m = middle(); pan(m.x - pinch.x, m.y - pinch.y);
+      if (m.d > pinch.d * 1.35) { zoom(1, m.x, m.y); pinch = m; } else if (m.d < pinch.d / 1.35) { zoom(-1, m.x, m.y); pinch = m; } else { pinch.x = m.x; pinch.y = m.y; }
+      return;
+    }
+    if (drag) { const p = pos(e); drag.far += Math.hypot(p.x - drag.x, p.y - drag.y); pan(p.x - drag.x, p.y - drag.y); drag.x = p.x; drag.y = p.y; return; }
+    flush();
+    if (drawing) paint(e);
+  });
+  const lift = (e) => { fingers.delete(e.pointerId); if (!fingers.size) pinch = null; };
+  canvas.addEventListener('contextmenu', (e) => e.preventDefault());
+  canvas.addEventListener('wheel', (e) => { e.preventDefault(); const p = pos(e); zoom(e.deltaY < 0 ? 1 : -1, p.x, p.y); }, { passive: false });
+  window.addEventListener('keydown', (e) => {
+    const d = { ArrowLeft: [1, 0], a: [1, 0], ArrowRight: [-1, 0], d: [-1, 0], ArrowUp: [0, 1], w: [0, 1], ArrowDown: [0, -1], s: [0, -1] }[e.key];
+    if (d && e.target.tagName !== 'INPUT') { e.preventDefault(); pan(d[0] * cs * 2, d[1] * cs * 2); }
+  });
   function drop() { // the carried piece is let go
     const c = carry; carry = null;
     if (!c) return;
     if (!Builder.move(st, 0, c.from, c.x, c.y)) showHint('No room there.'); else refresh();
   }
-  canvas.addEventListener('pointerup', (e) => { if (drawing && carry) { paint(e, false); drop(); } carry = null; drawing = false; });
-  canvas.addEventListener('pointercancel', () => { drawing = false; carry = null; });
+  canvas.addEventListener('pointerup', (e) => {
+    const was = pinch; lift(e);
+    if (drag) { if (drag.tap && drag.far < 6) paint(drag.e, true); drag = null; return; }
+    if (was) return;
+    flush();
+    if (drawing && carry) { paint(e, false); drop(); }
+    carry = null; drawing = false;
+  });
+  canvas.addEventListener('pointercancel', (e) => { lift(e); if (waiting) { clearTimeout(waiting.timer); waiting = null; } drag = null; drawing = false; carry = null; });
 
   function setHour(h) {
     hour = ((h % 24) + 24) % 24;
@@ -396,10 +560,42 @@
     const gap = document.createElement('span'); gap.className = 'gap'; tabs.appendChild(gap);
     for (const [name] of FURNITURE_MENU) button(groups, name, 'groupbtn', () => { group = name; showMenu(); });
     TOOLS.forEach((t) => {
-      const b = button(t.menu ? items : tabs, t.label, 'toolbtn' + (t === tool ? ' on' : ''), () => { tool = t; document.querySelectorAll('.toolbtn').forEach((x) => x.classList.toggle('on', x === b)); });
+      const b = button(t.nav ? document.getElementById('nav') : t.menu ? items : tabs, t.label, 'toolbtn' + (t === tool ? ' on' : ''), () => { tool = t; document.querySelectorAll('.toolbtn').forEach((x) => x.classList.toggle('on', x === b)); });
       if (t.menu) { b.dataset.menu = t.menu; b.prepend(icon(t.id)); }
     });
+    const nav = document.getElementById('nav');
+    button(nav, '+', 'navbtn', () => zoom(1)).title = 'zoom in';
+    button(nav, '−', 'navbtn', () => zoom(-1)).title = 'zoom out';
+    button(nav, 'Map', 'navbtn', () => openMap(document.getElementById('mapbox').hidden));
+    button(nav, 'Home', 'navbtn', () => { const h = homeSpot(); lookAt(h[0], h[1]); });
+    document.getElementById('mapclose').onclick = () => openMap(false);
+    const mc = document.getElementById('mapc');
+    mc.addEventListener('pointerdown', (e) => { const r = mc.getBoundingClientRect(); lookAt(Math.round((e.clientX - r.left) / r.width * W), Math.round((e.clientY - r.top) / r.height * H)); openMap(false); });
     showMenu();
+  }
+  // the middle of what has been built, else the start
+  function homeSpot() {
+    let sx = 0, sy = 0, n = 0;
+    const f = fl(); for (let i = 0; i < f.cells.length; i++) if (f.cells[i] && f.cells[i].t !== 'bridge') { sx += i % W; sy += Math.floor(i / W); n++; }
+    return n ? [Math.round(sx / n), Math.round(sy / n)] : [World.START.x, World.START.y];
+  }
+  const MAP_COLORS = { [World.SEA]: [30, 60, 110], [World.SHALLOW]: [50, 100, 160], [World.RIVER]: [72, 150, 220], [World.LAKE]: [72, 150, 220], [World.ICE]: [196, 228, 244], [World.SAND]: [230, 212, 150], [World.DIRT]: [160, 120, 80], [World.SNOWFIELD]: [244, 248, 251], [World.ROCK]: [128, 118, 106], [World.PEAK]: [220, 224, 230] };
+  function openMap(show) {
+    const box = document.getElementById('mapbox'); box.hidden = !show;
+    if (!show) return;
+    const mc = document.getElementById('mapc'), g = mc.getContext('2d'), im = g.createImageData(W, H), f = fl();
+    for (let i = 0; i < W * H; i++) {
+      let c = MAP_COLORS[st.land.ground[i]];
+      if (!c) { const n = parseInt(st.land.tint[i].slice(1), 16); c = [n >> 16, (n >> 8) & 255, n & 255]; }
+      if (st.land.tree[i]) c = [c[0] * 0.5, c[1] * 0.62, c[2] * 0.5];
+      if (f.cells[i]) c = [225, 60, 50];
+      im.data.set([c[0], c[1], c[2], 255], i * 4);
+    }
+    g.putImageData(im, 0, 0);
+    g.fillStyle = '#ffe030'; g.fillRect(Math.round(st.builder.x) - 1, Math.round(st.builder.y) - 1, 3, 3);
+    g.strokeStyle = '#fff'; g.lineWidth = 1; g.strokeRect(-ox / cs + 0.5, -oy / cs + 0.5, cw / cs, ch / cs);
+    g.font = 'bold 8px sans-serif'; g.textAlign = 'center'; g.fillStyle = '#fff'; g.strokeStyle = 'rgba(0,0,0,0.7)'; g.lineWidth = 2;
+    World.BIOMES.forEach((name, b) => { const s = World.SITES.find((q) => q[2] === b), label = ['Temperate', 'Desert', 'Rainforest', 'Tundra', 'Snow'][b]; g.strokeText(label, s[0] * W, s[1] * H); g.fillText(label, s[0] * W, s[1] * H); });
   }
   function setPlaying(v) { playing = v; const pl = document.getElementById('play'); pl.classList.toggle('on', v); pl.innerHTML = v ? '&#10074;&#10074;' : '&#9654;'; }
   function buildUi() {
@@ -422,7 +618,7 @@
     let lookI = Math.max(0, LOOKS.indexOf(new URLSearchParams(location.search).get('theme') || ''));
     const lb = document.getElementById('look'); lb.textContent = LOOK_NAMES[lookI];
     lb.onclick = () => { lookI = (lookI + 1) % LOOKS.length; lb.textContent = LOOK_NAMES[lookI]; if (LOOKS[lookI]) Art.loadTheme('themes/' + LOOKS[lookI] + '/theme.json').catch(() => {}); else Art.setTheme(null); };
-    document.getElementById('reset').onclick = () => { if (confirm('Start a new house?')) { st = Builder.newState(W, H, 1); Population.init(st); Population.setClock(st, hour); document.getElementById('panel').hidden = true; refresh(); } };
+    document.getElementById('reset').onclick = () => { if (confirm('Start a new game? Your buildings and residents are removed.')) { st = freshGame(); Population.init(st); Population.setClock(st, hour); lookAt(World.START.x, World.START.y); document.getElementById('panel').hidden = true; refresh(); } };
   }
 
   function liveOn(dt, passed) { // residents, guests and everything that happens by the hour
@@ -443,18 +639,19 @@
     const was = Builder.pending(st).length;
     Builder.step(st, dt);
     for (const e of st.events) if (e.cell && e.cell.t === 'item') pops[e.i] = clock;
+    const changed = st.events.length > 0;
     st.events.length = 0;
-    if (Builder.pending(st).length !== was) refresh();
+    if (changed || Builder.pending(st).length !== was) refresh();
     render();
     requestAnimationFrame(frame);
   }
 
   window.addEventListener('resize', layout);
   if (window.ResizeObserver) new ResizeObserver(layout).observe(canvas);
-  buildUi(); layout(); refresh();
+  buildUi(); layout(); { const h = homeSpot(); lookAt(h[0], h[1]); } refresh();
   const themeName = new URLSearchParams(location.search).get('theme');
   if (themeName) Art.loadTheme('themes/' + themeName + '/theme.json').catch(() => { /* no such theme: default look */ });
   requestAnimationFrame(frame);
-  window.__game = { get rooms() { return rooms; }, setPlaying, live(hours) { for (let n = 0; n < Math.round(hours * HOUR_SECONDS / 0.05); n++) { setHour(hour + 0.05 / HOUR_SECONDS); liveOn(0.05, 0.05 / HOUR_SECONDS); } refresh(); render(); }, seeThrough, rugShift, geometry() { return { cs, ox, oy }; }, get st() { return st; }, setMode(m) { jumpTo(PRESET[m]); }, setHour: jumpTo, get hour() { return hour; }, shadeOf, isSide, darkness, sunBeam, setTool(id) { tool = TOOLS.find((t) => t.id === id); }, refresh, get clock() { return clock; }, advance(sec) { const n = Math.ceil(sec / 0.05); for (let i = 0; i < n; i++) { Builder.step(st, 0.05); clock += 0.05; for (const e of st.events) if (e.cell && e.cell.t === 'item') pops[e.i] = clock; st.events.length = 0; } refresh(); render(); } };
+  window.__game = { cam, lookAt, zoom, openMap, get rooms() { return rooms; }, setPlaying, live(hours) { for (let n = 0; n < Math.round(hours * HOUR_SECONDS / 0.05); n++) { setHour(hour + 0.05 / HOUR_SECONDS); liveOn(0.05, 0.05 / HOUR_SECONDS); } refresh(); render(); }, seeThrough, rugShift, geometry() { return { cs, ox, oy }; }, get st() { return st; }, setMode(m) { jumpTo(PRESET[m]); }, setHour: jumpTo, get hour() { return hour; }, shadeOf, isSide, darkness, sunBeam, setTool(id) { tool = TOOLS.find((t) => t.id === id); }, refresh, get clock() { return clock; }, advance(sec) { const n = Math.ceil(sec / 0.05); for (let i = 0; i < n; i++) { Builder.step(st, 0.05); clock += 0.05; for (const e of st.events) if (e.cell && e.cell.t === 'item') pops[e.i] = clock; st.events.length = 0; } refresh(); render(); } };
   if ('serviceWorker' in navigator) navigator.serviceWorker.register('sw.js').catch(() => {});
 })();

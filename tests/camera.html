@@ -1,0 +1,55 @@
+<!DOCTYPE html><html><head><meta charset="utf-8"></head><body style="margin:0"><iframe id="f" style="width:390px;height:760px;border:0"></iframe><pre id="out" style="white-space:pre-wrap">waiting</pre>
+<script>
+// looking around and working on the land, by real pointer events: Pan tool, two fingers, right mouse button, wheel, + -, world map,
+// Home, drawing with a finger, no building on water (with the reason), a bridge, felling a tree with Demolish
+const KEY = 'warrenwick-pocket-v4', before = localStorage.getItem(KEY); localStorage.removeItem(KEY);
+const f = document.getElementById('f');
+f.onload = () => setTimeout(async () => { const out = []; try {
+  const w = f.contentWindow, doc = w.document, g = w.__game, Wd = w.World, st = g.st, W = Wd.W, cv = doc.getElementById('c');
+  g.setPlaying(false); g.setHour(12);
+  const info = () => doc.getElementById('info').textContent;
+  const send = (type, x, y, o) => { const q = cv.getBoundingClientRect(); cv.dispatchEvent(new w.PointerEvent(type, Object.assign({ clientX: q.left + x, clientY: q.top + y, pointerId: 1, bubbles: true, button: 0 }, o || {}))); };
+  const spot = (tx, ty) => { const m = g.geometry(); return [m.ox + (tx + 0.5) * m.cs, m.oy + (ty + 0.5) * m.cs]; };
+  const tap = (tx, ty, o) => { g.advance(0); const [x, y] = spot(tx, ty); send('pointerdown', x, y, o); send('pointerup', x, y, o); };
+  const btn = (label) => [...doc.querySelectorAll('button')].find((b) => b.textContent === label).click();
+  const home = () => { g.lookAt(Wd.START.x, Wd.START.y); g.advance(0); };
+  const changed = () => st.floors[0].plan.filter(Boolean).length;
+  const moved = (fn) => { home(); const a = { x: g.cam.x, y: g.cam.y }; fn(); return Math.round((g.cam.x - a.x) * 10) / 10 + '/' + Math.round((g.cam.y - a.y) * 10) / 10; };
+  const drag = (o) => { send('pointerdown', 200, 250, o); send('pointermove', 168, 250, o); send('pointermove', 136, 218, o); send('pointerup', 136, 218, o); };
+
+  btn('Wall'); btn('Pan');
+  out.push('panDrag=' + moved(() => drag()) + ' drewNothing=' + (changed() === 0));
+  home(); tap(Wd.START.x, Wd.START.y); out.push('panTapSays=' + /Here: grass, in the temperate/.test(info()));
+  btn('Wall');
+  out.push('rightDrag=' + moved(() => drag({ button: 2 })) + ' drewNothing=' + (changed() === 0));
+  out.push('twoFingers=' + moved(() => { const a = { pointerType: 'touch', pointerId: 5 }, b = { pointerType: 'touch', pointerId: 6 }; send('pointerdown', 150, 250, a); send('pointerdown', 250, 250, b); send('pointermove', 118, 250, a); send('pointermove', 218, 250, b); send('pointerup', 118, 250, a); send('pointerup', 218, 250, b); }) + ' drewNothing=' + (changed() === 0));
+  // one finger: it draws (after a short wait for a second finger, or at once when it moves or lifts)
+  home(); tap(Wd.START.x, Wd.START.y, { pointerType: 'touch', pointerId: 7 }); out.push('fingerTapDraws=' + (changed() === 1));
+  send('pointerdown', ...spot(Wd.START.x + 2, Wd.START.y), { pointerType: 'touch', pointerId: 8 }); await new Promise((r) => w.setTimeout(r, 200)); out.push('fingerHoldDraws=' + (changed() === 2)); send('pointerup', ...spot(Wd.START.x + 2, Wd.START.y), { pointerType: 'touch', pointerId: 8 });
+  // zoom
+  const z0 = g.cam.k; cv.dispatchEvent(new w.WheelEvent('wheel', { deltaY: -100, clientX: 100, clientY: 400, bubbles: true, cancelable: true })); const z1 = g.cam.k; btn('−'); btn('−'); btn('−'); btn('−'); const z2 = g.cam.k; btn('+'); out.push('zoom=' + [z0, z1, z2, g.cam.k].join('>'));
+  // world map: open, tap into the desert, then Home goes back to the buildings
+  btn('Map'); const mc = doc.getElementById('mapc'), q = mc.getBoundingClientRect(), shown = !doc.getElementById('mapbox').hidden;
+  mc.dispatchEvent(new w.PointerEvent('pointerdown', { clientX: q.left + q.width * 0.32, clientY: q.top + q.height * 0.78, bubbles: true }));
+  const there = st.land.biome[Math.round(g.cam.y) * W + Math.round(g.cam.x)];
+  out.push('map=' + shown + ' jumpedToDesert=' + (there === Wd.DESERT) + ' closed=' + doc.getElementById('mapbox').hidden);
+  btn('Home'); out.push('home=' + (Math.abs(g.cam.x - Wd.START.x) < 3 && Math.abs(g.cam.y - Wd.START.y) < 3));
+  while (g.cam.k !== 2) g.zoom(g.cam.k > 2 ? -1 : 1);
+  // water: no wall, with the reason; a bridge goes there
+  let river = -1; for (let i = 0; i < W * Wd.H && river < 0; i++) if (st.land.ground[i] === Wd.RIVER && Wd.buildable(st, i - 1)) river = i;
+  g.lookAt(river % W, Math.floor(river / W)); btn('Wall'); const n0 = changed(); tap(river % W, Math.floor(river / W));
+  out.push('noWallOnWater=' + (changed() === n0) + ' says=' + /a Bridge goes there/.test(info()));
+  btn('House'); btn('Bridge'); tap(river % W, Math.floor(river / W)); out.push('bridgeDrawn=' + (st.floors[0].plan[river] && st.floors[0].plan[river].t === 'bridge'));
+  // a tree: Demolish marks it, a second tap takes it back, the builder fells it
+  let tree = -1; for (let i = 0; i < W * Wd.H && tree < 0; i++) { const x = i % W, y = Math.floor(i / W); if (st.land.tree[i] && Math.hypot(x - Wd.START.x, y - Wd.START.y) < 14) tree = i; }
+  g.lookAt(tree % W, Math.floor(tree / W)); btn('Demolish'); tap(tree % W, Math.floor(tree / W)); const marked = !!st.chop[tree]; tap(tree % W, Math.floor(tree / W)); const unmarked = !st.chop[tree]; tap(tree % W, Math.floor(tree / W));
+  st.builder.x = tree % W; st.builder.y = Math.floor(tree / W) + 2; const wood = st.builder.inv.wood || 0; g.advance(5);
+  out.push('treeMarked=' + marked + ' unmarked=' + unmarked + ' felled=' + (st.land.tree[tree] === 0) + ' wood+=' + ((st.builder.inv.wood || 0) - wood));
+  // all buttons on the screen
+  const cut = [...doc.querySelectorAll('#nav button, #tabs button, #items button, #orders button')].filter((b) => b.offsetParent).filter((b) => { const r = b.getBoundingClientRect(); return r.right > w.innerWidth + 0.5 || r.bottom > w.innerHeight + 0.5 || b.scrollWidth > b.clientWidth + 1; }).map((b) => b.textContent);
+  out.push('cutButtons=[' + cut.join(',') + ']');
+  document.getElementById('out').textContent = 'CAMERA ' + out.join(' ');
+  if (before === null) localStorage.removeItem(KEY); else localStorage.setItem(KEY, before);
+} catch (e) { document.getElementById('out').textContent = 'SO FAR ' + out.join(' ') + ' ERROR ' + e.message + ' ' + String(e.stack).slice(0, 400); } }, 500);
+f.src = '../index.html';
+</script></body></html>

@@ -7,11 +7,13 @@
 // Not here yet (needs things this game does not have): food and hunger, drinks, the riding animals, old age and death.
 (function (root) {
   const C = typeof module !== 'undefined' ? require('./citizens.js') : root.Citizens;
+  const Wd = typeof module !== 'undefined' ? require('./world.js') : root.World;
   const START_MONEY = 1000, PRICE_BASE = 200, PRICE_GROWTH = 1.5, GROUP = 2, DELAY_HOURS = 24, START_SETTLERS = 3;
   const ROOM_PRICE = 12, PLAN_HOUR = 6, LEAVE_HOUR = 8, ARRIVE_FROM = 16, ARRIVE_TO = 19.5, GUEST_CHANCE = 0.55;
   const VISITOR_CHANCE = 0.35, VISITOR_MAX_PER_ROOMS = 0.5, PURSE_MIN = 60, PURSE_MAX = 140, MUSICIAN_SHARE = 0.4;
   const LEISURE_RISE = 2, LEAVE_BORED = 85, TALK_CHANCE = 0.6, TALK_RELIEF = 8, EVENING_FROM = 17, EVENING_TO = 22;
   const PARTNER_AT = 75, PARTNER_CHANCE = 0.5, PARTNER_HOUR = 18, BIRTH_HOUR = 5, BIRTH_CHANCE = 0.12, ADOPT_CHANCE = 0.04, MAX_CHILDREN = 2;
+  const ARRIVE_STEPS = 20;
   const MOVE_OUT_HOUR = 7, HOME_GRACE_HOURS = 5 * 24, CHILD_HOURS = 2880, NEAR = 2, GAIN_NEAR = 1, GAIN_HOME = 2, CHILD_START = 50, RELATIVE_GENERATIONS = 3;
   const FIRST = ['Ada', 'Bram', 'Cleo', 'Doran', 'Elin', 'Fenn', 'Greta', 'Holt', 'Isa', 'Joris', 'Kaja', 'Lorin', 'Mira', 'Nils', 'Odile', 'Piet', 'Runa', 'Silas', 'Tove', 'Wim', 'Alva', 'Bodo', 'Cora', 'Dag', 'Edda', 'Falk', 'Gesa', 'Henk', 'Ina', 'Jon'];
   const LOOKS = 4, GUEST_LOOK = 4;
@@ -31,26 +33,39 @@
     return Object.assign({ id, name: FIRST[(id - 1) % FIRST.length] + (id > FIRST.length ? ' ' + Math.ceil(id / FIRST.length) : ''), look: (id - 1) % LOOKS, bed: null, inn: null, x: 0, y: 0, path: [], goal: null, state: 'up', wait: 0.5, rel: {}, partner: null, parents: [], children: [], child: false }, extra || {});
   }
 
-  // the tiles on the border of the plan that are free: people come and go there
-  function edgeTiles(st) {
-    const out = [];
-    for (let i = 0; i < st.w * st.h; i++) { const x = i % st.w, y = Math.floor(i / st.w); if ((x === 0 || y === 0 || x === st.w - 1 || y === st.h - 1) && !st.floors[0].cells[i]) out.push(i); }
-    return out.length ? out : [0];
+  // tiles "far off" that can be walked to from "from": about ARRIVE_STEPS steps away, or the farthest there are
+  function farTiles(st, rooms, m, c, from) {
+    const prev = C.reach(st, rooms, m, c, from, null, ARRIVE_STEPS + 6), steps = new Map([[from, 0]]);
+    let max = 0;
+    for (const [k, p] of prev) if (p !== -1) { const d = steps.get(p) + 1; steps.set(k, d); if (d > max) max = d; } // (the nearest come first)
+    const want = Math.min(ARRIVE_STEPS, Math.max(0, max - 2)), out = [];
+    for (const [k, d] of steps) if (d >= want && d <= want + 6 && !st.floors[0].cells[k] && !m.roomAt.has(k)) out.push(k);
+    return out;
   }
-  // newcomers appear on a border tile from which there is a way to where they are going ("what": the Town Hall or the tavern bar)
-  function toEdge(st, rooms, c, what) {
-    const m = C.map(st, rooms), all = edgeTiles(st);
-    let good = [];
-    for (const r of rooms) {
-      if (!r.items[what] || good.length) continue;
-      for (const [x, y] of r.cells) {
-        const from = y * st.w + x;
-        if (st.floors[0].cells[from]) continue;
-        const way = C.reach(st, rooms, m, c, from, null); good = all.filter((k) => way.has(k));
-        break;
-      }
+  // no way there at all: they wait on dry free ground as near as possible (never out in the sea)
+  function dryTile(st, rooms, m, what) {
+    const r = rooms.find((o) => o.items[what]), [fx, fy] = r ? r.cells[0] : [Wd.START.x % st.w, Wd.START.y % st.h];
+    let best = 0, bd = Infinity;
+    for (let i = 0; i < st.w * st.h; i++) {
+      const d = Math.abs(i % st.w - fx) + Math.abs(Math.floor(i / st.w) - fy);
+      if (d < bd && !m.roomAt.has(i) && !st.floors[0].cells[i] && !Wd.treeAt(st, i) && Wd.buildable(st, i)) { bd = d; best = i; }
     }
-    const k = pick(st, good.length ? good : all); c.x = k % st.w; c.y = Math.floor(k / st.w); return c;
+    return best;
+  }
+  // newcomers appear a good way off, on a tile from which there is a way to where they are going ("what": the Town Hall or the tavern bar)
+  function toEdge(st, rooms, c, what) {
+    const m = C.map(st, rooms);
+    let good = [];
+    for (const r of rooms) { // (looked for from the doors: a free tile inside may be boxed in by furniture)
+      if (!r.items[what]) continue;
+      for (const d of r.doorCells) {
+        const [x, y] = d.split(',').map(Number);
+        good = farTiles(st, rooms, m, c, y * st.w + x);
+        if (good.length) break;
+      }
+      if (good.length) break;
+    }
+    const k = good.length ? pick(st, good) : dryTile(st, rooms, m, what); c.x = k % st.w; c.y = Math.floor(k / st.w); return c;
   }
 
   function townHall(st, rooms) { return rooms.some((r) => r.items.townhall && !r.needsDoor); }
@@ -105,8 +120,7 @@
     g.phase = 'leaving'; g.inn = null; g.spot = null; g.path = [];
     if (C.sleeping(g)) g.state = 'up';
     g.x = Math.round(g.x); g.y = Math.round(g.y);
-    const here = g.y * st.w + g.x, m = C.map(st, rooms), prev = C.reach(st, rooms, m, g, here, null);
-    const out = edgeTiles(st).filter((k) => prev.has(k));
+    const here = g.y * st.w + g.x, m = C.map(st, rooms), out = farTiles(st, rooms, m, g, here);
     if (out.length) g.goal = pick(st, out); else g.gone = true;
     if (g.visitor) { st.colony.left++; say(g.name + ' leaves: ' + why + '.'); }
   }

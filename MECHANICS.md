@@ -11,6 +11,12 @@ Source of the numbers: ColonySim `scripts/settlers.gd`, `guests.gd`, `families.g
 | Visitors + recruiting | done 2026-11-29 | only while nobody is homeless: 35 % per day, purse 60-140, 40 % musicians (pay nothing, never bored); boredom +2/h, evening talks -8; leave when bored (85), broke or without bed; recruit into a free home bed |
 | Friendship, couples, children | done 2026-11-29 | +1/h near each other, +2/h same building; 75 % both ways -> 50 % a day (18:00) a couple, relatives (3 generations) never; 05:00: couple 12 % birth, single 4 % adoption, free bed, max 2; grown after 2880 h; 5 days later own home |
 | Move-in every morning | removed | was a placeholder |
+| World: biomes and water | done 2026-12-01 | from `biomes.gd` / `terrain.gd`: same biome layout, snow only borders tundra or sea, rainforest only desert, temperate or sea; mountain ranges with passes; many rivers and lakes, the desert nearly dry with oases. Standing water in the snow is ice. 256 x 192 tiles, own noise: same layout, not the identical map |
+| Trees and forests | done 2026-12-01 | from `trees.gd`: oak, birch, spruce, small spruce, dwarf birch, jungle giant and jungle tree, palm; forests and single trees in temperate, few in tundra, dense rainforest with clearings, palms at desert water, none in snow. Trees never come back. The builder fells them (wood amounts are placeholders) |
+| Bridge | new here | rivers would cut people off, so a bridge (2 wood a tile) can be drawn over water |
+| Newcomers on the big map | changed 2026-12-01 | they appear about 20 steps from the Town Hall / tavern and leave the same way |
+
+Not taken over from the world: weather and seasons (also no frozen tundra lakes in winter, no bare trees), waterfalls, flowing water, animals, one colony per biome. The builder walks in a straight line (also over water).
 
 Different from Warrenwick, because this game lacks the thing: "near" = same room or 2 tiles (the map is small; there 8 blocks); no shared work (+2 there); couples/births do not check hunger or illness; guests have no riding animals, order no food or drinks.
 Not taken over yet: hunger and food, jobs, money beyond invitations and rooms (wages, taxes), old age and death, sadness, friends' beds, couples' double beds, family names.

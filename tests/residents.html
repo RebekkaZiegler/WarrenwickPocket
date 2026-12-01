@@ -2,16 +2,17 @@
 <script>
 // the real game in the browser, by clicks: Town Hall + tavern with guest beds + bedroom; settlers come, invite in the window,
 // a visitor is recruited, guests pay. URL #panel leaves the window open, #night ends at night.
-const KEY = 'warrenwick-pocket-v3', before = localStorage.getItem(KEY); localStorage.removeItem(KEY);
+const KEY = 'warrenwick-pocket-v4', before = localStorage.getItem(KEY); localStorage.removeItem(KEY);
 const f = document.getElementById('f');
 f.onload = () => setTimeout(() => { try {
-  const w = f.contentWindow, doc = w.document, g = w.__game, B = w.Builder, d = (x, y, c) => B.draw(g.st, 0, x, y, c), out = []; window.__out = out;
+  const w = f.contentWindow, doc = w.document, g = w.__game, B = w.Builder, OX = w.World.START.x - 6, OY = w.World.START.y - 7, d = (x, y, c) => B.draw(g.st, 0, x + OX, y + OY, c), out = []; window.__out = out;
   const it = (kind) => ({ t: 'item', kind });
   const box = (x0, y0, x1, y1) => { for (let x = x0; x <= x1; x++) for (let y = y0; y <= y1; y++) if (x === x0 || x === x1 || y === y0 || y === y1) d(x, y, { t: 'wall' }); };
   const info = () => doc.getElementById('info').textContent, hall = doc.getElementById('hall');
   const click = (text) => { const b = [...doc.querySelectorAll('#panel button')].find((x) => x.textContent.startsWith(text)); if (b && !b.disabled) { b.click(); return true; } return false; };
   out.push('clockRunsAtStart=' + doc.getElementById('play').classList.contains('on'));
   g.setPlaying(false); g.setHour(7);
+  g.lookAt(w.World.START.x, w.World.START.y); g.advance(0);
   g.live(1); out.push('emptyHint=' + info().includes('Town Hall desk') + ' hallLocked=' + hall.disabled);
   // tavern: bar room (x0..4) with a front door, guest room (x4..8); town hall (x0..5, below); bedroom house (x6..11, below)
   box(0, 1, 4, 6); box(4, 1, 8, 6); d(2, 6, { t: 'door' }); d(4, 3, { t: 'door' }); d(2, 3, it('tavernbar')); d(5, 3, it('bed')); d(7, 3, it('bed'));
@@ -23,7 +24,7 @@ f.onload = () => setTimeout(() => { try {
   // the guest room is a bedroom (private): switch it to public with the Zone tool, by a real click
   [...doc.querySelectorAll('.toolbtn')].find((b) => b.textContent === 'Zone').click();
   const cv = doc.getElementById('c'), q = cv.getBoundingClientRect(), geo = g.geometry();
-  const ev = (type) => cv.dispatchEvent(new w.PointerEvent(type, { clientX: q.left + geo.ox + 6.5 * geo.cs, clientY: q.top + geo.oy + 4.5 * geo.cs, pointerId: 1, bubbles: true }));
+  const ev = (type) => cv.dispatchEvent(new w.PointerEvent(type, { clientX: q.left + geo.ox + (6.5 + OX) * geo.cs, clientY: q.top + geo.oy + (4.5 + OY) * geo.cs, pointerId: 1, bubbles: true }));
   ev('pointerdown'); ev('pointerup');
   g.live(0.2);
   out.push('settlers=' + g.st.citizens.length + ' innBeds=' + w.Citizens.bedKinds(g.st, g.rooms).inn.length + ' hallOpen=' + !hall.disabled);
@@ -37,7 +38,7 @@ f.onload = () => setTimeout(() => { try {
   const o = w.Population.newGuest(g.st, g.rooms, false); g.setHour(20); g.live(1.6);
   out.push('guestPaid=' + (g.st.colony.guestIncome >= 12));
   g.live(12); out.push('guestLeftAfter8=' + !g.st.guests.includes(o));
-  const kid = g.st.citizens[0]; const pk = w.Population.person(g.st, { child: true, born: g.st.time, x: 9, y: 7 }); pk.parents = [kid.id]; g.st.citizens.push(pk);
+  const kid = g.st.citizens[0]; const pk = w.Population.person(g.st, { child: true, born: g.st.time, x: 9 + OX, y: 7 + OY }); pk.parents = [kid.id]; g.st.citizens.push(pk);
   if (location.hash === '#night') { g.setHour(21); g.live(2); } else g.live(1);
   g.refresh();
   if (location.hash === '#night') out.push('night=' + g.st.citizens.map((c) => c.state).join('|'));

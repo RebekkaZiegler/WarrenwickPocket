@@ -3,8 +3,9 @@
 document.getElementById('f').onload = () => setTimeout(() => {
   const w = document.getElementById('f').contentWindow, doc = w.document, g = (w.__game.setPlaying(false), w.__game.setHour(12), w.__game);
   const cv = doc.getElementById('c'), r = cv.getBoundingClientRect();
-  const gm = g.geometry(), cs = gm.cs, ox = gm.ox, oy = gm.oy;
-  const at = (x, y) => { const q = cv.getBoundingClientRect(), now = g.geometry(); return { clientX: q.left + now.ox + (x + 0.5) * now.cs, clientY: q.top + now.oy + (y + 0.5) * now.cs, pointerId: 1, bubbles: true }; }; // the info text can move the canvas
+  const OX = w.World.START.x - 6, OY = w.World.START.y - 7, I = (x, y) => (y + OY) * w.World.W + x + OX;
+  localStorage.removeItem('warrenwick-pocket-v4');
+  const at = (x, y) => { const q = cv.getBoundingClientRect(), now = g.geometry(); return { clientX: q.left + now.ox + (x + OX + 0.5) * now.cs, clientY: q.top + now.oy + (y + OY + 0.5) * now.cs, pointerId: 1, bubbles: true }; }; // the info text can move the canvas
   const drag = (x0, y0, x1, y1) => {
     cv.dispatchEvent(new w.PointerEvent('pointerdown', at(x0, y0)));
     const n = Math.max(Math.abs(x1 - x0), Math.abs(y1 - y0));
@@ -12,6 +13,7 @@ document.getElementById('f').onload = () => setTimeout(() => {
     cv.dispatchEvent(new w.PointerEvent('pointerup', at(x1, y1)));
   };
   const btn = (label) => [...doc.querySelectorAll('.toolbtn')].find((b) => b.textContent === label).click();
+  g.lookAt(w.World.START.x, w.World.START.y); g.advance(0);
   const geo0 = JSON.stringify(g.geometry());
   btn('Wall'); drag(3, 3, 9, 3); drag(9, 3, 9, 8); drag(9, 8, 3, 8); drag(3, 8, 3, 3);
   btn('Door'); drag(6, 8, 6, 8);
@@ -22,13 +24,13 @@ document.getElementById('f').onload = () => setTimeout(() => {
   let n = 0; const B = w.Builder;
   while (B.pending(g.st).length && n++ < 5000) B.step(g.st, 0.05);
   btn('Window'); drag(3, 5, 3, 5); drag(5, 3, 5, 3); btn('Door'); drag(9, 6, 9, 6);
-  const pl = (x, y) => g.st.floors[0].plan[y * 12 + x] && g.st.floors[0].plan[y * 12 + x].t;
+  const pl = (x, y) => g.st.floors[0].plan[I(x, y)] && g.st.floors[0].plan[I(x, y)].t;
   const lockedWall = pl(5, 3) === 'wall'; // a built wall cannot be swapped for a window
   btn('Wall'); drag(1, 12, 4, 12); btn('Window'); drag(2, 12, 2, 12);
   btn('Wall'); drag(11, 9, 11, 12); btn('Window'); drag(11, 10, 11, 10); btn('Door'); drag(11, 11, 11, 11);
   const sideRule = 'lockedBuiltWall=' + lockedWall + ' frontWindow=' + pl(2, 12) + ' sideWindow=' + pl(11, 10) + ' sideDoor=' + pl(11, 11);
   btn('Wall'); drag(1, 1, 1, 4);
-  const endIsFront = [g.isSide(1, 1), g.isSide(1, 2), g.isSide(1, 3), g.isSide(1, 4)].map((v) => !!v).join('');
+  const endIsFront = [g.isSide(1 + OX, 1 + OY), g.isSide(1 + OX, 2 + OY), g.isSide(1 + OX, 3 + OY), g.isSide(1 + OX, 4 + OY)].map((v) => !!v).join('');
   const z0 = g.rooms[0] && g.rooms[0].zone; btn('Zone'); drag(7, 6, 7, 6); const zoneToggle = z0 + '>' + (g.rooms[0] && g.rooms[0].zone);
   const rooms = w.Rooms.findRooms(g.st.floors[0]);
   document.getElementById('out').textContent = 'DRAWTEST planned=' + planned + ' built=' + g.st.floors[0].cells.filter(Boolean).length + ' rooms=' + rooms.length + ' kind=' + (rooms[0] && rooms[0].kind) + ' doors=' + (rooms[0] && rooms[0].doors) + ' infoHasBedroom=' + (g.refresh(), doc.getElementById('info').textContent.includes('bedroom'));
@@ -47,9 +49,9 @@ document.getElementById('f').onload = () => setTimeout(() => {
   shown = seen.size + '/' + doc.querySelectorAll('.toolbtn').length + (cut.length ? ' cut:' + cut.join(',') : '');
   const blank = w.Rooms.FURNITURE.filter((k) => { const s = w.Art.sprite(k, { t: 0 }); return !s || !s.getContext('2d').getImageData(0, 0, s.width, s.height).data.some((v, i) => i % 4 === 3 && v > 0); });
   g.advance(60);
-  document.getElementById('out').textContent += ' COLLISION refused=' + refused + ' hint=' + hintShown + ' deletedBed=' + (bedBefore === 'item' && !pl(5, 5) && !g.st.floors[0].cells[5 * 12 + 5])  + ' waitedForBuild=' + waited + ' lockedBed=' + lockedBed + ' materials=[' + (g.refresh(), doc.getElementById('inv').textContent) + '] buildOnScreen=' + (doc.getElementById('build').getBoundingClientRect().bottom <= w.innerHeight) + ' allToolsVisible=' + allVisible + ' reachable=' + shown + ' furniture=' + w.Rooms.FURNITURE.length + ' blankPictures=[' + blank.join(',') + ']' + ' mapStaysPut=' + (JSON.stringify(g.geometry()) === geo0) + ' rugBehindDoor=' + (btn('Rug'), drag(6, 7, 6, 7), pl(6, 7) + '/' + g.rugShift(6, 7)) + ' rugOpenFloor=' + g.rugShift(5, 6) + ' MOVE ' + (() => {
+  document.getElementById('out').textContent += ' COLLISION refused=' + refused + ' hint=' + hintShown + ' deletedBed=' + (bedBefore === 'item' && !pl(5, 5) && !g.st.floors[0].cells[I(5, 5)])  + ' waitedForBuild=' + waited + ' lockedBed=' + lockedBed + ' materials=[' + (g.refresh(), doc.getElementById('inv').textContent) + '] buildOnScreen=' + (doc.getElementById('build').getBoundingClientRect().bottom <= w.innerHeight) + ' allToolsVisible=' + allVisible + ' reachable=' + shown + ' furniture=' + w.Rooms.FURNITURE.length + ' blankPictures=[' + blank.join(',') + ']' + ' mapStaysPut=' + (JSON.stringify(g.geometry()) === geo0) + ' rugBehindDoor=' + (btn('Rug'), drag(6, 7, 6, 7), pl(6, 7) + '/' + g.rugShift(6 + OX, 7 + OY)) + ' rugOpenFloor=' + g.rugShift(5 + OX, 6 + OY) + ' MOVE ' + (() => {
     btn('Chair'); drag(7, 5, 7, 5); doc.getElementById('build').click(); g.advance(60);
-    const cell = (x, y) => { const c = g.st.floors[0].cells[y * 12 + x]; return c ? c.kind || c.t : '-'; };
+    const cell = (x, y) => { const c = g.st.floors[0].cells[I(x, y)]; return c ? c.kind || c.t : '-'; };
     const had = cell(7, 5); btn('Move'); drag(7, 5, 4, 6); const see = g.seeThrough(); g.advance(60);
     const moved = had + ':' + cell(7, 5) + '>' + cell(4, 6);
     drag(4, 6, 5, 3); const said = doc.getElementById('info').textContent.includes('No room there'); g.advance(60);
@@ -57,9 +59,9 @@ document.getElementById('f').onload = () => setTimeout(() => {
     const colours = (im) => { let green = 0, red = 0; for (let i = 0; i < im.data.length; i += 4) { const [r, gg, b] = [im.data[i], im.data[i + 1], im.data[i + 2]]; if (r === 125 && gg === 255 && b === 122) green++; if (r === 255 && gg === 80 && b === 80) red++; } return [green > 20, red > 20]; };
     const hover = (x, y) => { cv.dispatchEvent(new w.PointerEvent('pointerdown', at(4, 6))); cv.dispatchEvent(new w.PointerEvent('pointermove', at(x, y))); const c = colours(px()); cv.dispatchEvent(new w.PointerEvent('pointercancel', at(x, y))); return c; };
     const free = hover(5, 5), wallSpot = hover(5, 3), after = colours(px());
-    return 'preview=green:' + free[0] + ',red:' + wallSpot[1] + ',goneAfter:' + (!after[0] && !after[1] && g.st.floors[0].plan[6 * 12 + 4] !== null) + ' moved=' + moved + ' refusedOnWall=' + (cell(4, 6) === 'chair' && cell(5, 3) === 'wall') + ' hint=' + said + ' see=' + see;
+    return 'preview=green:' + free[0] + ',red:' + wallSpot[1] + ',goneAfter:' + (!after[0] && !after[1] && g.st.floors[0].plan[I(4, 6)] !== null) + ' moved=' + moved + ' refusedOnWall=' + (cell(4, 6) === 'chair' && cell(5, 3) === 'wall') + ' hint=' + said + ' see=' + see;
   })() + ' SEE ' + (() => {
-    const grab = (tx, ty, part) => { const now = g.geometry(), d = w.devicePixelRatio || 1; g.advance(0); return cv.getContext('2d').getImageData(Math.round((now.ox + tx * now.cs) * d), Math.round((now.oy + (ty + part[0]) * now.cs) * d), Math.round(now.cs * d), Math.max(1, Math.round((part[1] - part[0]) * now.cs * d))).data.join(); };
+    const grab = (tx, ty, part) => { const now = g.geometry(), d = w.devicePixelRatio || 1; g.advance(0); return cv.getContext('2d').getImageData(Math.round((now.ox + (tx + OX) * now.cs) * d), Math.round((now.oy + (ty + OY + part[0]) * now.cs) * d), Math.round(now.cs * d), Math.max(1, Math.round((part[1] - part[0]) * now.cs * d))).data.join(); };
     const behind = [-0.2, -0.05], own = [0.3, 0.9];
     btn('Wall'); const a = grab(4, 8, behind), a2 = grab(4, 8, own), s0 = g.seeThrough();
     btn('Chair'); const b = grab(4, 8, behind), b2 = grab(4, 8, own), s1 = g.seeThrough();

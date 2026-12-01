@@ -1,20 +1,26 @@
 <!DOCTYPE html><html><body style="margin:0"><iframe id="f" style="width:400px;height:760px;border:0"></iframe><pre id="out">waiting</pre>
 <script>
-// a house saved before the Build button existed (no "ordered", no inventory) must load: what stands stays, open jobs go on
-const KEY = 'warrenwick-pocket-v3', before = localStorage.getItem(KEY);
+// a house saved on the old small map, even from before the Build button existed (no "ordered", no inventory), must move onto the
+// meadow of the big world: what stands stays, open jobs go on, and the old save is left as it was
+const OLD = 'warrenwick-pocket-v3', KEY = 'warrenwick-pocket-v4', beforeOld = localStorage.getItem(OLD), before = localStorage.getItem(KEY);
+localStorage.removeItem(KEY);
 const n = 12 * 14, plan = new Array(n).fill(null), cells = new Array(n).fill(null);
 plan[3 * 12 + 3] = cells[3 * 12 + 3] = { t: 'wall' };   // built
 plan[3 * 12 + 4] = { t: 'wall' };                       // still to be built
-localStorage.setItem(KEY, JSON.stringify({ w: 12, h: 14, floors: [{ plan, cells }], builder: { f: 0, x: 1, y: 1, timer: 0 }, work: null, events: [] }));
+const text = JSON.stringify({ w: 12, h: 14, floors: [{ plan, cells }], builder: { f: 0, x: 1, y: 1, timer: 0 }, work: null, events: [] });
+localStorage.setItem(OLD, text);
 const f = document.getElementById('f');
 f.onload = () => setTimeout(() => {
-  const w = f.contentWindow, g = w.__game, B = w.Builder;
-  const open = B.pending(g.st).length, drafts = B.drafts(g.st).length, locked = B.draw(g.st, 0, 3, 3, null) === false;
+  const w = f.contentWindow, g = w.__game, B = w.Builder; g.setPlaying(false);
+  const X = w.World.START.x - 6 + 3, Y = w.World.START.y - 7 + 3;
+  const open = B.pending(g.st).length, drafts = B.drafts(g.st).length, locked = B.draw(g.st, 0, X, Y, null) === false;
   g.advance(20);
-  const built = g.st.floors[0].cells.filter(Boolean).length;
-  const marked = B.demolish(g.st, 0, 3, 3, true); g.advance(20);
-  document.getElementById('out').textContent = 'OLDSAVE open=' + open + ' drafts=' + drafts + ' builtLocked=' + locked + ' builtAfter=' + built + ' demolish=' + marked + ' stone=' + g.st.builder.inv.stone;
-  if (before === null) localStorage.removeItem(KEY); else localStorage.setItem(KEY, before);
+  const built = g.st.floors[0].cells.filter(Boolean).length, geo = g.geometry();
+  const seen = geo.ox + (X + 0.5) * geo.cs > 0 && geo.ox + (X + 0.5) * geo.cs < 400;
+  const saved = JSON.parse(localStorage.getItem(KEY)), size = localStorage.getItem(KEY).length;
+  const marked = B.demolish(g.st, 0, X, Y, true); g.advance(20);
+  document.getElementById('out').textContent = 'OLDSAVE open=' + open + ' drafts=' + drafts + ' builtLocked=' + locked + ' builtAfter=' + built + ' demolish=' + marked + ' stone=' + g.st.builder.inv.stone + ' houseOnScreen=' + seen + ' newSavePacked=' + saved.packed + ' small=' + (size < 4000) + ' oldSaveUntouched=' + (localStorage.getItem(OLD) === text);
+  for (const [k, v] of [[OLD, beforeOld], [KEY, before]]) if (v === null) localStorage.removeItem(k); else localStorage.setItem(k, v);
 }, 500);
 f.src = '../index.html';
 </script></body></html>

@@ -351,6 +351,77 @@
     }), OL);
   }
 
+  // ------------------------------------------------------------------ nature: ground, water, rock, bridge, trees
+  const speckle = (r, v, base, dark, light, nd, nl) => { r(0, 0, 16, 16, base); for (let y = 0; y < 16; y++) for (let x = 0; x < 16; x++) { const q = rn(x, y, 11 + v * 7); if (q > 1 - nd) r(x, y, 1, 1, dark); else if (q < nl) r(x, y, 1, 1, light); } };
+  // meadow in the colour of the biome (the colour fades softly from biome to biome)
+  function meadowTile(col, v) {
+    return mk(16, 16, (r) => {
+      speckle(r, v, col, shade(col, -0.13), shade(col, 0.14), 0.1, 0.06);
+      for (const [x, y] of [[3, 4], [11, 9], [7, 13]].slice(0, [0, 1, 1, 2][v])) { const d = shade(col, -0.3); r(x, y, 1, 2, d); r(x + 2, y, 1, 2, d); r(x + 1, y + 1, 1, 1, d); }
+      if (v === 2) { r(12, 3, 1, 1, '#fff6b0'); r(11, 3, 1, 1, '#ffffff'); r(13, 3, 1, 1, '#ffffff'); r(12, 2, 1, 1, '#ffffff'); r(12, 4, 1, 1, '#ffffff'); }
+    });
+  }
+  const GROUND_ART = {
+    sand: (v) => mk(16, 16, (r) => { speckle(r, v, '#e8d696', '#d3bd78', '#f4e6b4', 0.1, 0.08); if (v === 1) { r(3, 10, 5, 1, '#d3bd78'); r(9, 5, 4, 1, '#d3bd78'); } }),
+    soil: (v) => mk(16, 16, (r) => { speckle(r, v, '#a87c50', '#8c623c', '#bf9468', 0.16, 0.08); }),
+    snow: (v) => mk(16, 16, (r) => { speckle(r, v, '#f2f6fa', '#dbe6f0', '#ffffff', 0.07, 0.1); if (v === 2) { r(4, 9, 6, 1, '#d2dfec'); r(5, 8, 3, 1, '#ffffff'); } }),
+    ice: (v) => mk(16, 16, (r) => { speckle(r, v, '#c4e4f4', '#aed4ea', '#dcf2fc', 0.08, 0.06); r(2 + v * 3, 4, 5, 1, '#ffffff'); r(5 + v, 11, 4, 1, '#e8f8ff'); }),
+    rock: (v) => mk(16, 16, (r) => { speckle(r, v, '#8d857a', '#746c62', '#a49c90', 0.14, 0.1); r(2 + v, 3, 7, 1, '#aaa296'); r(3 + v, 4, 7, 1, '#6a6258'); r(8 - v, 10, 6, 1, '#aaa296'); r(8 - v, 11, 6, 1, '#6a6258'); }),
+    drock: (v) => mk(16, 16, (r) => { speckle(r, v, '#c8995e', '#ad8049', '#dcb47a', 0.14, 0.1); r(2 + v, 3, 7, 1, '#e4c08a'); r(3 + v, 4, 7, 1, '#9c7040'); r(8 - v, 10, 6, 1, '#e4c08a'); r(8 - v, 11, 6, 1, '#9c7040'); }),
+    peak: (v) => mk(16, 16, (r) => { speckle(r, v, '#e4e8ee', '#c3cad4', '#ffffff', 0.1, 0.12); r(2 + v, 5, 8, 1, '#ffffff'); r(3 + v, 6, 8, 2, '#a8b0bc'); r(9 - v, 12, 5, 1, '#a8b0bc'); }),
+    sea: (v, f) => waterTile('#2c5e9c', '#3a70ae', '#7fb0dc', v, f),
+    shallow: (v, f) => waterTile('#3c7cbc', '#4c90cc', '#a8d4f0', v, f),
+    fresh: (v, f) => waterTile('#4896d4', '#5aa8e2', '#c0e6fa', v, f),
+  };
+  function waterTile(base, mid, foam, v, f) {
+    return mk(16, 16, (r) => {
+      r(0, 0, 16, 16, base);
+      for (const [x, y, w] of [[1, 3, 6], [9, 8, 5], [3, 13, 4]]) { const xx = (x + v * 5 + f * 2) % 13; r(xx, y, w > 16 - xx ? 16 - xx : w, 1, mid); if ((v + y) % 3 === f % 3) r(xx + 1, y - 1, 2, 1, foam); }
+    });
+  }
+  function bridgeTile(acrossY) { // planks lie across the way; acrossY = one walks north-south
+    return mk(16, 16, (r) => {
+      r(0, 0, 16, 16, WOOD.m);
+      for (let k = 0; k < 16; k += 4) { if (acrossY) { r(0, k, 16, 1, WOOD.h); r(0, k + 3, 16, 1, WOOD.d); r((k * 3 + 5) % 14, k + 1, 1, 1, WOOD.d); } else { r(k, 0, 1, 16, WOOD.h); r(k + 3, 0, 1, 16, WOOD.d); r(k + 1, (k * 3 + 5) % 14, 1, 1, WOOD.d); } }
+      if (acrossY) { r(0, 0, 2, 16, WOOD.d); r(14, 0, 2, 16, WOOD.d); r(0, 0, 1, 16, WOOD.l); r(15, 0, 1, 16, '#3a2414'); } else { r(0, 0, 16, 2, WOOD.d); r(0, 14, 16, 2, WOOD.d); r(0, 0, 16, 1, WOOD.l); r(0, 15, 16, 1, '#3a2414'); }
+    });
+  }
+  // trees: wider and much higher than their tile; the trunk stands in the middle of it
+  function blob(r, cx, cy, rx, ry, col, seed) { // a round crown with ragged edge, light on top, dark below
+    for (let y = -ry; y <= ry; y++) for (let x = -rx; x <= rx; x++) {
+      const d = (x * x) / (rx * rx) + (y * y) / (ry * ry); if (d > 1 + (rn(x + 40, y + 40, seed) - 0.5) * 0.35) continue;
+      const q = rn(x + 20, y + 20, seed + 3);
+      r(cx + x, cy + y, 1, 1, y < -ry * 0.35 && q > 0.45 ? shade(col, 0.22) : y > ry * 0.4 && q > 0.35 ? shade(col, -0.28) : q > 0.85 ? shade(col, -0.18) : col);
+    }
+  }
+  const trunk = (r, x, y, w, h, col) => { r(x, y, w, h, col); r(x, y, 1, h, shade(col, 0.25)); r(x + w - 1, y, 1, h, shade(col, -0.3)); r(x - 1, y + h - 2, w + 2, 2, col); };
+  function cone(r, cx, top, tiers, widest, col) { // the needle tiers of a spruce
+    for (let t = 0; t < tiers; t++) {
+      const y0 = top + t * 5, half = Math.round(3 + (widest - 3) * t / Math.max(1, tiers - 1));
+      for (let k = 0; k < 7; k++) { const w = Math.max(1, Math.round(half * (k + 1) / 7)); r(cx - w, y0 + k, w * 2, 1, k > 4 ? shade(col, -0.25) : col); r(cx - w, y0 + k, Math.max(1, w >> 1), 1, shade(col, 0.18)); }
+    }
+  }
+  const TREE_ART = [null,
+    () => mk(32, 40, (r) => { trunk(r, 14, 25, 5, 15, '#7a4e2a'); blob(r, 16, 17, 14, 12, '#4a9a38', 1); blob(r, 11, 11, 8, 7, '#55a840', 2); blob(r, 21, 12, 8, 7, '#4a9a38', 3); }),            // oak
+    () => mk(26, 40, (r) => { trunk(r, 11, 18, 4, 22, '#e8e4d8'); for (let y = 21; y < 38; y += 4) r(11 + (y % 3), y, 2, 1, '#3c3a34'); blob(r, 13, 13, 10, 11, '#7cba48', 4); blob(r, 13, 7, 7, 6, '#8cc854', 5); }), // birch
+    () => mk(26, 42, (r) => { trunk(r, 11, 32, 4, 10, '#5c3a22'); cone(r, 13, 2, 6, 12, '#2a6a42'); }),                                                                                    // spruce
+    () => mk(22, 32, (r) => { trunk(r, 9, 23, 4, 9, '#5c3a22'); cone(r, 11, 2, 4, 9, '#3c6a52'); r(10, 2, 2, 1, '#e8f0f4'); }),                                                              // small spruce
+    () => mk(20, 22, (r) => { trunk(r, 8, 13, 3, 9, '#d8d2c0'); blob(r, 10, 9, 8, 6, '#9aa84c', 6); blob(r, 6, 12, 4, 3, '#a8b454', 7); }),                                                  // dwarf birch
+    () => mk(46, 60, (r) => { trunk(r, 19, 24, 8, 36, '#6e4426'); r(22, 26, 1, 30, '#4a2c16'); r(17, 55, 3, 5, '#6e4426'); r(26, 55, 3, 5, '#6e4426'); blob(r, 23, 18, 21, 13, '#1f7a2c', 8); blob(r, 13, 12, 11, 8, '#2a8a34', 9); blob(r, 32, 11, 11, 8, '#1f7a2c', 10); blob(r, 23, 8, 10, 7, '#34973c', 11); for (const x of [8, 15, 31, 38]) r(x, 26, 1, 7 + (x % 5), '#2a8a34'); }), // jungle giant with vines
+    () => mk(28, 36, (r) => { trunk(r, 12, 20, 4, 16, '#7a5030'); blob(r, 14, 14, 12, 10, '#2c9038', 12); blob(r, 10, 9, 7, 5, '#3aa044', 13); }),                                              // jungle tree
+    () => mk(34, 42, (r) => { for (let y = 12; y < 42; y++) { const x = 15 + Math.round(Math.sin((42 - y) / 30 * 1.6) * 3); r(x, y, 4, 1, y % 4 === 0 ? '#8a6436' : '#b08650'); r(x, y, 1, 1, '#c9a064'); }
+      const frond = (dx, dy, col) => { for (let k = 0; k < 15; k++) { const x = 18 + dx * k, y = 11 + Math.round(dy * k + k * k * 0.055); r(Math.round(x), y, 2, 3, col); r(Math.round(x), y, 2, 1, shade(col, 0.22)); } };
+      frond(-1.05, -0.55, '#3c9a3a'); frond(1.0, -0.6, '#3c9a3a'); frond(-0.9, 0.05, '#2f8a34'); frond(0.95, 0, '#2f8a34'); frond(-0.35, -0.75, '#4cac44'); frond(0.4, -0.7, '#4cac44'); r(15, 13, 3, 3, '#8a5a2a'); r(19, 14, 3, 3, '#7a4a20'); }), // palm
+  ];
+  const trees = {};
+  function tree(kind) { return trees[kind] || (trees[kind] = outline(TREE_ART[kind](), '#24321c')); }
+  // draws a tree standing on the tile whose top left corner is (x, y)
+  function drawTree(ctx, kind, x, y, s) {
+    const c = tree(kind), k = s / TILE;
+    ctx.imageSmoothingEnabled = false;
+    ctx.drawImage(c, Math.round(x + s / 2 - c.width * k / 2), Math.round(y + s - c.height * k), Math.round(c.width * k), Math.round(c.height * k));
+  }
+
   // ------------------------------------------------------------------ the cache: made once, in the browser
   const cache = {};
   function sprite(id, o) {
@@ -361,6 +432,9 @@
     else if (id === 'builder') key += o.frame || 0;
     else if (id === 'villager') key += (o.look || 0) + '_' + (o.frame || 0);
     else if (id === 'sleeper') key += o.look || 0;
+    else if (id === 'meadow') key += o.col + '_' + (o.v || 0);
+    else if (id === 'ground') key += o.g + (o.v || 0) + '_' + (o.f || 0);
+    else if (id === 'bridge') key += o.ns ? 'v' : 'h';
     else if (ANIMATED[id]) key += ((o.t || 0) * ANIMATED[id] | 0) % 2;
     else if (id === 'chair') key += o.face || '';
     else if (id.indexOf('side_') === 0) key += '|' + (o.g0 | 0) + '|' + (o.g1 | 0);
@@ -368,6 +442,9 @@
     if (cache[key]) return cache[key];
     let c = null;
     switch (id) {
+      case 'meadow': c = meadowTile(o.col, o.v || 0); break;
+      case 'ground': c = GROUND_ART[o.g](o.v || 0, o.f || 0); break;
+      case 'bridge': c = bridgeTile(!!o.ns); break;
       case 'side_wall': case 'side_wallC': c = sideFace('wall', id === 'side_wallC', o.g0 | 0, o.g1 | 0); break;
       case 'grass': c = grassTile(((o.v || 0) % 3 + 3) % 3); break;
       case 'floor': c = floorTile(); break;
@@ -413,6 +490,6 @@
     ctx.drawImage(c, 0, c.height - sh, c.width, sh, x, y + s - sh * k, s, sh * k);
   }
 
-  const api = { IDS, TILE, WALL_PX, LOW_PX, setTheme, loadTheme, themed, setSpriteImage, draw, shade, theme, sprite };
+  const api = { tree, drawTree, IDS, TILE, WALL_PX, LOW_PX, setTheme, loadTheme, themed, setSpriteImage, draw, shade, theme, sprite };
   if (typeof module !== 'undefined') module.exports = api; else root.Art = api;
 })(typeof window !== 'undefined' ? window : globalThis);

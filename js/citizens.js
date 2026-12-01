@@ -4,6 +4,8 @@
 // INN BEDS: a bed in a room that is open to guests, in a building with a tavern bar. They are for guests and for the homeless.
 // Every other bed in a closed room with a door is a HOME bed.
 (function (root) {
+  const Wd = typeof module !== 'undefined' ? require('./world.js') : root.World;
+  const STROLL = 12;                 // how far (tiles) one walks around, and how far from home
   const SLEEP_FROM = 21, SLEEP_TO = 6;
   const SPEED = 2.5;                 // tiles per second
   const NAMES = ['Ada', 'Bram', 'Cleo', 'Doran', 'Elin', 'Fenn', 'Greta', 'Holt', 'Isa', 'Joris', 'Kaja', 'Lorin', 'Mira', 'Nils', 'Odile', 'Piet', 'Runa', 'Silas', 'Tove', 'Wim'];
@@ -28,11 +30,11 @@
   // the beds one can sleep in: built, inside a closed room that has a door
   function beds(st, rooms) {
     const fl = st.floors[0], { roomAt } = map(st, rooms), out = [];
-    for (let i = 0; i < fl.cells.length; i++) {
+    for (const [i, r] of roomAt) { // (only rooms are looked at: the map is big)
       const c = fl.cells[i];
-      if (c && c.kind === 'bed' && fl.plan[i] && roomAt.has(i) && !rooms[roomAt.get(i)].needsDoor) out.push(i);
+      if (c && c.kind === 'bed' && fl.plan[i] && !rooms[r].needsDoor) out.push(i);
     }
-    return out;
+    return out.sort((a, b) => a - b);
   }
 
   // home beds and inn beds
@@ -60,22 +62,30 @@
       if (c.t === 'wall' || c.t === 'window') return false;
       if (c.t === 'item' && !WALKABLE.includes(c.kind) && i !== goal) return false;
     }
+    // nature: nobody walks through a tree, into a mountain or over open water (a bridge helps; ice carries)
+    if (Wd.treeAt(st, i) || Wd.isRock(Wd.groundAt(st, i)) || (Wd.isWater(Wd.groundAt(st, i)) && !(c && c.t === 'bridge'))) return false;
     return mayEnter(st, rooms, m, citizen, i);
   }
 
-  // all tiles that can be reached from "start": Map tile -> previous tile (breadth first search)
-  function reach(st, rooms, m, citizen, start, goal) {
-    const w = st.w, h = st.h, prev = new Map([[start, -1]]), queue = [start];
+  // the tiles that can be reached from "start": Map tile -> previous tile (breadth first search, the nearest first).
+  // The search ends as soon as the goal is found; "within" limits it to that many tiles around the start.
+  function reach(st, rooms, m, citizen, start, goal, within) {
+    const w = st.w, h = st.h, prev = new Map([[start, -1]]), queue = [start], sx = start % w, sy = Math.floor(start / w);
     for (let n = 0; n < queue.length; n++) {
       const i = queue[n], x = i % w, y = Math.floor(i / w);
-      if (i === goal && i !== start) continue; // (one does not walk on through the goal)
       for (const [nx, ny] of [[x + 1, y], [x - 1, y], [x, y + 1], [x, y - 1]]) {
         const k = ny * w + nx;
-        if (nx < 0 || ny < 0 || nx >= w || ny >= h || prev.has(k) || !passable(st, rooms, m, citizen, k, goal)) continue;
-        prev.set(k, i); queue.push(k);
+        if (nx < 0 || ny < 0 || nx >= w || ny >= h || prev.has(k) || (within && Math.max(Math.abs(nx - sx), Math.abs(ny - sy)) > within) || !passable(st, rooms, m, citizen, k, goal)) continue;
+        prev.set(k, i); if (k === goal) return prev; queue.push(k);
       }
     }
     return prev;
+  }
+  // where somebody belongs: their bed, else the Town Hall (null: nowhere yet)
+  function anchor(st, rooms, c) {
+    if (bedOf(c) != null) return bedOf(c);
+    for (const r of rooms) if (r.items.townhall) return r.cells[0][1] * st.w + r.cells[0][0];
+    return null;
   }
   function pathTo(prev, goal) {
     if (!prev.has(goal)) return null;
@@ -162,7 +172,9 @@
       } else {
         c.wait -= dt;
         if (c.wait > 0) return;
-        const spots = [...reach(st, rooms, m, c, here, null).keys()].filter((k) => k !== here && !st.floors[0].cells[k]);
+        const home = anchor(st, rooms, c), far = (k) => home == null ? 0 : Math.max(Math.abs(k % w - home % w), Math.abs(Math.floor(k / w) - Math.floor(home / w)));
+        if (far(here) > STROLL + 2) { c.goal = besideBed(st, rooms, m, home); return; } // too far from home: back first
+        const spots = [...reach(st, rooms, m, c, here, null, STROLL).keys()].filter((k) => k !== here && !st.floors[0].cells[k] && far(k) <= STROLL);
         if (!spots.length) { c.wait = 2; return; }
         c.goal = spots[Math.floor(random(st) * spots.length)];
         return;

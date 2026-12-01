@@ -5,7 +5,8 @@
 // #mid = the builder is in the middle of a wall; #day / #night = finished house; #theme = finished house with an exchanged bed picture
 document.getElementById('f').onload = () => setTimeout(() => {
   const w = document.getElementById('f').contentWindow, g = (w.__game.setPlaying(false), w.__game), B = w.Builder, hash = location.hash.slice(1) || 'day';
-  const d = (x, y, c) => B.draw(g.st, 0, x, y, c);
+  const d = (x, y, c) => B.draw(g.st, 0, x + w.World.START.x - 6, y + w.World.START.y - 7, c);
+  g.lookAt(w.World.START.x, w.World.START.y);
   for (let x = 1; x <= 10; x++) for (let y = 3; y <= 10; y++) if (x === 1 || x === 10 || y === 3 || y === 10 || x === 6) d(x, y, { t: 'wall' });
   d(6, 7, null); d(3, 10, { t: 'door' }); d(8, 10, { t: 'door' }); d(3, 3, { t: 'window' }); d(8, 3, { t: 'window' }); d(4, 3, { t: 'window' }); d(5, 10, { t: 'window' });
   d(2, 5, { t: 'item', kind: 'bed' }); d(2, 8, { t: 'item', kind: 'plant' }); d(4, 7, { t: 'item', kind: 'rug' }); d(4, 5, { t: 'item', kind: 'lamp' });
