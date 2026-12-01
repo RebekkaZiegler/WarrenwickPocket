@@ -137,9 +137,9 @@
   function sideFace(kind, cap, g0, g1) { // g0 / g1: how dark (percent) the picture is at its top / bottom edge: the wall is lighter towards the top
     const c = document.createElement('canvas'); c.width = 16; c.height = 30;
     const g = c.getContext('2d'), r = (x, y, w, h, col) => { g.fillStyle = col; g.fillRect(x, y, w, h); };
-    g.drawImage(brickWall(cap ? 30 : 34), 0, cap ? 0 : -4);
-    const gr = g.createLinearGradient(0, 0, 0, 30); gr.addColorStop(0, 'rgba(25,12,8,' + g0 / 100 + ')'); gr.addColorStop(1, 'rgba(25,12,8,' + g1 / 100 + ')'); g.fillStyle = gr; g.fillRect(0, 0, 16, 30); // in the shade, lighter towards the top
-    r(0, 0, 2, 30, 'rgba(255,240,210,0.18)'); r(14, 0, 2, 30, 'rgba(20,10,30,0.25)');  // the corner towards the room is lit, the far one dark
+    g.drawImage(brickWall(cap ? 30 : 46), 0, cap ? 0 : -16);
+    const gr = g.createLinearGradient(0, 0, 0, 30); gr.addColorStop(0, 'rgba(25,12,8,' + g0 / 100 + ')'); gr.addColorStop(1, 'rgba(25,12,8,' + g1 / 100 + ')'); g.fillStyle = gr; g.fillRect(0, cap ? 5 : 0, 16, cap ? 25 : 30); // in the shade (the top of the wall stays light)
+    const from = cap ? 5 : 0; r(0, from, 2, 30 - from, 'rgba(255,240,210,0.18)'); r(14, from, 2, 30 - from, 'rgba(20,10,30,0.25)');  // the corner towards the room is lit, the far one dark
     return c;
   }
   // a bed is two tiles long (the head is drawn on the tile north of the one it stands on): headboard, two pillows, blanket, footboard

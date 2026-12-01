@@ -114,6 +114,9 @@
     if (solidAt(x - 1, y)) return 'e'; if (solidAt(x + 1, y)) return 'w';
     return '';
   }
+  // THE BACK END of a side wall: where it meets a wall running sideways (a back corner, or a wall between two rooms joining the back
+  // wall), it runs on up to the very back and ends under the top of the wall there, instead of stopping one tile short
+  const backEnd = (x, y) => !solidAt(x, y - 1) && (solidAt(x - 1, y) || solidAt(x + 1, y)) && solidAt(x, y + 1) && isSide(x, y + 1) && !low(x, y);
   // how dark a side wall is: up to MAXSHADE percent at the top of its run, getting lighter down to nothing at the bottom (the front)
   const MAXSHADE = 32;
   function shadeOf(x, y) {
@@ -141,7 +144,7 @@
   function drawSolid(c, x, y, o) {
     const px = ox + x * cs, py = oy + y * cs;
     if (c.t === 'wall' || c.t === 'window' || c.t === 'door') {
-      const side = isSide(x, y);
+      const side = isSide(x, y) || (c.t === 'wall' && backEnd(x, y));
       o = Object.assign({}, o, { side, cap: !solidAt(x, y - 1) }, side ? shadeOf(x, y) : null);
     }
     if (c.t === 'wall') Art.draw(ctx, wallId(x, y), px, py, cs, o);
