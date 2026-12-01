@@ -1,10 +1,13 @@
 // THE WORLD (pure logic, no graphics): a continent with the five biomes of Warrenwick, sea, rivers, lakes, mountains and forests.
 // Taken over from Warrenwick (ColonySim: biomes.gd, terrain.gd, trees.gd): where the biomes lie, who may touch whom, mountain ranges
-// with passes along some borders, many rivers and lakes except in the dry desert, which trees grow where and how dense. The map is
-// much smaller (one tile here is about 12 blocks there) and the noise is our own, so it is the same layout, not the same map.
-// Everything comes from the seed. Only what changes (felled trees) is saved.
+// with passes along some borders, many rivers and lakes except in the dry desert, which trees grow where and how dense. The noise is
+// our own, so it is the same layout, not the same map.
+// THE WORLD IS BIG (a colony of hundreds of houses fills only a small part of one biome), so it is not made all at once: every tile
+// can be worked out on its own from the seed, and a square of 32 x 32 tiles is made the first time somebody needs it.
+// Only what changes (felled trees, ground levelled for a moved house) is saved.
 (function (root) {
-  const W = 256, H = 192;
+  const W = 2048, H = 1536;
+  const CHUNK = 32;
   const TEMPERATE = 0, DESERT = 1, RAINFOREST = 2, TUNDRA = 3, SNOW = 4, WATER = 5;
   const BIOMES = ['temperate forest land', 'desert', 'rainforest', 'tundra', 'snow'];
   // ground
@@ -27,7 +30,7 @@
   const GRASS_COLORS = [[0x6f, 0xb2, 0x3f], [0xd8, 0xc8, 0x70], [0x1f, 0x9a, 0x30], [0x8d, 0x9c, 0x63], [0x8f, 0xae, 0x86]];
   const TINT_STRENGTH = [1.0, 2.5, 1.0, 1.0, 1.0];
   const START = { x: Math.round(0.78 * W), y: Math.round(0.40 * H) }; // the home spot in the temperate land
-  const CLEAR_X = 10, CLEAR_Y = 11; // the building ground around the start is dry and free of trees
+  const CLEAR_X = 16, CLEAR_Y = 16; // the building ground around the start is dry and free of trees
 
   // ------------------------------------------------------------------ noise (seeded value noise)
   function hash(x, y, s) {
@@ -51,146 +54,169 @@
   }
   const noise01 = (x, y, s, size) => clamp(0.5 + noise(x, y, s, size) * 0.85, 0, 1);
 
-  // ------------------------------------------------------------------ the shape of the land
+  // ------------------------------------------------------------------ the shape of the land (all lengths in tiles)
   const sites = SITES.map(([x, y, t]) => ({ x: x * W, y: y * H, t }));
   function distances(x, y, seed) { // from the wobbled point to every biome site
-    const px = x + noise(x, y, seed + 1, 34) * 9, py = y + noise(x + 83, y - 83, seed + 2, 34) * 9;
-    return { px, py, d: sites.map((s) => Math.hypot(px - s.x, py - s.y)) };
+    const px = x + noise(x, y, seed + 1, 230) * 62 + noise(x, y, seed + 12, 40, 2) * 7, py = y + noise(x + 683, y - 683, seed + 2, 230) * 62 + noise(x, y, seed + 13, 40, 2) * 7;
+    const d = new Array(sites.length);
+    for (let i = 0; i < sites.length; i++) { const dx = px - sites[i].x, dy = py - sites[i].y; d[i] = Math.sqrt(dx * dx + dy * dy); }
+    return { px, py, d };
   }
   function nearest(d) { let b = 0; for (let i = 1; i < d.length; i++) if (d[i] < d[b]) b = i; return b; }
-  const nearSite = (x, y, r) => sites.some((s) => Math.hypot(x - s.x, y - s.y) < r);
+  const nearSite = (x, y, r) => sites.some((q) => Math.abs(x - q.x) < r && Math.abs(y - q.y) < r && Math.hypot(x - q.x, y - q.y) < r);
   function desertWeight(d) {
     let dd = Infinity, dn = Infinity;
-    d.forEach((v, i) => { if (sites[i].t === DESERT) dd = Math.min(dd, v); else dn = Math.min(dn, v); });
-    return clamp((dn - dd) / 26 + 0.5, 0, 1);
+    for (let i = 0; i < d.length; i++) if (sites[i].t === DESERT) { if (d[i] < dd) dd = d[i]; } else if (d[i] < dn) dn = d[i];
+    return clamp((dn - dd) / 210 + 0.5, 0, 1);
   }
   // tiles from the coast: positive inland, negative out at sea
   function landDistance(x, y, d, seed) {
-    const edge = Math.min(x, y, W - 1 - x, H - 1 - y), R = 75;
+    const edge = Math.min(x, y, W - 1 - x, H - 1 - y), R = 600;
     const qx = Math.max(Math.abs(x - W / 2) - (W / 2 - R), 0), qy = Math.max(Math.abs(y - H / 2) - (H / 2 - R), 0);
-    let v = Math.min(edge, R - Math.hypot(qx, qy)) - 18 + noise(x, y, seed + 3, 56, 4) * 42 + noise(x, y, seed + 4, 110, 2) * 10 + noise(x, y, seed + 5, 8, 2) * 2;
-    v += desertWeight(d) * 34; // the desert is dry: no gulfs or inland seas there
-    if (v < 0 && v > -35) { const isl = noise(x, y, seed + 6, 22); if (isl > 0.45) v = Math.max(v, (isl - 0.45) * 30); }
-    return Math.min(v, edge - 6 + noise(x, y, seed + 7, 20) * 3);
+    let v = Math.min(edge, R - Math.hypot(qx, qy)) - 140 + noise(x, y, seed + 3, 450, 4) * 330 + noise(x, y, seed + 4, 880, 2) * 80 + noise(x, y, seed + 5, 48, 3) * 11;
+    v += desertWeight(d) * 270; // the desert is dry: no gulfs or inland seas there
+    if (v < 0 && v > -280) { const isl = noise(x, y, seed + 6, 170); if (isl > 0.45) v = Math.max(v, (isl - 0.45) * 240); }
+    return Math.min(v, edge - 48 + noise(x, y, seed + 7, 150) * 24);
   }
   // 0..1: how much of a mountain stands here (ranges run along the border between two sites, with passes)
+  const rangeKey = new Set(MOUNTAIN_RANGES.flatMap(([a, b]) => [a * 32 + b, b * 32 + a]));
   function mountain(x, y, d, seed) {
-    const order = d.map((v, i) => i).sort((a, b) => d[a] - d[b]), [i1, i2, i3] = order;
-    if (!MOUNTAIN_RANGES.some(([a, b]) => (a === i1 && b === i2) || (a === i2 && b === i1))) return 0;
-    const across = 1 - smooth(0, 6.5, (d[i2] - d[i1]) / 2);
+    let i1 = -1, i2 = -1, i3 = -1;
+    for (let i = 0; i < d.length; i++) if (i1 < 0 || d[i] < d[i1]) { i3 = i2; i2 = i1; i1 = i; } else if (i2 < 0 || d[i] < d[i2]) { i3 = i2; i2 = i; } else if (i3 < 0 || d[i] < d[i3]) i3 = i;
+    if (!rangeKey.has(i1 * 32 + i2)) return 0;
+    const across = 1 - smooth(0, 30, (d[i2] - d[i1]) / 2);
     if (across <= 0) return 0;
-    const taper = smooth(0, 7, (d[i3] - d[i2]) / 2), along = smooth(-0.34, -0.06, noise(x, y, seed + 8, 26));
-    return fade(across * taper * along) * (0.8 + 0.35 * (1 - Math.abs(noise(x, y, seed + 9, 6))));
+    const taper = smooth(0, 40, (d[i3] - d[i2]) / 2), along = smooth(-0.34, -0.06, noise(x, y, seed + 8, 190));
+    return fade(across * taper * along) * (0.8 + 0.35 * (1 - Math.abs(noise(x, y, seed + 9, 22))));
   }
   // rivers: the lines where a slow noise crosses zero; the distance to the line is estimated, so a river keeps its width
-  const riverNoise = (x, y, seed) => noise(x, y, seed + 10, 62, 2);
+  const riverNoise = (x, y, seed) => noise(x, y, seed + 10, 430, 3);
   function riverDistance(px, py, seed) {
-    const v = riverNoise(px, py, seed), gx = riverNoise(px + 0.5, py, seed) - riverNoise(px - 0.5, py, seed), gy = riverNoise(px, py + 0.5, seed) - riverNoise(px, py - 0.5, seed);
-    return Math.abs(v) / Math.max(Math.hypot(gx, gy), 0.006);
+    const v = riverNoise(px, py, seed);
+    if (Math.abs(v) > 0.2) return 99; // (far from every river: the slope need not be measured)
+    const gx = riverNoise(px + 2, py, seed) - riverNoise(px - 2, py, seed), gy = riverNoise(px, py + 2, seed) - riverNoise(px, py - 2, seed);
+    return Math.abs(v) / Math.max(Math.hypot(gx, gy) / 4, 0.0009);
   }
-
-  function makeLakes(seed) {
-    const CELL = 20, out = [];
-    for (let j = 0; j * CELL < H; j++) for (let i = 0; i * CELL < W; i++) {
-      const x = (i + 0.25 + 0.5 * hash(i, j, seed + 20)) * CELL, y = (j + 0.25 + 0.5 * hash(i, j, seed + 21)) * CELL;
-      if (x >= W || y >= H) continue;
+  // lakes: at most one per square of LAKE_CELL tiles, worked out when first asked for
+  const LAKE_CELL = 90, lakeCache = new Map();
+  function lakeIn(ci, cj, seed) {
+    const key = seed + ':' + ci + ':' + cj;
+    let l = lakeCache.get(key);
+    if (l !== undefined) return l;
+    l = null;
+    const x = (ci + 0.25 + 0.5 * hash(ci, cj, seed + 20)) * LAKE_CELL, y = (cj + 0.25 + 0.5 * hash(ci, cj, seed + 21)) * LAKE_CELL;
+    if (x >= 0 && y >= 0 && x < W && y < H) {
       const q = distances(x, y, seed), desert = sites[nearest(q.d)].t === DESERT;
-      if (hash(i, j, seed + 22) >= (desert ? 0.2 : 0.75)) continue;
-      const r = 1.6 + hash(i, j, seed + 23) * 4;
-      if (nearSite(x, y, r + 6) || landDistance(x, y, q.d, seed) < r * 2 + 4 || mountain(x, y, q.d, seed) > 0.05) continue;
-      out.push({ x, y, r });
+      const r = 5 + Math.pow(hash(ci, cj, seed + 23), 1.6) * 22;
+      if (hash(ci, cj, seed + 22) < (desert ? 0.22 : 0.7) && !nearSite(x, y, r + 40) && landDistance(x, y, q.d, seed) > r * 2 + 20 && mountain(x, y, q.d, seed) <= 0.05) l = { x, y, r };
     }
-    return out;
+    lakeCache.set(key, l);
+    return l;
+  }
+  function lakeDistance(x, y, seed) { // tiles to the nearest lake shore (negative: in the lake), at most 99
+    const ci = Math.floor(x / LAKE_CELL), cj = Math.floor(y / LAKE_CELL);
+    let best = 99;
+    for (let j = cj - 1; j <= cj + 1; j++) for (let i = ci - 1; i <= ci + 1; i++) {
+      const l = lakeIn(i, j, seed); if (!l) continue;
+      const far = Math.hypot(x - l.x, y - l.y);
+      if (far - l.r * 1.9 > best) continue;
+      best = Math.min(best, far - l.r * (1 + 0.62 * noise(x, y, seed + 24, 17) + 0.2 * noise(x, y, seed + 25, 6, 2)));
+    }
+    return best;
   }
 
-  // ------------------------------------------------------------------ generating
-  function generate(seed) {
-    const n = W * H;
-    const biome = new Uint8Array(n), ground = new Uint8Array(n), tree = new Uint8Array(n), tint = new Array(n);
-    const lakes = makeLakes(seed), beach = new Uint8Array(n);
-    for (let y = 0; y < H; y++) for (let x = 0; x < W; x++) {
-      const i = y * W + x, q = distances(x, y, seed), best = nearest(q.d), b = sites[best].t;
-      biome[i] = b;
-      // grass colour: a soft mix of the biome colours
-      let r = 0, g = 0, bl = 0, sum = 0;
-      for (let k = 0; k < sites.length; k++) {
-        let w = Math.max(0, q.d[best] + 20 - q.d[k]); if (!w) continue;
-        w = w * w * TINT_STRENGTH[sites[k].t]; const c = GRASS_COLORS[sites[k].t];
-        r += w * c[0]; g += w * c[1]; bl += w * c[2]; sum += w;
-      }
-      const step = (v) => clamp(Math.round(v / sum / 10) * 10, 0, 255); // (in steps, so that only a few pictures are needed)
-      tint[i] = '#' + ((1 << 24) | (step(r) << 16) | (step(g) << 8) | step(bl)).toString(16).slice(1);
+  // ------------------------------------------------------------------ one tile: everything about it comes from the seed
+  const palette = [], paletteIx = new Map();
+  function tintIndex(r, g, b) {
+    const key = (r << 16) | (g << 8) | b;
+    let k = paletteIx.get(key);
+    if (k === undefined) { k = palette.length; palette.push('#' + ((1 << 24) | key).toString(16).slice(1)); paletteIx.set(key, k); }
+    return k;
+  }
+  const inClearing = (x, y) => Math.abs(x - START.x) <= CLEAR_X && Math.abs(y - START.y) <= CLEAR_Y;
+  function column(seed, x, y) { // {biome, ground, tree, tint (index into the palette)}
+    const q = distances(x, y, seed), best = nearest(q.d), b = sites[best].t;
+    // grass colour: a soft mix of the biome colours
+    let r = 0, g = 0, bl = 0, sum = 0;
+    for (let k = 0; k < sites.length; k++) {
+      let w = q.d[best] + 150 - q.d[k]; if (w <= 0) continue;
+      w = w * w * TINT_STRENGTH[sites[k].t]; const c = GRASS_COLORS[sites[k].t];
+      r += w * c[0]; g += w * c[1]; bl += w * c[2]; sum += w;
+    }
+    const step = (v) => clamp(Math.round(v / sum / 5) * 5, 0, 255); // (in small steps: few pictures, no visible blocks)
+    const tint = tintIndex(step(r), step(g), step(bl));
+    const out = (ground, tree) => ({ biome: b, ground, tree: tree || 0, tint });
 
-      const land = landDistance(x, y, q.d, seed);
-      if (land <= 0) { ground[i] = land > -4 ? SHALLOW : SEA; if (b === SNOW && land > -2.5) ground[i] = ICE; continue; }
-      let lake = false;
-      for (const l of lakes) if (Math.hypot(x - l.x, y - l.y) < l.r * (1 + 0.85 * noise(x, y, seed + 24, 4))) { lake = true; break; }
-      if (lake) { ground[i] = b === SNOW ? ICE : LAKE; continue; }
-      const mask = noise(x, y, seed + 11, 70);
-      if (mask > (b === DESERT ? 0.02 : -0.58) && !nearSite(x, y, 7) && riverDistance(q.px, q.py, seed) < 1.15) { ground[i] = RIVER; continue; } // (flowing water never freezes)
-      const m = mountain(x, y, q.d, seed);
-      if (m > 0.32) { ground[i] = m > 0.78 && b !== DESERT ? PEAK : ROCK; continue; }
-      if (land < 1.8) { ground[i] = b === SNOW ? SNOWFIELD : SAND; beach[i] = 1; continue; }
-      ground[i] = b === SNOW ? SNOWFIELD : b === DESERT ? SAND : GRASS;
+    const clear = inClearing(x, y);
+    const land = landDistance(x, y, q.d, seed);
+    if (clear) return out(GRASS);
+    if (land <= 0) return out(b === SNOW && land > -14 ? ICE : land > -12 ? SHALLOW : SEA);
+    const lake = lakeDistance(x, y, seed);
+    if (lake < 0) return out(b === SNOW ? ICE : LAKE);
+    let river = 99;
+    const mask = noise(x, y, seed + 11, 480);
+    if (mask > (b === DESERT ? 0.04 : -0.5) && !nearSite(x, y, 34)) {
+      river = riverDistance(q.px, q.py, seed) - (2.3 + noise(x, y, seed + 14, 70, 2) * 0.9);
+      if (river < 0) return out(RIVER); // (flowing water never freezes)
     }
-    const wetDist = waterDistance(ground, 8);
-    // oases: soil and some grass near the water in the desert
-    for (let i = 0; i < n; i++) {
-      if (biome[i] === DESERT && ground[i] === SAND && !beach[i] && wetDist[i] <= 4) {
-        const x = i % W, y = Math.floor(i / W), q = noise01(x, y, seed + 30, 7);
-        if (q < 0.75 - wetDist[i] * 0.1) ground[i] = q < 0.45 ? GRASS : DIRT;
-      }
+    const m = mountain(x, y, q.d, seed);
+    if (m > 0.32) return out(m > 0.76 && b !== DESERT ? PEAK : ROCK);
+    const water = Math.min(land, lake, river); // tiles to the nearest water
+    let ground = b === SNOW ? SNOWFIELD : b === DESERT ? SAND : GRASS;
+    const beach = land < 4;
+    if (beach) ground = b === SNOW ? SNOWFIELD : SAND;
+    else if (b === DESERT && water <= 14) { // oases: soil and some grass near the water
+      const o = noise01(x, y, seed + 30, 12);
+      if (o < 0.78 - water * 0.036) ground = o < 0.46 ? GRASS : DIRT;
     }
-    // the building ground at the start: dry meadow
-    for (let y = START.y - CLEAR_Y; y <= START.y + CLEAR_Y; y++) for (let x = START.x - CLEAR_X; x <= START.x + CLEAR_X; x++) ground[y * W + x] = GRASS;
     // trees
-    for (let y = 1; y < H - 1; y++) for (let x = 1; x < W - 1; x++) {
-      const i = y * W + x, g = ground[i], b = biome[i];
-      if (Math.abs(x - START.x) <= CLEAR_X && Math.abs(y - START.y) <= CLEAR_Y) continue;
-      const palmGround = b === DESERT && (g === GRASS || ((g === SAND || g === DIRT) && wetDist[i] <= 2));
-      const beachPalm = b === RAINFOREST && g === SAND && wetDist[i] <= 3;
-      if (g !== GRASS && !palmGround && !beachPalm) continue;
-      const q = hash(x, y, seed + 40), kind = hash(x, y, seed + 41);
-      let share = 0, species = 0;
-      if (b === TEMPERATE) { // single trees on open land, and whole forests
-        share = lerp(0.02, 0.5, smooth(0.52, 0.68, noise01(x, y, seed + 42, 22)));
-        species = kind < lerp(0.12, 0.85, noise01(x, y, seed + 43, 34)) ? SPRUCE : hash(x, y, seed + 44) < 0.62 ? OAK : BIRCH;
-      } else if (b === TUNDRA) { share = lerp(0.01, 0.09, smooth(0.5, 0.68, noise01(x, y, seed + 42, 22))); species = kind < 0.55 ? TUNDRA_SPRUCE : DWARF_BIRCH; }
-      else if (b === RAINFOREST) { // many big trees, with clearings to build in
-        const open = smooth(0.5, 0.62, noise01(x, y, seed + 45, 18));
-        share = beachPalm ? 0.14 : lerp(0.58, 0.03, open); species = beachPalm ? PALM : kind < 0.45 ? JUNGLE_BIG : JUNGLE_SMALL;
-      } else if (b === DESERT) { share = 0.14; species = PALM; }
-      if (q < share) tree[i] = species;
-    }
-    return { seed, w: W, h: H, biome, ground, tree, tint, lakes };
-  }
-
-  // steps to the nearest water (4 neighbours), counted up to "max"
-  function waterDistance(ground, max) {
-    const n = W * H, d = new Uint8Array(n).fill(max + 1), queue = [];
-    for (let i = 0; i < n; i++) if (ground[i] <= ICE) { d[i] = 0; queue.push(i); }
-    for (let k = 0; k < queue.length; k++) {
-      const i = queue[k]; if (d[i] >= max) continue;
-      const x = i % W;
-      for (const j of [x > 0 ? i - 1 : -1, x < W - 1 ? i + 1 : -1, i - W, i + W]) if (j >= 0 && j < n && d[j] > d[i] + 1) { d[j] = d[i] + 1; queue.push(j); }
-    }
-    return d;
+    const palmGround = b === DESERT && (ground === GRASS || ((ground === SAND || ground === DIRT) && water <= 5));
+    const beachPalm = b === RAINFOREST && ground === SAND && water <= 7;
+    if (ground !== GRASS && !palmGround && !beachPalm) return out(ground);
+    const roll = hash(x, y, seed + 40), kind = hash(x, y, seed + 41);
+    let share = 0, species = 0;
+    if (b === TEMPERATE) { // single trees on open land, and whole forests
+      share = lerp(0.015, 0.5, smooth(0.54, 0.68, noise01(x, y, seed + 42, 70)));
+      species = kind < lerp(0.12, 0.85, noise01(x, y, seed + 43, 130)) ? SPRUCE : hash(x, y, seed + 44) < 0.62 ? OAK : BIRCH;
+    } else if (b === TUNDRA) { share = lerp(0.008, 0.09, smooth(0.52, 0.68, noise01(x, y, seed + 42, 70))); species = kind < 0.55 ? TUNDRA_SPRUCE : DWARF_BIRCH; }
+    else if (b === RAINFOREST) { // many big trees, with clearings to build in
+      const open = smooth(0.49, 0.6, noise01(x, y, seed + 45, 55));
+      share = beachPalm ? 0.14 : lerp(0.56, 0.03, open); species = beachPalm ? PALM : kind < 0.45 ? JUNGLE_BIG : JUNGLE_SMALL;
+    } else if (b === DESERT) { share = 0.13; species = PALM; }
+    return out(ground, roll < share ? species : 0);
   }
 
   // ------------------------------------------------------------------ the world of a saved game (st.land is made from the seed and never saved)
-  const cacheBySeed = {};
+  function makeLand(st) {
+    const n = W * H, cw = Math.ceil(W / CHUNK), ready = new Uint8Array(cw * Math.ceil(H / CHUNK));
+    const land = { biome: new Uint8Array(n), ground: new Uint8Array(n), tree: new Uint8Array(n), tintIx: new Uint16Array(n), made: 0 };
+    function make(ci, cj) {
+      ready[cj * cw + ci] = 1; land.made++;
+      const seed = st.world.seed;
+      for (let y = cj * CHUNK; y < Math.min(H, (cj + 1) * CHUNK); y++) for (let x = ci * CHUNK; x < Math.min(W, (ci + 1) * CHUNK); x++) {
+        const i = y * W + x, c = column(seed, x, y);
+        land.biome[i] = c.biome; land.tintIx[i] = c.tint;
+        land.ground[i] = st.flat[i] ? GRASS : c.ground;
+        land.tree[i] = st.felled[i] || st.flat[i] ? 0 : c.tree;
+      }
+    }
+    // makes sure that the tile "i" (or all tiles of a rectangle) has been worked out
+    land.need = (i) => { const ci = ((i % W) / CHUNK) | 0, cj = (i / W / CHUNK) | 0; if (!ready[cj * cw + ci]) make(ci, cj); };
+    land.needRect = (x0, y0, x1, y1) => { for (let cj = Math.max(0, (y0 / CHUNK) | 0); cj <= Math.min(Math.ceil(H / CHUNK) - 1, (y1 / CHUNK) | 0); cj++) for (let ci = Math.max(0, (x0 / CHUNK) | 0); ci <= Math.min(cw - 1, (x1 / CHUNK) | 0); ci++) if (!ready[cj * cw + ci]) make(ci, cj); };
+    return land;
+  }
   function attach(st, seed) {
     st.world = st.world || { seed: seed || 4 };
-    st.felled = st.felled || {}; st.chop = st.chop || {};
-    const base = cacheBySeed[st.world.seed] || (cacheBySeed[st.world.seed] = generate(st.world.seed));
-    const tree = base.tree.slice();
-    for (const i of Object.keys(st.felled)) tree[i] = 0;
-    st.land = { biome: base.biome, ground: base.ground, tint: base.tint, tree };
+    st.felled = st.felled || {}; st.chop = st.chop || {}; st.flat = st.flat || {};
+    st.land = makeLand(st);
     return st;
   }
   // (a state without a world, as in some tests, is flat free ground)
-  const groundAt = (st, i) => st.land ? st.land.ground[i] : GRASS;
-  const treeAt = (st, i) => st.land ? st.land.tree[i] : 0;
+  const need = (st, i) => { const l = st.land; if (l.need && i >= 0 && i < W * H) l.need(i); return l; };
+  const groundAt = (st, i) => st.land ? need(st, i).ground[i] : GRASS;
+  const treeAt = (st, i) => st.land ? need(st, i).tree[i] : 0;
+  const biomeAt = (st, i) => st.land ? need(st, i).biome[i] : TEMPERATE;
+  const tintAt = (st, i) => { const l = need(st, i); return l.tint ? l.tint[i] : palette[l.tintIx[i]]; };
   const isWater = (g) => g <= LAKE;                         // open water: only a bridge goes there
   const isRock = (g) => g === ROCK || g === PEAK;
   const buildable = (st, i) => { const g = groundAt(st, i); return g >= SAND && g <= SNOWFIELD; };
@@ -209,11 +235,13 @@
   // a free tile to stand on: nothing built on it (a door or bridge is not counted as free here) and not in the way
   const standable = (st, i, f) => !st.floors[f || 0].cells[i] && !blocked(st, i, null, f);
 
+  // the colour of a place on the world map, worked out without making the land there
+  const tintColour = (k) => palette[k];
   function describe(st, i) {
     if (treeAt(st, i)) return TREES[treeAt(st, i)];
     return GROUND[groundAt(st, i)];
   }
 
-  const api = { W, H, START, SITES, BIOMES, GROUND, TREES, WOOD, TEMPERATE, DESERT, RAINFOREST, TUNDRA, SNOW, WATER, SEA, SHALLOW, RIVER, LAKE, ICE, SAND, GRASS, DIRT, SNOWFIELD, ROCK, PEAK, PALM, generate, attach, groundAt, treeAt, isWater, isRock, buildable, describe, WALKABLE, bedHead, blocksWay, blocked, standable, waterDistance, noise };
+  const api = { W, H, CHUNK, START, SITES, BIOMES, GROUND, TREES, WOOD, TEMPERATE, DESERT, RAINFOREST, TUNDRA, SNOW, WATER, SEA, SHALLOW, RIVER, LAKE, ICE, SAND, GRASS, DIRT, SNOWFIELD, ROCK, PEAK, PALM, column, tintColour, attach, groundAt, treeAt, biomeAt, tintAt, isWater, isRock, buildable, describe, WALKABLE, bedHead, blocksWay, blocked, standable, noise };
   if (typeof module !== 'undefined') module.exports = api; else root.World = api;
 })(typeof window !== 'undefined' ? window : globalThis);

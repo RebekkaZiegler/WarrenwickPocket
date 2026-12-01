@@ -4,7 +4,7 @@ document.getElementById('f').onload = () => setTimeout(() => {
   const w = document.getElementById('f').contentWindow, doc = w.document, g = (w.__game.setPlaying(false), w.__game.setHour(12), w.__game);
   const cv = doc.getElementById('c'), r = cv.getBoundingClientRect();
   const OX = w.World.START.x - 6, OY = w.World.START.y - 7, I = (x, y) => (y + OY) * w.World.W + x + OX;
-  localStorage.removeItem('warrenwick-pocket-v4');
+  localStorage.removeItem('warrenwick-pocket-v5');
   const at = (x, y) => { const q = cv.getBoundingClientRect(), now = g.geometry(); return { clientX: q.left + now.ox + (x + OX + 0.5) * now.cs, clientY: q.top + now.oy + (y + OY + 0.5) * now.cs, pointerId: 1, bubbles: true }; }; // the info text can move the canvas
   const drag = (x0, y0, x1, y1) => {
     cv.dispatchEvent(new w.PointerEvent('pointerdown', at(x0, y0)));

@@ -3,7 +3,9 @@
 // All pictures come from Art (js/art.js): default = drawn with shapes, exchangeable by a theme (?theme=name loads themes/name/theme.json).
 (function () {
   const W = World.W, H = World.H;
-  const SAVE = 'warrenwick-pocket-v4', OLD_SAVE = 'warrenwick-pocket-v3'; // (the old small house is left untouched under its old name)
+  // saves of the two older, smaller maps are read once and left untouched under their old names
+  const SAVE = 'warrenwick-pocket-v5', MIDDLE_SAVE = 'warrenwick-pocket-v4', OLD_SAVE = 'warrenwick-pocket-v3';
+  const MIDDLE_START = { x: 200, y: 77 }; // where the building ground lay on the 256 x 192 map
   // the build menu: HOUSE (walls, windows, doors) and FURNITURE with its groups; Delete, Demolish and Zone are always there
   const HOUSE = [['wall', 'Wall'], ['window', 'Window'], ['door', 'Door'], ['bridge', 'Bridge']];
   const FURNITURE_MENU = [
@@ -48,7 +50,9 @@
     try {
       const s = JSON.parse(localStorage.getItem(SAVE) || 'null');
       if (s && s.w === W && s.h === H && s.floors.length === 1) { Builder.unpack(s); s.builder.inv = s.builder.inv || {}; return World.attach(s); }
-      const o = JSON.parse(localStorage.getItem(OLD_SAVE) || 'null'); // the house from the small map moves onto the meadow at the start
+      const m = JSON.parse(localStorage.getItem(MIDDLE_SAVE) || 'null');
+      if (m && m.w === 256 && m.h === 192 && m.floors.length === 1) return World.attach(Builder.migrate(Builder.unpack(m), W, H, World.START.x - MIDDLE_START.x, World.START.y - MIDDLE_START.y));
+      const o = JSON.parse(localStorage.getItem(OLD_SAVE) || 'null'); // the house from the very first small map moves onto the meadow at the start
       if (o && o.w === 12 && o.h === 14 && o.floors.length === 1) {
         for (const f of o.floors) { f.after = f.after || {}; if (!f.ordered) f.ordered = f.plan.map((p, i) => JSON.stringify(p) !== JSON.stringify(f.cells[i])); }
         return World.attach(Builder.migrate(o, W, H, World.START.x - 6, World.START.y - 7));
@@ -59,7 +63,7 @@
   function save() { try { localStorage.setItem(SAVE, JSON.stringify(Builder.pack(st))); } catch (e) { /* full */ } }
 
   // ------------------------------------------------------------------ the camera: which part of the big world is seen, and how large
-  const ZOOMS = [1, 2, 3, 4];
+  const ZOOMS = [0.5, 1, 2, 3, 4];
   const cam = { x: World.START.x, y: World.START.y, k: 2 }; // x, y: the tile in the middle of the screen; k: size of a tile in 16s
   let vx0 = 0, vy0 = 0, vx1 = 0, vy1 = 0; // the tiles on the screen
   function place() { // where tile (0,0) lies on the screen
@@ -68,6 +72,7 @@
     ox = Math.round(cw / 2 - (cam.x + 0.5) * cs); oy = Math.round(ch / 2 - (cam.y + 0.5) * cs);
     vx0 = Math.max(0, Math.floor(-ox / cs)); vy0 = Math.max(0, Math.floor(-oy / cs));
     vx1 = Math.min(W - 1, Math.ceil((cw - ox) / cs)); vy1 = Math.min(H - 1, Math.ceil((ch - oy) / cs));
+    if (st.land.needRect) st.land.needRect(vx0 - 2, vy0 - 2, vx1 + 2, vy1 + 5); // (the land is made when it is first looked at)
   }
   const pan = (dx, dy) => { cam.x -= dx / cs; cam.y -= dy / cs; place(); };
   function zoom(step, px, py) { // zoom in or out, the point (px, py) of the screen stays where it is
@@ -94,8 +99,18 @@
   const isWallish = (c) => c && (c.t === 'wall' || c.t === 'window' || c.t === 'door');
 
   // ------------------------------------------------------------------ the picture
-  function roomCellSet() { const s = new Set(); for (const r of rooms) for (const [x, y] of r.cells) s.add(y * W + x); return s; }
-  function roomOf(x, y) { for (const r of rooms) for (const [cx, cy] of r.cells) if (cx === x && cy === y) return r; return null; }
+  let roomAt = new Map(), litTiles = new Set(); // tile -> its room; the tiles of rooms with a light
+  function indexRooms() {
+    roomAt = new Map(); litTiles = new Set();
+    for (const r of rooms) {
+      let x0 = W, y0 = H, x1 = 0, y1 = 0, sx = 0, sy = 0;
+      for (const [x, y] of r.cells) { roomAt.set(y * W + x, r); if (r.lit) litTiles.add(y * W + x); if (x < x0) x0 = x; if (x > x1) x1 = x; if (y < y0) y0 = y; if (y > y1) y1 = y; sx += x; sy += y; }
+      r.box = [x0, y0, x1, y1]; r.centre = [sx / r.cells.length, sy / r.cells.length];
+    }
+    inRoom = roomAt;
+  }
+  const onScreen = (r) => r.box[2] >= vx0 - 2 && r.box[0] <= vx1 + 2 && r.box[3] >= vy0 - 6 && r.box[1] <= vy1 + 2;
+  function roomOf(x, y) { return roomAt.get(y * W + x) || null; }
 
   // a wall of a vertical run (something solid north or south, nothing east or west) is seen edge-on: a narrow strip
   const solidAt = (x, y) => { if (x < 0 || y < 0 || x >= W || y >= H) return false; const i = y * W + x; return isWallish(fl().cells[i]) || isWallish(fl().plan[i]); };
@@ -153,12 +168,12 @@
   const GROUND_PIC = { [G_.SEA]: 'sea', [G_.SHALLOW]: 'shallow', [G_.RIVER]: 'fresh', [G_.LAKE]: 'fresh', [G_.ICE]: 'ice', [G_.SAND]: 'sand', [G_.DIRT]: 'soil', [G_.SNOWFIELD]: 'snow', [G_.ROCK]: 'rock', [G_.PEAK]: 'peak' };
   const scatter = (x, y) => { let h = Math.imul(x, 374761393) + Math.imul(y, 668265263) | 0; h = Math.imul(h ^ (h >>> 13), 1274126177); return (h ^ (h >>> 16)) >>> 0; }; // a fixed random number per tile
   const CORNER = [6, 4, 3, 2, 1, 1]; // art pixels per row of a rounded shore corner
-  const shoreColour = (i) => { const g = st.land.ground[i]; return g === World.GRASS ? Art.meadowColour(st.land.tint[i]) : g === World.SNOWFIELD ? '#e4eef4' : g === World.DIRT ? '#7a5228' : World.isRock(g) ? '#6a5d52' : '#d9b26e'; };
+  const shoreColour = (i) => { const g = st.land.ground[i]; return g === World.GRASS ? Art.meadowColour(World.tintAt(st, i)) : g === World.SNOWFIELD ? '#e4eef4' : g === World.DIRT ? '#7a5228' : World.isRock(g) ? '#6a5d52' : '#d9b26e'; };
   const FRINGE = [3, 1, 2, 4, 2, 1, 3, 2, 1, 4, 2, 3, 1, 2, 3, 1]; // art pixels: how far the grass hangs over, along an edge
   function fringe(x, y, px, py, u) { // grass grows raggedly over the edge of sand, soil and snow next to it
     for (const [dx, dy] of [[0, -1], [0, 1], [-1, 0], [1, 0]]) {
       const nx = x + dx, ny = y + dy; if (nx < 0 || ny < 0 || nx >= W || ny >= H || st.land.ground[ny * W + nx] !== World.GRASS || inRoom.has(ny * W + nx)) continue;
-      const colour = Art.meadowColour(st.land.tint[ny * W + nx]), dark = Art.shade(colour, -0.3), from = scatter(x + dx, y + dy) % 16;
+      const colour = Art.meadowColour(World.tintAt(st, ny * W + nx)), dark = Art.shade(colour, -0.3), from = scatter(x + dx, y + dy) % 16;
       for (let k = 0; k < 16; k++) {
         const len = FRINGE[(k + from) % 16];
         const bar = (a, n, c) => { ctx.fillStyle = c; if (dy) ctx.fillRect(px + k * u, dy < 0 ? py + a * u : py + cs - (a + n) * u, u, n * u); else ctx.fillRect(dx < 0 ? px + a * u : px + cs - (a + n) * u, py + k * u, n * u, u); };
@@ -171,7 +186,7 @@
     const bridge = fl().cells[i] && fl().cells[i].t === 'bridge';
     if (inRoom.has(i) && !bridge) { Art.draw(ctx, 'floor', px, py, cs); return; }
     const water = World.isWater(g);
-    if (g === World.GRASS) Art.draw(ctx, 'meadow', px, py, cs, { col: st.land.tint[i], v: v % 31 === 0 ? 2 : v % 6 === 0 ? 3 : v % 5 === 0 ? 1 : v % 7 === 0 ? 4 : 0 });
+    if (g === World.GRASS) Art.draw(ctx, 'meadow', px, py, cs, { col: World.tintAt(st, i), v: v % 31 === 0 ? 2 : v % 6 === 0 ? 3 : v % 5 === 0 ? 1 : v % 7 === 0 ? 4 : 0 });
     else {
       const pic = g === World.ROCK && st.land.biome[i] === World.DESERT ? 'drock' : GROUND_PIC[g];
       Art.draw(ctx, 'ground', px, py, cs, { g: pic, v: v % 3, f: water ? (Math.floor(clock * 1.6 + (x + y) * 0.35) % 3) : 0 });
@@ -232,14 +247,13 @@
 
   function render() {
     ctx.fillStyle = '#173f5c'; ctx.fillRect(0, 0, cw, ch);
-    inRoom = roomCellSet();
     place();
     for (let y = vy0; y <= vy1; y++) for (let x = vx0; x <= vx1; x++) drawGround(x, y);
     for (let y = vy0; y <= vy1; y++) for (let x = vx0; x <= vx1; x++) wallShadows(x, y);
     const busy = busyTiles();
     const w = st.work, b = st.builder;
     const night = darkness(hour) > 0.45;
-    const lit = new Set(rooms.filter((r) => r.lit).flatMap((r) => r.cells.map(([x, y]) => y * W + x)));
+    const lit = litTiles;
     // bridges lie flat on the water
     for (let y = vy0; y <= vy1; y++) for (let x = vx0; x <= vx1; x++) {
       const i = y * W + x, c = fl().cells[i], p = fl().plan[i];
@@ -335,6 +349,10 @@
   function residentsLine() {
     const list = st.citizens || [], guests = st.guests || [];
     if (!list.length && !guests.length) return Population.townHall(st, rooms) ? '' : 'To get residents: put a Town Hall desk into a closed room with a door.';
+    if (list.length + guests.length > 8) {
+      const homeless = list.filter((c) => c.bed == null).length;
+      return list.length + ' residents' + (homeless ? ' (' + homeless + ' without a home)' : '') + (guests.length ? ', ' + guests.length + ' guests' : '') + '. Click one to see who it is.';
+    }
     return (list.length ? 'Residents: ' + list.map(doing).join(', ') + '.' : '') +
       (guests.length ? (list.length ? ' ' : '') + 'Guests: ' + guests.map((g) => g.name + (g.visitor ? ' (visitor)' : '') + ' ' + (g.phase === 'leaving' ? 'leaving' : WORDS[g.state])).join(', ') + '.' : '');
   }
@@ -377,9 +395,8 @@
   function labels() {
     ctx.textAlign = 'center'; ctx.textBaseline = 'middle';
     for (const rm of rooms) {
-      let sx = 0, sy = 0; for (const [x, y] of rm.cells) { sx += x; sy += y; }
-      const cx = ox + (sx / rm.cells.length + 0.5) * cs, cy = oy + (sy / rm.cells.length + 0.5) * cs - cs * 0.5;
-      if (cx < -80 || cy < -40 || cx > cw + 80 || cy > ch + 40) continue;
+      if (!onScreen(rm) || (cam.k < 1 && !rm.needsDoor)) continue; // (far out the signs would only cover the village)
+      const cx = ox + (rm.centre[0] + 0.5) * cs, cy = oy + (rm.centre[1] + 0.5) * cs - cs * 0.5;
       const text = rm.needsDoor ? 'needs a door!' : rm.kind + (rm.zone === 'private' ? ' (private)' : '');
       ctx.font = 'bold ' + Math.max(10, cs * 0.45) + 'px sans-serif';
       const tw = ctx.measureText(text).width + 10;
@@ -417,7 +434,7 @@
     const bx = ox + x * cs, by = oy + (y + 1) * cs, len = cs * s.len, dx = s.slant * len;
     ctx.beginPath(); ctx.moveTo(bx + cs * 0.15, by); ctx.lineTo(bx + cs * 0.85, by); ctx.lineTo(bx + cs * 0.85 + dx, by + len); ctx.lineTo(bx + cs * 0.15 + dx, by + len); ctx.closePath();
   }
-  function clipRooms() { ctx.beginPath(); for (const r of rooms) for (const [x, y] of r.cells) ctx.rect(ox + x * cs, oy + y * cs, cs, cs); ctx.clip(); }
+  function clipRooms() { ctx.beginPath(); for (const r of rooms) if (onScreen(r)) for (const [x, y] of r.cells) ctx.rect(ox + x * cs, oy + y * cs, cs, cs); ctx.clip(); }
 
   const off = document.createElement('canvas');
   function lighting() {
@@ -449,18 +466,24 @@
   // (older saves may still hold a bed whose head sticks into something: it is taken away)
   function sanitize() {
     const f = fl();
-    for (let i = 0; i < f.plan.length; i++) {
+    for (const key of Object.keys(f.plan)) {
+      const i = +key;
       const p = f.plan[i], x = i % W, y = Math.floor(i / W);
       if (p && !f.cells[i] && (p.t === 'window' || p.t === 'door') && isSide(x, y)) f.plan[i] = { t: 'wall' };
-      if (p && p.kind === 'bed' && (y === 0 || f.plan[i - W])) { f.plan[i] = null; if (f.cells[i]) f.ordered[i] = true; }
+      if (p && p.kind === 'bed' && (y === 0 || f.plan[i - W])) { delete f.plan[i]; if (f.cells[i]) f.ordered[i] = true; }
     }
   }
   let hintUntil = 0, hint = '';
   function showHint(text) { hint = text; hintUntil = clock + 4; refresh(); }
-  function refresh() {
+  function refresh() { // after something was built, drawn or changed
     sanitize();
     rooms = Rooms.findRooms(fl());
-    const lines = rooms.map((rm) => rm.kind + (rm.zone === 'private' ? ' [private: residents only]' : rm.guestOk ? ' [public: guests welcome]' : ' [public, but guests cannot get in]') + (rm.needsDoor ? ' (needs a door)' : '') + ': doors ' + rm.doors + ', windows ' + rm.windows + ', decoration ' + rm.deco + (rm.lit ? ', lit at night' : ', dark at night') + ' = happiness ' + rm.happiness);
+    indexRooms();
+    updateInfo();
+    save();
+  }
+  function updateInfo() {
+    const lines = rooms.length > 3 ? [rooms.length + ' rooms. Click into one to see it.'] : rooms.map((rm) => rm.kind + (rm.zone === 'private' ? ' [private: residents only]' : rm.guestOk ? ' [public: guests welcome]' : ' [public, but guests cannot get in]') + (rm.needsDoor ? ' (needs a door)' : '') + ': doors ' + rm.doors + ', windows ' + rm.windows + ', decoration ' + rm.deco + (rm.lit ? ', lit at night' : ', dark at night') + ' = happiness ' + rm.happiness);
     const pend = Builder.pending(st).length, drawn = Builder.drafts(st).length;
     const bb = document.getElementById('build'); bb.textContent = 'Build' + (drawn ? ' (' + drawn + ')' : ''); bb.disabled = !drawn;
     const inv = Object.entries(st.builder.inv || {}).map(([m, n]) => n + ' ' + m).join(', ');
@@ -468,8 +491,7 @@
     document.getElementById('hall').disabled = !Population.townHall(st, rooms);
     residentsText = residentsLine();
     renderPanel(); renderCard();
-    document.getElementById('info').textContent = (clock < hintUntil ? hint + ' ' : '') + (residentsText ? residentsText + '\n' : '') + (pend ? (st.stuck ? 'The builder cannot get to ' + st.stuck + (st.stuck === 1 ? ' job' : ' jobs') + ': is a door or a bridge missing? ' : 'Builder: ' + pend + ' jobs to go. ') : '') + (lines.length ? lines.join('\n') : (drawn ? 'This is only a draft - press Build.' : 'Draw walls around a space, then press Build: a closed space is a room.'));
-    save();
+    document.getElementById('info').textContent = (clock < hintUntil ? hint + ' ' : '') + (residentsText ? residentsText + '\n' : '') + (pend ? (st.stuck ? 'The builder cannot get to ' + st.stuck + (st.stuck === 1 ? ' job' : ' jobs') + ': is a door or a bridge missing? ' : 'Builder: ' + pend + ' jobs to go. ') : '') + (lines.length ? lines.join('\n') : (drawn ? 'This is only a draft - press Build.' : 'Choose Wall, draw walls around a space and press Build: a closed space is a room.'));
   }
 
   // ------------------------------------------------------------------ input: draw with finger or mouse
@@ -670,26 +692,44 @@
   // the middle of what has been built, else the start
   function homeSpot() {
     let sx = 0, sy = 0, n = 0;
-    const f = fl(); for (let i = 0; i < f.cells.length; i++) if (f.cells[i] && f.cells[i].t !== 'bridge') { sx += i % W; sy += Math.floor(i / W); n++; }
-    return n ? [Math.round(sx / n), Math.round(sy / n)] : [World.START.x, World.START.y];
+    // the building nearest to the middle of all of them (so that Home never lands in the empty country between two villages)
+    const f = fl(), list = Object.keys(f.cells).map(Number).filter((i) => f.cells[i] && f.cells[i].t !== 'bridge');
+    for (const i of list) { sx += i % W; sy += Math.floor(i / W); n++; }
+    if (!n) return [World.START.x, World.START.y];
+    sx /= n; sy /= n;
+    let near = list[0], best = Infinity;
+    for (const i of list) { const d = Math.hypot(i % W - sx, Math.floor(i / W) - sy); if (d < best) { best = d; near = i; } }
+    return best < 8 ? [Math.round(sx), Math.round(sy)] : [near % W, Math.floor(near / W)];
   }
   const MAP_COLORS = { [World.SEA]: [30, 60, 110], [World.SHALLOW]: [50, 100, 160], [World.RIVER]: [72, 150, 220], [World.LAKE]: [72, 150, 220], [World.ICE]: [196, 228, 244], [World.SAND]: [230, 212, 150], [World.DIRT]: [160, 120, 80], [World.SNOWFIELD]: [244, 248, 251], [World.ROCK]: [128, 118, 106], [World.PEAK]: [220, 224, 230] };
+  const MAP_W = 256, MAP_H = 192, PER = W / MAP_W; // one dot of the map stands for PER x PER tiles
+  let mapPicture = null, mapSeed = null;
+  function landPicture() { // the land as seen from high above, from one tile out of every square (made once per world)
+    if (mapPicture && mapSeed === st.world.seed) return mapPicture;
+    const c = document.createElement('canvas'); c.width = MAP_W; c.height = MAP_H;
+    const g = c.getContext('2d'), im = g.createImageData(MAP_W, MAP_H);
+    for (let y = 0; y < MAP_H; y++) for (let x = 0; x < MAP_W; x++) {
+      const t = World.column(st.world.seed, Math.floor((x + 0.5) * PER), Math.floor((y + 0.5) * PER));
+      let col = MAP_COLORS[t.ground];
+      if (!col) { const n = parseInt(World.tintColour(t.tint).slice(1), 16); col = [n >> 16, (n >> 8) & 255, n & 255]; }
+      if (t.tree) col = [col[0] * 0.5, col[1] * 0.62, col[2] * 0.5];
+      im.data.set([col[0], col[1], col[2], 255], (y * MAP_W + x) * 4);
+    }
+    g.putImageData(im, 0, 0);
+    mapSeed = st.world.seed; mapPicture = c;
+    return c;
+  }
   function openMap(show) {
     const box = document.getElementById('mapbox'); box.hidden = !show;
     if (!show) return;
-    const mc = document.getElementById('mapc'), g = mc.getContext('2d'), im = g.createImageData(W, H), f = fl();
-    for (let i = 0; i < W * H; i++) {
-      let c = MAP_COLORS[st.land.ground[i]];
-      if (!c) { const n = parseInt(st.land.tint[i].slice(1), 16); c = [n >> 16, (n >> 8) & 255, n & 255]; }
-      if (st.land.tree[i]) c = [c[0] * 0.5, c[1] * 0.62, c[2] * 0.5];
-      if (f.cells[i]) c = [225, 60, 50];
-      im.data.set([c[0], c[1], c[2], 255], i * 4);
-    }
-    g.putImageData(im, 0, 0);
-    g.fillStyle = '#ffe030'; g.fillRect(Math.round(st.builder.x) - 1, Math.round(st.builder.y) - 1, 3, 3);
-    g.strokeStyle = '#fff'; g.lineWidth = 1; g.strokeRect(-ox / cs + 0.5, -oy / cs + 0.5, cw / cs, ch / cs);
+    const g = document.getElementById('mapc').getContext('2d'), f = fl();
+    g.drawImage(landPicture(), 0, 0);
+    g.fillStyle = '#e13c32';
+    for (const key of Object.keys(f.cells)) { const i = +key; if (f.cells[i]) g.fillRect(Math.floor(i % W / PER), Math.floor(Math.floor(i / W) / PER), 2, 2); }
+    g.fillStyle = '#ffe030'; g.fillRect(Math.round(st.builder.x / PER) - 1, Math.round(st.builder.y / PER) - 1, 3, 3);
+    g.strokeStyle = '#fff'; g.lineWidth = 1; g.strokeRect(-ox / cs / PER + 0.5, -oy / cs / PER + 0.5, Math.max(3, cw / cs / PER), Math.max(3, ch / cs / PER));
     g.font = 'bold 8px sans-serif'; g.textAlign = 'center'; g.fillStyle = '#fff'; g.strokeStyle = 'rgba(0,0,0,0.7)'; g.lineWidth = 2;
-    World.BIOMES.forEach((name, b) => { const s = World.SITES.find((q) => q[2] === b), label = ['Temperate', 'Desert', 'Rainforest', 'Tundra', 'Snow'][b]; g.strokeText(label, s[0] * W, s[1] * H); g.fillText(label, s[0] * W, s[1] * H); });
+    World.BIOMES.forEach((name, b) => { const s = World.SITES.find((q) => q[2] === b), label = ['Temperate', 'Desert', 'Rainforest', 'Tundra', 'Snow'][b]; g.strokeText(label, s[0] * MAP_W, s[1] * MAP_H); g.fillText(label, s[0] * MAP_W, s[1] * MAP_H); });
   }
   function setPlaying(v) { playing = v; const pl = document.getElementById('play'); pl.classList.toggle('on', v); pl.innerHTML = v ? '&#10074;&#10074;' : '&#9654;'; }
   function buildUi() {
@@ -719,7 +759,7 @@
     const said = Population.update(st, rooms, dt, hour, passed);
     st.hour = hour;
     if (said.length) showHint(said.join(' '));
-    else if (residentsLine() !== residentsText) refresh();
+    else if (residentsLine() !== residentsText) updateInfo();
     else { renderPanel(); renderCard(); }
   }
   function jumpTo(h) { setHour(h); Population.setClock(st, hour); st.hour = hour; } // set by hand: no hours pass
@@ -746,6 +786,6 @@
   const themeName = new URLSearchParams(location.search).get('theme');
   if (themeName) Art.loadTheme('themes/' + themeName + '/theme.json').catch(() => { /* no such theme: default look */ });
   requestAnimationFrame(frame);
-  window.__game = { cam, lookAt, zoom, openMap, get rooms() { return rooms; }, setPlaying, live(hours) { for (let n = 0; n < Math.round(hours * HOUR_SECONDS / 0.05); n++) { setHour(hour + 0.05 / HOUR_SECONDS); liveOn(0.05, 0.05 / HOUR_SECONDS); } refresh(); render(); }, seeThrough, rugShift, geometry() { return { cs, ox, oy }; }, get st() { return st; }, setMode(m) { jumpTo(PRESET[m]); }, setHour: jumpTo, get hour() { return hour; }, shadeOf, isSide, darkness, sunBeam, setTool(id) { choose(TOOLS.find((t) => t.id === id)); }, get tool() { return tool.id; }, get picked() { return picked; }, refresh, get clock() { return clock; }, advance(sec) { const n = Math.ceil(sec / 0.05); for (let i = 0; i < n; i++) { Builder.step(st, 0.05); clock += 0.05; for (const e of st.events) if (e.cell && e.cell.t === 'item') pops[e.i] = clock; st.events.length = 0; } refresh(); render(); } };
+  window.__game = { info: updateInfo, cam, lookAt, zoom, openMap, get rooms() { return rooms; }, setPlaying, live(hours) { for (let n = 0; n < Math.round(hours * HOUR_SECONDS / 0.05); n++) { setHour(hour + 0.05 / HOUR_SECONDS); liveOn(0.05, 0.05 / HOUR_SECONDS); } refresh(); render(); }, seeThrough, rugShift, geometry() { return { cs, ox, oy }; }, get st() { return st; }, setMode(m) { jumpTo(PRESET[m]); }, setHour: jumpTo, get hour() { return hour; }, shadeOf, isSide, darkness, sunBeam, setTool(id) { choose(TOOLS.find((t) => t.id === id)); }, get tool() { return tool.id; }, get picked() { return picked; }, refresh, get clock() { return clock; }, advance(sec) { const n = Math.ceil(sec / 0.05); for (let i = 0; i < n; i++) { Builder.step(st, 0.05); clock += 0.05; for (const e of st.events) if (e.cell && e.cell.t === 'item') pops[e.i] = clock; st.events.length = 0; } refresh(); render(); } };
   if ('serviceWorker' in navigator) navigator.serviceWorker.register('sw.js').catch(() => {});
 })();

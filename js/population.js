@@ -8,6 +8,7 @@
 (function (root) {
   const C = typeof module !== 'undefined' ? require('./citizens.js') : root.Citizens;
   const Wd = typeof module !== 'undefined' ? require('./world.js') : root.World;
+  const S = typeof module !== 'undefined' ? require('./search.js') : root.Search;
   const START_MONEY = 1000, PRICE_BASE = 200, PRICE_GROWTH = 1.5, GROUP = 2, DELAY_HOURS = 24, START_SETTLERS = 3;
   const ROOM_PRICE = 12, PLAN_HOUR = 6, LEAVE_HOUR = 8, ARRIVE_FROM = 16, ARRIVE_TO = 19.5, GUEST_CHANCE = 0.55;
   const VISITOR_CHANCE = 0.35, VISITOR_MAX_PER_ROOMS = 0.5, PURSE_MIN = 60, PURSE_MAX = 140, MUSICIAN_SHARE = 0.4;
@@ -45,12 +46,7 @@
   // no way there at all: they wait on dry free ground as near as possible (never out in the sea)
   function dryTile(st, rooms, m, what) {
     const r = rooms.find((o) => o.items[what]), [fx, fy] = r ? r.cells[0] : [Wd.START.x % st.w, Wd.START.y % st.h];
-    let best = 0, bd = Infinity;
-    for (let i = 0; i < st.w * st.h; i++) {
-      const d = Math.abs(i % st.w - fx) + Math.abs(Math.floor(i / st.w) - fy);
-      if (d < bd && !m.roomAt.has(i) && !st.floors[0].cells[i] && !Wd.treeAt(st, i) && Wd.buildable(st, i)) { bd = d; best = i; }
-    }
-    return best;
+    return Math.max(0, S.nearestTile(st.w, st.h, fy * st.w + fx, (i) => !m.roomAt.has(i) && !st.floors[0].cells[i] && !Wd.treeAt(st, i) && Wd.buildable(st, i)));
   }
   // newcomers appear a good way off, on a tile from which there is a way to where they are going ("what": the Town Hall or the tavern bar)
   function toEdge(st, rooms, c, what) {

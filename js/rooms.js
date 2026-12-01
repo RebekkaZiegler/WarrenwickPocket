@@ -23,60 +23,59 @@
   }
 
   // Every closed room of one floor: [{cells:[[x,y]...], doors, windows, deco, items:{}, kind, needsDoor, happiness}]
+  // The map is big, so the search starts beside the walls only. A space of more than MAX_ROOM tiles counts as the open country.
+  const MAX_ROOM = 900;
+  const isEdge = (c) => !!c && (c.t === 'wall' || c.t === 'window' || c.t === 'door');
   function findRooms(floor) {
     const { w, h } = floor;
-    const seen = new Uint8Array(w * h);
-    const rooms = [];
-    // a room can only lie between walls: the box around all walls, windows and doors, one tile wider. What reaches its border is outside.
-    let x0 = w, y0 = h, x1 = -1, y1 = -1;
-    for (let i = 0; i < w * h; i++) {
-      const c = floor.cells[i];
-      if (c && (c.t === 'wall' || c.t === 'window' || c.t === 'door')) { const x = i % w, y = (i - x) / w; if (x < x0) x0 = x; if (x > x1) x1 = x; if (y < y0) y0 = y; if (y > y1) y1 = y; }
+    const seen = new Set(), rooms = [], seeds = [];
+    for (const key of Object.keys(floor.cells)) {
+      const i = +key; if (!isEdge(floor.cells[i])) continue;
+      const x = i % w, y = (i - x) / w;
+      if (x > 0) seeds.push(i - 1); if (x < w - 1) seeds.push(i + 1); if (y > 0) seeds.push(i - w); if (y < h - 1) seeds.push(i + w);
     }
-    if (x1 < 0) return rooms;
-    x0 = Math.max(0, x0 - 1); y0 = Math.max(0, y0 - 1); x1 = Math.min(w - 1, x1 + 1); y1 = Math.min(h - 1, y1 + 1);
-    for (let sy = y0; sy <= y1; sy++) {
-      for (let sx = x0; sx <= x1; sx++) {
-        const c0 = cellAt(floor, sx, sy);
-        if (seen[sy * w + sx] || (c0 && c0.t !== 'item' && c0.t !== 'bridge')) continue;
-        const cells = [], items = {};
-        const doors = new Set(), windows = new Set();
-        let open = false;
-        const stack = [[sx, sy]];
-        seen[sy * w + sx] = 1;
-        while (stack.length) {
-          const [x, y] = stack.pop();
-          cells.push([x, y]);
-          const c = cellAt(floor, x, y);
-          if (c && c.t === 'item') items[c.kind] = (items[c.kind] || 0) + 1;
-          for (const [dx, dy] of [[1, 0], [-1, 0], [0, 1], [0, -1]]) {
-            const nx = x + dx, ny = y + dy;
-            if (nx < x0 || ny < y0 || nx > x1 || ny > y1) { open = true; continue; }
-            const n = cellAt(floor, nx, ny);
-            if (n && n.t === 'door') { doors.add(nx + ',' + ny); continue; }
-            if (n && n.t === 'window') { windows.add(nx + ',' + ny); continue; }
-            if (n && n.t === 'wall') continue;
-            if (seen[ny * w + nx]) continue;
-            seen[ny * w + nx] = 1;
-            stack.push([nx, ny]);
-          }
+    for (const seed of seeds) {
+      if (seen.has(seed) || isEdge(floor.cells[seed])) continue;
+      const cells = [], items = {}, found = [];
+      const doors = new Set(), windows = new Set();
+      let open = false;
+      const stack = [seed];
+      seen.add(seed);
+      while (stack.length && !open) {
+        const i = stack.pop(), x = i % w, y = (i - x) / w;
+        found.push(i);
+        if (found.length > MAX_ROOM) { open = true; break; }
+        const c = floor.cells[i];
+        if (c && c.t === 'item') items[c.kind] = (items[c.kind] || 0) + 1;
+        for (const [dx, dy] of [[1, 0], [-1, 0], [0, 1], [0, -1]]) {
+          const nx = x + dx, ny = y + dy, k = ny * w + nx;
+          if (nx < 0 || ny < 0 || nx >= w || ny >= h) { open = true; continue; }
+          const n = floor.cells[k];
+          if (n && n.t === 'door') { doors.add(nx + ',' + ny); continue; }
+          if (n && n.t === 'window') { windows.add(nx + ',' + ny); continue; }
+          if (n && n.t === 'wall') continue;
+          if (seen.has(k)) { if (!found.includes(k) && !stack.includes(k)) open = true; continue; } // (it belongs to a space already found open)
+          seen.add(k); stack.push(k);
         }
-        if (open) continue;
-        const deco = DECO.reduce((n, k) => n + (items[k] || 0), 0);
-        const lit = LIGHTS.some((k) => items[k]); // a lamp, a candle or a fire lights the room at night
-        const kind = kindOf(items);
-        const zones = floor.zones || {};
-        let zone = null; for (const [x, y] of cells) if (zones[y * w + x]) { zone = zones[y * w + x]; break; }
-        if (!zone) zone = kind === 'bedroom' ? 'private' : 'public'; // without a choice a bedroom is private, everything else public
-        rooms.push({
-          cells, items, kind, zone, doorCells: [...doors],
-          doors: doors.size, windows: windows.size, deco,
-          needsDoor: doors.size === 0, lit,
-          happiness: windows.size + deco,
-          guestOk: false,
-        });
       }
+      if (open) continue;
+      found.sort((a, b) => a - b);
+      for (const i of found) cells.push([i % w, Math.floor(i / w)]);
+      const deco = DECO.reduce((n, k) => n + (items[k] || 0), 0);
+      const lit = LIGHTS.some((k) => items[k]); // a lamp, a candle or a fire lights the room at night
+      const kind = kindOf(items);
+      const zones = floor.zones || {};
+      let zone = null; for (const i of found) if (zones[i]) { zone = zones[i]; break; }
+      if (!zone) zone = kind === 'bedroom' ? 'private' : 'public'; // without a choice a bedroom is private, everything else public
+      rooms.push({
+        cells, items, kind, zone, doorCells: [...doors],
+        doors: doors.size, windows: windows.size, deco,
+        needsDoor: doors.size === 0, lit,
+        happiness: windows.size + deco,
+        guestOk: false, first: found[0],
+      });
     }
+    rooms.sort((a, b) => a.first - b.first);
     markGuestAccess(floor, rooms);
     return rooms;
   }

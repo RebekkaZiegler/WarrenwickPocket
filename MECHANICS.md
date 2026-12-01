@@ -11,12 +11,14 @@ Source of the numbers: ColonySim `scripts/settlers.gd`, `guests.gd`, `families.g
 | Visitors + recruiting | done 2026-11-29 | only while nobody is homeless: 35 % per day, purse 60-140, 40 % musicians (pay nothing, never bored); boredom +2/h, evening talks -8; leave when bored (85), broke or without bed; recruit into a free home bed |
 | Friendship, couples, children | done 2026-11-29 | +1/h near each other, +2/h same building; 75 % both ways -> 50 % a day (18:00) a couple, relatives (3 generations) never; 05:00: couple 12 % birth, single 4 % adoption, free bed, max 2; grown after 2880 h; 5 days later own home |
 | Move-in every morning | removed | was a placeholder |
-| World: biomes and water | done 2026-12-01 | from `biomes.gd` / `terrain.gd`: same biome layout, snow only borders tundra or sea, rainforest only desert, temperate or sea; mountain ranges with passes; many rivers and lakes, the desert nearly dry with oases. Standing water in the snow is ice. 256 x 192 tiles, own noise: same layout, not the identical map |
+| World: biomes and water | done 2026-12-01 | from `biomes.gd` / `terrain.gd`: same biome layout, snow only borders tundra or sea, rainforest only desert, temperate or sea; mountain ranges with passes; many rivers and lakes, the desert nearly dry with oases. Standing water in the snow is ice. 2048 x 1536 tiles (since 2026-12-01; first 256 x 192), own noise: same layout, not the identical map |
 | Trees and forests | done 2026-12-01 | from `trees.gd`: oak, birch, spruce, small spruce, dwarf birch, jungle giant and jungle tree, palm; forests and single trees in temperate, few in tundra, dense rainforest with clearings, palms at desert water, none in snow. Trees never come back. The builder fells them (wood amounts are placeholders) |
 | Bridge | new here | rivers would cut people off, so a bridge (2 wood a tile) can be drawn over water |
 | Newcomers on the big map | changed 2026-12-01 | they appear about 20 steps from the Town Hall / tavern and leave the same way |
 
 Not taken over from the world: weather and seasons (also no frozen tundra lakes in winter, no bare trees), waterfalls, flowing water, animals, one colony per biome.
+
+**Big map (2026-12-01):** only tiles with something on them are stored and searched; land is made when needed (`land.need`); ways are searched nearest-first or aimed (`js/search.js`) with a limit; rooms are searched beside walls only, and a closed space of more than 900 tiles counts as open country. Never loop over the whole map.
 
 **Walking (2026-12-01), one rule for builder, residents and guests** (`World.blocked`): no way through walls, windows, furniture one cannot step on, both tiles of a bed, trees, mountains or open water (bridges and ice carry); never slantwise past a corner. The builder takes the shortest real way, does not wall himself in, does not cut off other jobs, fells trees that only stand in his way, and the game says when he cannot get to a job (a door or bridge is missing). Test: tests/walking.test.js looks at every mover in every frame.
 

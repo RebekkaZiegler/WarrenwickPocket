@@ -5,6 +5,9 @@
 // Every other bed in a closed room with a door is a HOME bed.
 (function (root) {
   const Wd = typeof module !== 'undefined' ? require('./world.js') : root.World;
+  const S = typeof module !== 'undefined' ? require('./search.js') : root.Search;
+  const WAY_LIMIT = 30000;           // how many tiles a search for a way may look at
+  const maps = new WeakMap();        // rooms -> their map (rooms are found anew whenever something is built)
   const STROLL = 12;                 // how far (tiles) one walks around, and how far from home
   const SLEEP_FROM = 21, SLEEP_TO = 6;
   const SPEED = 2.5;                 // tiles per second
@@ -17,13 +20,16 @@
 
   // room index of every tile that lies in a room, and the building number of every room
   function map(st, rooms) {
+    if (maps.has(rooms)) return maps.get(rooms);
     const w = st.w, roomAt = new Map();
     rooms.forEach((r, i) => r.cells.forEach(([x, y]) => roomAt.set(y * w + x, i)));
     const building = rooms.map((r, i) => i);
     const find = (i) => { while (building[i] !== i) i = building[i] = building[building[i]]; return i; };
     const byDoor = new Map();
     rooms.forEach((r, i) => r.doorCells.forEach((d) => { if (byDoor.has(d)) building[find(i)] = find(byDoor.get(d)); else byDoor.set(d, i); }));
-    return { roomAt, building: rooms.map((r, i) => find(i)) };
+    const made = { roomAt, building: rooms.map((r, i) => find(i)) };
+    maps.set(rooms, made);
+    return made;
   }
 
   // the beds one can sleep in: built, inside a closed room that has a door
@@ -59,19 +65,12 @@
     return !Wd.blocked(st, i, goal) && mayEnter(st, rooms, m, citizen, i);
   }
 
-  // the tiles that can be reached from "start": Map tile -> previous tile (breadth first search, the nearest first).
-  // The search ends as soon as the goal is found; "within" limits it to that many tiles around the start.
+  // the tiles that can be reached from "start": Map tile -> previous tile. With a goal the search aims at it and ends there; without
+  // one the nearest tiles come first. "within" limits it to that many tiles around the start.
   function reach(st, rooms, m, citizen, start, goal, within) {
-    const w = st.w, h = st.h, prev = new Map([[start, -1]]), queue = [start], sx = start % w, sy = Math.floor(start / w);
-    for (let n = 0; n < queue.length; n++) {
-      const i = queue[n], x = i % w, y = Math.floor(i / w);
-      for (const [nx, ny] of [[x + 1, y], [x - 1, y], [x, y + 1], [x, y - 1]]) {
-        const k = ny * w + nx;
-        if (nx < 0 || ny < 0 || nx >= w || ny >= h || prev.has(k) || (within && Math.max(Math.abs(nx - sx), Math.abs(ny - sy)) > within) || !passable(st, rooms, m, citizen, k, goal)) continue;
-        prev.set(k, i); if (k === goal) return prev; queue.push(k);
-      }
-    }
-    return prev;
+    const w = st.w, sx = start % w, sy = Math.floor(start / w);
+    const pass = (k) => !(within && Math.max(Math.abs(k % w - sx), Math.abs(Math.floor(k / w) - sy)) > within) && passable(st, rooms, m, citizen, k, goal);
+    return S.search(w, st.h, start, pass, goal == null ? null : (k) => k === goal, WAY_LIMIT, goal == null ? undefined : goal).prev;
   }
   // where somebody belongs: their bed, else the Town Hall (null: nowhere yet)
   function anchor(st, rooms, c) {
@@ -88,17 +87,17 @@
 
   // homes: a resident whose bed is gone takes a free home bed, or is homeless until there is one. Returns the free home beds.
   function assign(st, rooms) {
-    const list = bedKinds(st, rooms).home, taken = new Set();
-    for (const c of st.citizens || []) { if (c.bed != null && list.includes(c.bed) && !taken.has(c.bed)) taken.add(c.bed); else c.bed = null; }
+    const list = bedKinds(st, rooms).home, valid = new Set(list), taken = new Set();
+    for (const c of st.citizens || []) { if (c.bed != null && valid.has(c.bed) && !taken.has(c.bed)) taken.add(c.bed); else c.bed = null; }
     for (const c of st.citizens || []) if (c.bed == null) { const b = list.find((i) => !taken.has(i)); if (b != null) { c.bed = b; taken.add(b); } }
     return list.filter((i) => !taken.has(i));
   }
 
   // inn beds: first the homeless, then the guests (Warrenwick: guests never take a citizen's bed). Returns the free inn beds.
   function assignInns(st, rooms) {
-    const list = bedKinds(st, rooms).inn, taken = new Set();
+    const list = bedKinds(st, rooms).inn, valid = new Set(list), taken = new Set();
     const people = [...(st.citizens || []), ...(st.guests || []).filter((g) => g.phase === 'stay')];
-    for (const c of people) { if ((c.guest || c.bed == null) && c.inn != null && list.includes(c.inn) && !taken.has(c.inn)) taken.add(c.inn); else c.inn = null; }
+    for (const c of people) { if ((c.guest || c.bed == null) && c.inn != null && valid.has(c.inn) && !taken.has(c.inn)) taken.add(c.inn); else c.inn = null; }
     for (const c of people) if (c.inn == null && (c.guest || c.bed == null)) { const b = list.find((i) => !taken.has(i)); if (b != null) { c.inn = b; taken.add(b); } }
     return list.filter((i) => !taken.has(i));
   }
@@ -122,14 +121,8 @@
   }
 
   function nearestFree(st, rooms, m, c, from) { // someone built onto the tile a resident stands on: step to the nearest free tile
-    const w = st.w, fx = from % w, fy = Math.floor(from / w);
-    let best = from, bd = Infinity;
-    for (let k = 0; k < w * st.h; k++) {
-      if (!passable(st, rooms, m, c, k, null) || !Wd.standable(st, k)) continue;
-      const d = Math.abs(k % w - fx) + Math.abs(Math.floor(k / w) - fy);
-      if (d < bd) { bd = d; best = k; }
-    }
-    return best;
+    const k = S.nearestTile(st.w, st.h, from, (i) => passable(st, rooms, m, c, i, null) && Wd.standable(st, i));
+    return k < 0 ? from : k;
   }
 
   const sleeping = (c) => c.state === 'asleep' || c.state === 'camping';

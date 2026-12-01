@@ -44,7 +44,7 @@ assert.ok(st.floors[0].cells[5 * 14 + 5], 'marked, but standing until the builde
 assert.deepStrictEqual(st.builder.inv, {});
 assert.strictEqual(B.pending(st).length, 1);
 while (B.pending(st).length > 0 && t < 400) { B.step(st, 0.05); t += 0.05; }
-assert.strictEqual(st.floors[0].cells[5 * 14 + 5], null, 'the door is removed');
+assert.ok(!st.floors[0].cells[5 * 14 + 5], 'the door is removed');
 assert.strictEqual(R.findRooms(st.floors[0]).length, 0, 'a hole in the wall: no room any more');
 assert.deepStrictEqual(st.builder.inv, { wood: 3 }, 'the wood of the door is back');
 B.draw(st, 0, 5, 5, { t: 'door' }); B.build(st);
@@ -92,7 +92,7 @@ console.log('RESULT: PASS (animation)');
   const st = B.newState(6, 6, 1), P = () => st.floors[0].plan, bed = { t: 'item', kind: 'bed' }, wall = { t: 'wall' };
   assert.strictEqual(B.draw(st, 0, 2, 1, wall), true);
   assert.strictEqual(B.draw(st, 0, 2, 2, bed), false, 'the head of the bed would be in the wall');
-  assert.strictEqual(P()[2 * 6 + 2], null);
+  assert.ok(!P()[2 * 6 + 2]);
   assert.strictEqual(B.draw(st, 0, 2, 0, bed), false, 'no room above the top row');
   assert.strictEqual(B.draw(st, 0, 2, 1, { t: 'item', kind: 'chair' }), false, 'no furniture on a wall');
   assert.strictEqual(B.draw(st, 0, 2, 4, bed), true);
@@ -125,7 +125,7 @@ console.log('RESULT: PASS (collision, delete)');
   assert.strictEqual(B.demolish(st, 0, 4, 5, false), null, 'dragging does not take the mark back');
   assert.strictEqual(B.demolish(st, 0, 4, 5, true), 'cancelled', 'a second tap does'); assert.ok(!B.pending(st).length && fl.plan[5 * 8 + 4]);
   B.demolish(st, 0, 4, 5, true); run();
-  assert.deepStrictEqual(st.builder.inv, { wood: 3, cloth: 2 }); assert.strictEqual(fl.cells[5 * 8 + 4], null);
+  assert.deepStrictEqual(st.builder.inv, { wood: 3, cloth: 2 }); assert.ok(!fl.cells[5 * 8 + 4]);
   assert.strictEqual(B.draw(st, 0, 4, 5, wall), true, 'free again');
 }
 console.log('RESULT: PASS (build button, demolish, materials)');

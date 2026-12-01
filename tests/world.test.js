@@ -4,29 +4,40 @@ const W = Wd.W, H = Wd.H, at = (x, y) => y * W + x;
 
 // ================ the map: five biomes, sea around it, rivers, lakes, forests, mountains; who may touch whom
 {
-  const m = Wd.generate(4), again = Wd.generate(4);
-  assert.ok(m.ground.every((g, i) => g === again.ground[i]) && m.tree.every((t, i) => t === again.tree[i]), 'the same seed gives the same world');
-  const count = (f) => { let n = 0; for (let i = 0; i < W * H; i++) if (f(i)) n++; return n; };
-  for (let b = 0; b < 5; b++) assert.ok(count((i) => m.biome[i] === b && m.ground[i] >= Wd.SAND) > 2000, 'much land in the ' + Wd.BIOMES[b]);
-  for (const g of [Wd.SEA, Wd.RIVER, Wd.LAKE, Wd.ICE, Wd.ROCK, Wd.PEAK]) assert.ok(count((i) => m.ground[i] === g) > 50, 'there is ' + Wd.GROUND[g]);
-  for (let x = 0; x < W; x++) assert.ok(m.ground[at(x, 0)] <= Wd.ICE && m.ground[at(x, H - 1)] <= Wd.ICE, 'sea along the map edge');
+  const STEP = 4, mw = W / STEP, mh = H / STEP, cells = [];
+  for (let y = 0; y < mh; y++) for (let x = 0; x < mw; x++) cells.push(Wd.column(4, x * STEP + 1, y * STEP + 1));
+  const again = Wd.column(4, 801, 401), first = Wd.column(4, 801, 401);
+  assert.deepStrictEqual(again, first, 'the same seed gives the same world');
+  const count = (f) => cells.reduce((n, c) => n + (f(c) ? 1 : 0), 0);
+  // BIG: a colony of 300 houses (about 150 tiles each with the ways between them) fills only a small part of one biome
+  for (let b = 0; b < 5; b++) {
+    const room = count((c) => c.biome === b && c.ground >= Wd.SAND && c.ground <= Wd.SNOWFIELD) * STEP * STEP;
+    assert.ok(room > 150000 && 300 * 150 < room * 0.3, 'room for building in the ' + Wd.BIOMES[b] + ': ' + room + ' tiles');
+  }
+  for (const g of [Wd.SEA, Wd.RIVER, Wd.LAKE, Wd.ICE, Wd.ROCK, Wd.PEAK]) assert.ok(count((c) => c.ground === g) > 50, 'there is ' + Wd.GROUND[g]);
+  for (let x = 0; x < W; x += 13) assert.ok(Wd.column(4, x, 0).ground <= Wd.ICE && Wd.column(4, x, H - 1).ground <= Wd.ICE, 'sea along the map edge');
   // snow touches only tundra and water; rainforest only desert, temperate and water
-  for (let y = 0; y < H - 1; y++) for (let x = 0; x < W - 1; x++) for (const j of [at(x + 1, y), at(x, y + 1)]) {
-    const i = at(x, y); if (m.ground[i] <= Wd.ICE || m.ground[j] <= Wd.ICE) continue;
-    const pair = [m.biome[i], m.biome[j]];
-    if (pair.includes(Wd.SNOW)) assert.ok(pair.every((b) => b === Wd.SNOW || b === Wd.TUNDRA), 'snow next to ' + pair);
+  for (let y = 0; y < mh - 1; y++) for (let x = 0; x < mw - 1; x++) for (const j of [y * mw + x + 1, (y + 1) * mw + x]) {
+    const c = cells[y * mw + x], d = cells[j]; if (c.ground <= Wd.ICE || d.ground <= Wd.ICE) continue;
+    const pair = [c.biome, d.biome];
+    if (pair.includes(Wd.SNOW)) assert.ok(pair.every((k) => k === Wd.SNOW || k === Wd.TUNDRA), 'snow next to ' + pair);
     if (pair.includes(Wd.RAINFOREST)) assert.ok(!pair.includes(Wd.TUNDRA), 'rainforest next to tundra');
   }
-  const share = (b, f) => count((i) => m.biome[i] === b && m.ground[i] > Wd.ICE && f(i)) / count((i) => m.biome[i] === b && m.ground[i] > Wd.ICE);
-  const forest = (b) => share(b, (i) => m.tree[i] > 0);
+  const share = (b, f) => count((c) => c.biome === b && c.ground > Wd.ICE && f(c)) / count((c) => c.biome === b && c.ground > Wd.ICE);
+  const forest = (b) => share(b, (c) => c.tree > 0);
   assert.ok(forest(Wd.RAINFOREST) > forest(Wd.TEMPERATE) && forest(Wd.TEMPERATE) > forest(Wd.TUNDRA) && forest(Wd.TUNDRA) > forest(Wd.DESERT), 'rainforest densest, then temperate, tundra, desert');
   assert.strictEqual(forest(Wd.SNOW), 0, 'no trees in the snow');
-  assert.ok(count((i) => m.biome[i] === Wd.DESERT && m.tree[i] === Wd.PALM) > 5, 'palms at the oases');
-  assert.ok(count((i) => m.tree[i] > 0 && m.ground[i] !== Wd.GRASS && m.biome[i] !== Wd.DESERT && m.biome[i] !== Wd.RAINFOREST) === 0, 'trees grow on grass');
-  assert.ok(count((i) => m.tree[i] > 0 && (m.ground[i] <= Wd.ICE || m.ground[i] >= Wd.ROCK)) === 0, 'no trees in water or on bare rock');
-  const waterOf = (b) => count((i) => m.biome[i] === b && (m.ground[i] === Wd.RIVER || m.ground[i] === Wd.LAKE)) / count((i) => m.biome[i] === b && m.ground[i] > 1);
-  assert.ok(waterOf(Wd.DESERT) < 0.03 && waterOf(Wd.DESERT) > 0 && waterOf(Wd.TEMPERATE) > 0.03, 'the desert is dry, but not without water');
-  for (let y = -11; y <= 11; y++) for (let x = -10; x <= 10; x++) { const i = at(Wd.START.x + x, Wd.START.y + y); assert.ok(m.ground[i] === Wd.GRASS && !m.tree[i], 'the building ground at the start is a clear meadow'); }
+  assert.ok(count((c) => c.biome === Wd.DESERT && c.tree === Wd.PALM) > 20, 'palms at the oases');
+  assert.ok(count((c) => c.tree > 0 && c.ground !== Wd.GRASS && c.biome !== Wd.DESERT && c.biome !== Wd.RAINFOREST) === 0, 'trees grow on grass');
+  assert.ok(count((c) => c.tree > 0 && (c.ground <= Wd.ICE || c.ground >= Wd.ROCK)) === 0, 'no trees in water or on bare rock');
+  const waterOf = (b) => count((c) => c.biome === b && (c.ground === Wd.RIVER || c.ground === Wd.LAKE)) / count((c) => c.biome === b && c.ground > Wd.SHALLOW);
+  assert.ok(waterOf(Wd.DESERT) < 0.04 && waterOf(Wd.DESERT) > 0 && waterOf(Wd.TEMPERATE) > 0.03, 'the desert is dry, but not without water');
+  for (let y = -16; y <= 16; y++) for (let x = -16; x <= 16; x++) { const c = Wd.column(4, Wd.START.x + x, Wd.START.y + y); assert.ok(c.ground === Wd.GRASS && !c.tree, 'the building ground at the start is a clear meadow'); }
+  // the land of a game is made only where somebody looks
+  const st = B.newState(W, H, 1); Wd.attach(st);
+  assert.strictEqual(st.land.made, 0);
+  Wd.groundAt(st, at(Wd.START.x, Wd.START.y)); Wd.treeAt(st, at(Wd.START.x + 1, Wd.START.y));
+  assert.strictEqual(st.land.made, 1);
 }
 
 // ---- helpers: a small piece of flat world, with nature put where the test wants it
@@ -121,7 +132,7 @@ const work = (st) => { let n = 0; while (B.pending(st).length && n++ < 20000) B.
   const text = JSON.stringify(B.pack(st));
   assert.ok(text.length < 4000, 'the save stays small (' + text.length + ' characters)');
   const back = B.unpack(JSON.parse(text)); Wd.attach(back);
-  for (const k of ['cells', 'plan', 'ordered']) assert.strictEqual(JSON.stringify(back.floors[0][k]), JSON.stringify(st.floors[0][k]), k);
+  for (const k of ['cells', 'plan', 'ordered']) assert.strictEqual(JSON.stringify(B.pack(back).floors[0][k]), JSON.stringify(B.pack(st).floors[0][k]), k);
 
   const old = B.newState(12, 14, 1), o = (x, y) => y * 12 + x;
   old.floors[0].cells[o(3, 3)] = old.floors[0].plan[o(3, 3)] = { t: 'item', kind: 'bed' }; old.floors[0].plan[o(5, 5)] = { t: 'wall' }; old.floors[0].ordered[o(5, 5)] = true;

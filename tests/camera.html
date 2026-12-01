@@ -2,7 +2,7 @@
 <script>
 // looking around and working on the land, by real pointer events: Pan tool, two fingers, right mouse button, wheel, + -, world map,
 // Home, drawing with a finger, no building on water (with the reason), a bridge, felling a tree with Demolish
-const KEY = 'warrenwick-pocket-v4', before = localStorage.getItem(KEY); localStorage.removeItem(KEY);
+const KEY = 'warrenwick-pocket-v5', before = localStorage.getItem(KEY); localStorage.removeItem(KEY);
 const f = document.getElementById('f');
 f.onload = () => setTimeout(async () => { const out = []; try {
   const w = f.contentWindow, doc = w.document, g = w.__game, Wd = w.World, st = g.st, W = Wd.W, cv = doc.getElementById('c');
@@ -41,20 +41,21 @@ f.onload = () => setTimeout(async () => { const out = []; try {
   // world map: open, tap into the desert, then Home goes back to the buildings
   btn('Map'); const mc = doc.getElementById('mapc'), q = mc.getBoundingClientRect(), shown = !doc.getElementById('mapbox').hidden;
   mc.dispatchEvent(new w.PointerEvent('pointerdown', { clientX: q.left + q.width * 0.32, clientY: q.top + q.height * 0.78, bubbles: true }));
-  const there = st.land.biome[Math.round(g.cam.y) * W + Math.round(g.cam.x)];
+  const there = Wd.biomeAt(st, Math.round(g.cam.y) * W + Math.round(g.cam.x));
   out.push('map=' + shown + ' jumpedToDesert=' + (there === Wd.DESERT) + ' closed=' + doc.getElementById('mapbox').hidden);
   btn('Home'); out.push('home=' + (Math.abs(g.cam.x - Wd.START.x) < 3 && Math.abs(g.cam.y - Wd.START.y) < 3));
   while (g.cam.k !== 2) g.zoom(g.cam.k > 2 ? -1 : 1);
   // water: no wall, with the reason; a bridge goes there
-  let river = -1; for (let i = 0; i < W * Wd.H && river < 0; i++) if (st.land.ground[i] === Wd.RIVER && Wd.buildable(st, i - 1)) river = i;
+  const nearStart = (test) => w.Search.nearestTile(W, Wd.H, Wd.START.y * W + Wd.START.x, test, 700);
+  const river = nearStart((i) => Wd.groundAt(st, i) === Wd.RIVER && Wd.buildable(st, i - 1));
   g.lookAt(river % W, Math.floor(river / W)); if (g.tool !== 'wall') btn('Wall'); const n0 = changed(); tap(river % W, Math.floor(river / W));
   out.push('noWallOnWater=' + (changed() === n0) + ' says=' + /a Bridge goes there/.test(info()));
   btn('House'); btn('Bridge'); tap(river % W, Math.floor(river / W)); out.push('bridgeDrawn=' + (st.floors[0].plan[river] && st.floors[0].plan[river].t === 'bridge'));
   // a tree: Demolish marks it, a second tap takes it back, the builder fells it
-  let tree = -1; for (let i = 0; i < W * Wd.H && tree < 0; i++) { const x = i % W, y = Math.floor(i / W); if (st.land.tree[i] && Math.hypot(x - Wd.START.x, y - Wd.START.y) < 14) tree = i; }
+  const tree = nearStart((i) => !!Wd.treeAt(st, i));
   g.lookAt(tree % W, Math.floor(tree / W)); btn('Demolish'); tap(tree % W, Math.floor(tree / W)); const marked = !!st.chop[tree]; tap(tree % W, Math.floor(tree / W)); const unmarked = !st.chop[tree]; tap(tree % W, Math.floor(tree / W));
   st.builder.x = tree % W; st.builder.y = Math.floor(tree / W) + 2; const wood = st.builder.inv.wood || 0; g.advance(5);
-  out.push('treeMarked=' + marked + ' unmarked=' + unmarked + ' felled=' + (st.land.tree[tree] === 0) + ' wood+=' + ((st.builder.inv.wood || 0) - wood));
+  out.push('treeMarked=' + marked + ' unmarked=' + unmarked + ' felled=' + (Wd.treeAt(st, tree) === 0) + ' wood+=' + ((st.builder.inv.wood || 0) - wood));
   // all buttons on the screen
   const cut = [...doc.querySelectorAll('#nav button, #tabs button, #items button, #orders button')].filter((b) => b.offsetParent).filter((b) => { const r = b.getBoundingClientRect(); return r.right > w.innerWidth + 0.5 || r.bottom > w.innerHeight + 0.5 || b.scrollWidth > b.clientWidth + 1; }).map((b) => b.textContent);
   out.push('cutButtons=[' + cut.join(',') + ']');
