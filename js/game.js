@@ -358,7 +358,7 @@
     ctx.restore();
   }
   // who lives here, who visits and what they are doing
-  const WORDS = { asleep: 'asleep', camping: 'sleeping without a bed', walking: 'walking', up: 'up', 'cannot reach the bed': 'cannot reach the bed' };
+  const WORDS = { working: 'working', asleep: 'asleep', camping: 'sleeping without a bed', walking: 'walking', up: 'up', 'cannot reach the bed': 'cannot reach the bed' };
   const doing = (c) => c.name + (c.child ? ' (child)' : '') + ' ' + (c.bed == null && !Citizens.sleeping(c) ? 'has no home' : WORDS[c.state]);
   function residentsLine() {
     const list = st.citizens || [], guests = st.guests || [];
@@ -611,6 +611,7 @@
       const c = people().find((o) => o.id === picked.person); if (!c) return null;
       const lines = [(c.guest ? (c.visitor ? 'A visitor at the tavern' : 'An overnight guest') : c.child ? 'A child' : 'A resident') + ', ' + (c.phase === 'leaving' ? 'leaving' : WORDS[c.state]) + '.'];
       if (!c.guest) lines.push(c.friend != null ? "Sleeps in a friend's bed tonight." : c.bed == null ? 'Has no home.' : 'Has a bed.');
+      if (!c.guest && !c.child) lines.push((c.job != null && Citizens.JOBS[(fl().cells[c.job] || {}).kind] ? 'Works as ' + Citizens.JOBS[fl().cells[c.job].kind].name + ' (' + Citizens.JOBS[fl().cells[c.job].kind].from + ':00-' + Citizens.JOBS[fl().cells[c.job].kind].to + ':00).' : 'Has no job.') + ' Purse ' + (c.money || 0) + '.');
       if (c.partner != null) lines.push('Partner of ' + nameOf(c.partner) + '.');
       if (c.parents && c.parents.length) lines.push('Child of ' + c.parents.map(nameOf).join(' and ') + '.');
       const friends = Object.entries(c.rel || {}).filter(([id, v]) => v >= 50 && +id !== c.partner && st.citizens.some((o) => o.id === +id)).sort((a, b) => b[1] - a[1]).slice(0, 5);
@@ -632,7 +633,7 @@
         title = names.length ? 'House of ' + names[0] + (names.length > 1 ? ' and ' + (names.length - 1) + (names.length > 2 ? ' others' : ' other') : '') : 'Empty house';
         lines.push(names.length ? 'Lives here (' + names.length + ' of ' + Math.min(h.beds, Citizens.HOUSE_MAX) + ' beds): ' + names.join(', ') + '.' : 'Nobody lives here yet.');
         lines.push('Beds: ' + h.beds + (h.beds > Citizens.HOUSE_MAX ? ' (only ' + Citizens.HOUSE_MAX + ' count: a house has at most ' + Citizens.HOUSE_MAX + ' residents)' : '') + '. Rooms: ' + h.kinds.join(', ') + '.');
-        lines.push('Chests: ' + h.chests + '.');
+        lines.push('Chests: ' + h.chests + '. Household money: ' + h.money + '.');
       }
     }
     if (!thing) { const t = st.land.tree[i]; if (t) lines.push((st.chop[i] ? 'Marked for felling. ' : '') + 'Gives ' + World.WOOD[t] + ' wood (use Demolish to fell it).'); }

@@ -12,6 +12,10 @@
   const SLEEP_FROM = 21, SLEEP_TO = 6;
   const FRIEND_MIN = 50;             // friendship in % that must be EXCEEDED to sleep in a friend's free bed
   const FAR_HOME = 40;               // farther than this (tiles) from one's own bed at night: one cannot get home any more
+  // JOBS: a work block in a closed room with a door has one place for a worker. An adult without a job takes a free one; during the
+  // shift the worker stands beside the block; the colony pays a wage at the end of the day (population.js), which goes into the purse of the worker.
+  const JOBS = { tavernbar: { name: 'innkeeper', from: 10, to: 21 }, townhall: { name: 'town clerk', from: 7, to: 17 } };
+  const WAGE = 20;
   const HOUSE_MAX = 8;               // a house has at most this many residents (and never more than it has beds)
   const SPEED = 2.5;                 // tiles per second
   const NAMES = ['Ada', 'Bram', 'Cleo', 'Doran', 'Elin', 'Fenn', 'Greta', 'Holt', 'Isa', 'Joris', 'Kaja', 'Lorin', 'Mira', 'Nils', 'Odile', 'Piet', 'Runa', 'Silas', 'Tove', 'Wim'];
@@ -73,7 +77,7 @@
     });
     blocks.sort((a, b) => a - b);
     const residents = people(st).filter((c) => c.bed != null && m.roomAt.has(c.bed) && m.building[m.roomAt.get(c.bed)] === bld);
-    return { main: blocks[0] === tile, blocks: blocks.length, chests, beds: bedCount, residents, kinds: [...kinds] };
+    return { main: blocks[0] === tile, blocks: blocks.length, chests, beds: bedCount, residents, kinds: [...kinds], money: residents.reduce((n, c) => n + (c.money || 0), 0) };
   }
 
   // may this person be on this tile? Guests and the homeless only use what is open to guests.
@@ -155,6 +159,28 @@
     }
   }
 
+  function jobBlocks(st, rooms) { // [tile...] of the work blocks that are built in a closed room with a door
+    const fl = st.floors[0], out = [];
+    for (const r of rooms) {
+      if (r.needsDoor || !Object.keys(JOBS).some((k) => r.items[k])) continue;
+      for (const [x, y] of r.cells) { const k = y * st.w + x, cell = fl.cells[k]; if (cell && cell.t === 'item' && JOBS[cell.kind] && fl.plan[k]) out.push(k); }
+    }
+    return out.sort((a, b) => a - b);
+  }
+  function assignJobs(st, rooms) {
+    const blocks = jobBlocks(st, rooms), valid = new Set(blocks), taken = new Set(), adults = (st.citizens || []).filter((c) => !c.child && !c.guest && c.phase !== 'leaving');
+    for (const c of adults) { if (c.job != null && valid.has(c.job) && !taken.has(c.job)) taken.add(c.job); else c.job = null; }
+    for (const c of adults) if (c.job == null) { const k = blocks.find((b) => !taken.has(b)); if (k != null) { c.job = k; taken.add(k); } }
+  }
+  // where the worker stands during the shift (beside the block, in its room), or null when it is not his time
+  function shiftSpot(st, rooms, m, c, hour) {
+    if (c.job == null || c.child || c.guest || c.phase === 'leaving' || asleepTime(hour) || c.state === 'asleep') return null;
+    const cell = st.floors[0].cells[c.job], j = cell && JOBS[cell.kind]; if (!j || hour < j.from || hour >= j.to) return null;
+    const r = m.roomAt.get(c.job), w = st.w, x = c.job % w, y = Math.floor(c.job / w);
+    for (const [dx, dy] of [[0, 1], [1, 0], [-1, 0], [0, -1]]) { const k = (y + dy) * w + x + dx; if (m.roomAt.get(k) === r && Wd.standable(st, k)) return k; }
+    return null;
+  }
+
   // a floor tile in the Town Hall for somebody without any bed, one tile each; null = none
   function hallSpot(st, rooms, m, c) {
     const used = new Set([...people(st), ...(st.guests || [])].filter((o) => o !== c && o.spot != null).map((o) => o.spot));
@@ -208,6 +234,9 @@
         if (c.x !== Math.round(c.x) || c.y !== Math.round(c.y)) p.unshift(here);
         c.path = p; c.state = 'walking';
       } else {
+        const sp = shiftSpot(st, rooms, m, c, hour);
+        if (sp != null) { if (here === sp) { c.state = 'working'; c.x = Math.round(c.x); c.y = Math.round(c.y); return; } c.goal = sp; return; }
+        if (c.state === 'working') { c.state = 'up'; c.wait = 0.5; }
         c.wait -= dt;
         if (c.wait > 0) return;
         const home = anchor(st, rooms, c), far = (k) => home == null ? 0 : Math.max(Math.abs(k % w - home % w), Math.abs(Math.floor(k / w) - Math.floor(home / w)));
@@ -254,13 +283,13 @@
     st.citizens = st.citizens || []; st.guests = st.guests || [];
     const builder = !!(st.builder && st.builder.sleeps);
     if (!builder && !st.citizens.length && !st.guests.length) return;
-    const free = assign(st, rooms); assignFriends(st, rooms, free, hour); assignInns(st, rooms);
+    const free = assign(st, rooms); assignJobs(st, rooms); assignFriends(st, rooms, free, hour); assignInns(st, rooms);
     const m = map(st, rooms);
     if (builder) builderNight(st, rooms, m, dt, hour);
     for (const c of [...st.citizens, ...st.guests]) stepOne(st, rooms, m, c, dt, hour);
     st.guests = st.guests.filter((g) => !g.gone);
   }
 
-  const api = { FRIEND_MIN, FAR_HOME, assignFriends, HOUSE_MAX, houseInfo, SLEEP_FROM, SLEEP_TO, NAMES, people, asleepTime, sleeping: (c) => c.state === 'asleep' || c.state === 'camping', beds, bedKinds, assign, assignInns, bedOf, besideBed, random, update, mayEnter, map, reach, passable };
+  const api = { JOBS, WAGE, assignJobs, FRIEND_MIN, FAR_HOME, assignFriends, HOUSE_MAX, houseInfo, SLEEP_FROM, SLEEP_TO, NAMES, people, asleepTime, sleeping: (c) => c.state === 'asleep' || c.state === 'camping', beds, bedKinds, assign, assignInns, bedOf, besideBed, random, update, mayEnter, map, reach, passable };
   if (typeof module !== 'undefined') module.exports = api; else root.Citizens = api;
 })(typeof window !== 'undefined' ? window : globalThis);

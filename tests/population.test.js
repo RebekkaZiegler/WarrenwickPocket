@@ -40,7 +40,7 @@ function live(st, hours, said) {
   assert.strictEqual(st.citizens.length, 3, 'only once');
   assert.strictEqual(P.price(st), 200);
   assert.strictEqual(P.invite(st, roomsOf(st)), '');
-  assert.ok(st.colony.money === 800 && P.price(st) === 300 && P.onTheWay(st) === 2, 'paid, the next one is 1.5 times dearer');
+  assert.ok(st.colony.money + (st.colony.wages || 0) === 800 && P.price(st) === 300 && P.onTheWay(st) === 2, 'paid, the next one is 1.5 times dearer');
   assert.ok(/no free bed/.test(P.invite(st, roomsOf(st))), 'one free bed, two already on the way');
   live(st, 23);
   assert.strictEqual(st.citizens.length, 3, 'not before 24 hours');
@@ -79,7 +79,7 @@ function live(st, hours, said) {
   st.time = 17; live(st, 4.2);   // over 21:00
   assert.ok(poor.inn != null, 'the homeless sleeps in the tavern');
   assert.strictEqual(st.colony.guestNights, 2, 'two guests have a room and pay');
-  assert.strictEqual(st.colony.money, 1000 + 24);
+  assert.strictEqual(st.colony.money + (st.colony.wages || 0), 1000 + 24);
   assert.strictEqual(st.guests.filter((g) => g.phase === 'stay').length, 2, 'the third one rides on');
   live(st, 3);
   assert.ok(st.citizens[0].state === 'asleep' && st.guests.filter((g) => g.state === 'asleep').length === 2, 'they all sleep');

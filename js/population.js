@@ -31,7 +31,7 @@
 
   function person(st, extra) {
     const id = st.nextId = (st.nextId || 0) + 1;
-    return Object.assign({ id, name: FIRST[(id - 1) % FIRST.length] + (id > FIRST.length ? ' ' + Math.ceil(id / FIRST.length) : ''), look: (id - 1) % LOOKS, bed: null, inn: null, friend: null, x: 0, y: 0, path: [], goal: null, state: 'up', wait: 0.5, rel: {}, partner: null, parents: [], children: [], child: false }, extra || {});
+    return Object.assign({ id, name: FIRST[(id - 1) % FIRST.length] + (id > FIRST.length ? ' ' + Math.ceil(id / FIRST.length) : ''), look: (id - 1) % LOOKS, bed: null, inn: null, friend: null, job: null, money: 0, x: 0, y: 0, path: [], goal: null, state: 'up', wait: 0.5, rel: {}, partner: null, parents: [], children: [], child: false }, extra || {});
   }
 
   // tiles "far off" that can be walked to from "from": about ARRIVE_STEPS steps away, or the farthest there are
@@ -274,7 +274,7 @@
         if (!p1) continue;
         chance = BIRTH_CHANCE;
       }
-      if (rand(st) >= birthChance(chance, house.length - grown.length, houseHappiness(rooms, m, home), 1)) continue;
+      if (rand(st) >= birthChance(chance, house.length - grown.length, houseHappiness(rooms, m, home), Math.min(1, householdMoney(house) / MONEY_FOR_CHILD))) continue;
       const m2 = C.map(st, rooms), at = C.besideBed(st, rooms, m2, bed);
       const kid = person(st, { child: true, born: st.time, bed, x: at % st.w, y: Math.floor(at / st.w) });
       if (p2) kid.look = rand(st) < 0.5 ? p1.look : p2.look;
@@ -297,10 +297,23 @@
     }
   }
 
+  // -------------------------------------------------------------- wages (household money comes from a job)
+  const WAGE_HOUR = 21, MONEY_FOR_CHILD = 100; // a household with this much money has no worries about a child
+  function payWages(st, say) {
+    const col = init(st);
+    for (const c of st.citizens) {
+      if (c.job == null || c.child) continue;
+      if (col.money < C.WAGE) { say(c.name + ' got no wage today: the colony has no money.'); continue; }
+      col.money -= C.WAGE; col.wages = (col.wages || 0) + C.WAGE; c.money = (c.money || 0) + C.WAGE;
+    }
+  }
+  const householdMoney = (people) => people.reduce((n, c) => n + (c.money || 0), 0);
+
   // -------------------------------------------------------------- the clock
   function everyHour(st, rooms, h, say) {
     growUp(st, say);
     friendships(st, rooms);
+    if (h === WAGE_HOUR) payWages(st, say);
     if (h === BIRTH_HOUR) births(st, rooms, say);
     if (h === PLAN_HOUR) planGuests(st, rooms);
     if (h === MOVE_OUT_HOUR) moveOut(st, rooms, say);
@@ -327,6 +340,6 @@
   // the clock was set by hand (slider): the colony's time follows to the same time of day, without hours passing
   function setClock(st, hour) { init(st); st.time = Math.floor(st.time / 24) * 24 + hour; }
 
-  const api = { birthChance, houseHappiness, START_MONEY, PRICE_BASE, GROUP, DELAY_HOURS, START_SETTLERS, ROOM_PRICE, CHILD_HOURS, PARTNER_AT, init, person, townHall, taverns, price, onTheWay, whyNotInvite, invite, whyNotRecruit, recruit, freeHomeBeds, freeRooms, homeless, newGuest, related, friendships, pairUp, births, growUp, moveOut, guestHour, planGuests, everyHour, update, setClock };
+  const api = { payWages, householdMoney, MONEY_FOR_CHILD, WAGE_HOUR, birthChance, houseHappiness, START_MONEY, PRICE_BASE, GROUP, DELAY_HOURS, START_SETTLERS, ROOM_PRICE, CHILD_HOURS, PARTNER_AT, init, person, townHall, taverns, price, onTheWay, whyNotInvite, invite, whyNotRecruit, recruit, freeHomeBeds, freeRooms, homeless, newGuest, related, friendships, pairUp, births, growUp, moveOut, guestHour, planGuests, everyHour, update, setClock };
   if (typeof module !== 'undefined') module.exports = api; else root.Population = api;
 })(typeof window !== 'undefined' ? window : globalThis);
