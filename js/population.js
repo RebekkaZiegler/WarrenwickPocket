@@ -13,7 +13,7 @@
   const ROOM_PRICE = 12, PLAN_HOUR = 6, LEAVE_HOUR = 8, ARRIVE_FROM = 16, ARRIVE_TO = 19.5, GUEST_CHANCE = 0.55;
   const VISITOR_CHANCE = 0.35, VISITOR_MAX_PER_ROOMS = 0.5, PURSE_MIN = 60, PURSE_MAX = 140, MUSICIAN_SHARE = 0.4;
   const LEISURE_RISE = 2, LEAVE_BORED = 85, TALK_CHANCE = 0.6, TALK_RELIEF = 8, EVENING_FROM = 17, EVENING_TO = 22;
-  const PARTNER_AT = 75, PARTNER_CHANCE = 0.5, PARTNER_HOUR = 18, BIRTH_HOUR = 5, BIRTH_CHANCE = 0.12, ADOPT_CHANCE = 0.04, MAX_CHILDREN = 2;
+  const PARTNER_AT = 75, PARTNER_CHANCE = 0.5, PARTNER_HOUR = 18, BIRTH_HOUR = 5, BIRTH_CHANCE = 0.12, ADOPT_CHANCE = 0.04, KIDS_EASY = 2;
   const ARRIVE_STEPS = 20;
   const MOVE_OUT_HOUR = 7, HOME_GRACE_HOURS = 5 * 24, CHILD_HOURS = 2880, NEAR = 2, GAIN_NEAR = 1, GAIN_HOME = 2, CHILD_START = 50, RELATIVE_GENERATIONS = 3;
   const FIRST = ['Ada', 'Bram', 'Cleo', 'Doran', 'Elin', 'Fenn', 'Greta', 'Holt', 'Isa', 'Joris', 'Kaja', 'Lorin', 'Mira', 'Nils', 'Odile', 'Piet', 'Runa', 'Silas', 'Tove', 'Wim', 'Alva', 'Bodo', 'Cora', 'Dag', 'Edda', 'Falk', 'Gesa', 'Henk', 'Ina', 'Jon'];
@@ -31,7 +31,7 @@
 
   function person(st, extra) {
     const id = st.nextId = (st.nextId || 0) + 1;
-    return Object.assign({ id, name: FIRST[(id - 1) % FIRST.length] + (id > FIRST.length ? ' ' + Math.ceil(id / FIRST.length) : ''), look: (id - 1) % LOOKS, bed: null, inn: null, x: 0, y: 0, path: [], goal: null, state: 'up', wait: 0.5, rel: {}, partner: null, parents: [], children: [], child: false }, extra || {});
+    return Object.assign({ id, name: FIRST[(id - 1) % FIRST.length] + (id > FIRST.length ? ' ' + Math.ceil(id / FIRST.length) : ''), look: (id - 1) % LOOKS, bed: null, inn: null, friend: null, x: 0, y: 0, path: [], goal: null, state: 'up', wait: 0.5, rel: {}, partner: null, parents: [], children: [], child: false }, extra || {});
   }
 
   // tiles "far off" that can be walked to from "from": about ARRIVE_STEPS steps away, or the farthest there are
@@ -246,13 +246,26 @@
       say(a.name + ' and ' + b.name + ' are a couple now.');
     }
   }
+  // THE CHANCE OF A CHILD (per night and household). Up to two children it is the plain chance, a little more when the house is a happy one.
+  // From the second child on it falls with every child and depends strongly on how happy the people are (and, later, on how much money
+  // the household has: "money" is 1 until households have money). happy: 0..1, money: 0..1.
+  function birthChance(base, kids, happy, money) {
+    const h = Math.max(0, Math.min(1, happy)), mo = money == null ? 1 : Math.max(0, Math.min(1, money));
+    if (kids < KIDS_EASY) return base * (0.5 + 0.5 * h) * (0.5 + 0.5 * mo);
+    return base * Math.pow(0.5, kids - KIDS_EASY + 1) * h * h * mo;
+  }
+  // how happy a house is: its windows and decoration (happiness of its rooms), 3 per room = fully happy
+  function houseHappiness(rooms, m, building) {
+    const mine = rooms.filter((r, i) => m.building[i] === building); if (!mine.length) return 0;
+    return Math.min(1, mine.reduce((n, r) => n + r.happiness, 0) / mine.length / 3);
+  }
   function births(st, rooms, say) {
     C.assign(st, rooms);
     const m = C.map(st, rooms), homes = new Map();
     for (const c of st.citizens) { const h = buildingOf(m, c); if (h != null) { if (!homes.has(h)) homes.set(h, []); homes.get(h).push(c); } }
     for (const [home, house] of homes) {
       const grown = house.filter((c) => !c.child);
-      if (!grown.length || house.length - grown.length >= MAX_CHILDREN) continue;
+      if (!grown.length) continue;
       const bed = freeBedIn(st, rooms, home);
       if (bed == null) continue;
       let p1 = null, p2 = null, chance = ADOPT_CHANCE;
@@ -261,7 +274,7 @@
         if (!p1) continue;
         chance = BIRTH_CHANCE;
       }
-      if (rand(st) >= chance) continue;
+      if (rand(st) >= birthChance(chance, house.length - grown.length, houseHappiness(rooms, m, home), 1)) continue;
       const m2 = C.map(st, rooms), at = C.besideBed(st, rooms, m2, bed);
       const kid = person(st, { child: true, born: st.time, bed, x: at % st.w, y: Math.floor(at / st.w) });
       if (p2) kid.look = rand(st) < 0.5 ? p1.look : p2.look;
@@ -314,6 +327,6 @@
   // the clock was set by hand (slider): the colony's time follows to the same time of day, without hours passing
   function setClock(st, hour) { init(st); st.time = Math.floor(st.time / 24) * 24 + hour; }
 
-  const api = { START_MONEY, PRICE_BASE, GROUP, DELAY_HOURS, START_SETTLERS, ROOM_PRICE, CHILD_HOURS, PARTNER_AT, init, person, townHall, taverns, price, onTheWay, whyNotInvite, invite, whyNotRecruit, recruit, freeHomeBeds, freeRooms, homeless, newGuest, related, friendships, pairUp, births, growUp, moveOut, guestHour, planGuests, everyHour, update, setClock };
+  const api = { birthChance, houseHappiness, START_MONEY, PRICE_BASE, GROUP, DELAY_HOURS, START_SETTLERS, ROOM_PRICE, CHILD_HOURS, PARTNER_AT, init, person, townHall, taverns, price, onTheWay, whyNotInvite, invite, whyNotRecruit, recruit, freeHomeBeds, freeRooms, homeless, newGuest, related, friendships, pairUp, births, growUp, moveOut, guestHour, planGuests, everyHour, update, setClock };
   if (typeof module !== 'undefined') module.exports = api; else root.Population = api;
 })(typeof window !== 'undefined' ? window : globalThis);

@@ -10,6 +10,8 @@
   const maps = new WeakMap();        // rooms -> their map (rooms are found anew whenever something is built)
   const STROLL = 12;                 // how far (tiles) one walks around, and how far from home
   const SLEEP_FROM = 21, SLEEP_TO = 6;
+  const FRIEND_MIN = 50;             // friendship in % that must be EXCEEDED to sleep in a friend's free bed
+  const FAR_HOME = 40;               // farther than this (tiles) from one's own bed at night: one cannot get home any more
   const HOUSE_MAX = 8;               // a house has at most this many residents (and never more than it has beds)
   const SPEED = 2.5;                 // tiles per second
   const NAMES = ['Ada', 'Bram', 'Cleo', 'Doran', 'Elin', 'Fenn', 'Greta', 'Holt', 'Isa', 'Joris', 'Kaja', 'Lorin', 'Mira', 'Nils', 'Odile', 'Piet', 'Runa', 'Silas', 'Tove', 'Wim'];
@@ -79,9 +81,9 @@
     const r = m.roomAt.get(i);
     if (r == null) return true; // outside, or a doorway
     if (rooms[r].guestOk) return true;
-    if (!citizen || citizen.guest || citizen.bed == null) return false;
-    const home = m.roomAt.get(citizen.bed);
-    return home != null && m.building[home] === m.building[r];
+    if (!citizen || citizen.guest) return false;
+    const inHome = (b) => b != null && m.roomAt.has(b) && m.building[m.roomAt.get(b)] === m.building[r]; // (one's own house, or the friend's one is staying at tonight)
+    return inHome(citizen.bed) || inHome(citizen.friend);
   }
 
   function passable(st, rooms, m, citizen, i, goal) {
@@ -124,11 +126,34 @@
   function assignInns(st, rooms) {
     const list = bedKinds(st, rooms).inn, valid = new Set(list), taken = new Set();
     const sleepers = [...people(st), ...(st.guests || []).filter((g) => g.phase === 'stay')];
-    for (const c of sleepers) { if ((c.guest || c.bed == null) && c.inn != null && valid.has(c.inn) && !taken.has(c.inn)) taken.add(c.inn); else c.inn = null; }
-    for (const c of sleepers) if (c.inn == null && (c.guest || c.bed == null)) { const b = list.find((i) => !taken.has(i)); if (b != null) { c.inn = b; taken.add(b); } }
+    for (const c of sleepers) { if ((c.guest || (c.bed == null && c.friend == null)) && c.inn != null && valid.has(c.inn) && !taken.has(c.inn)) taken.add(c.inn); else c.inn = null; }
+    for (const c of sleepers) if (c.inn == null && (c.guest || (c.bed == null && c.friend == null))) { const b = list.find((i) => !taken.has(i)); if (b != null) { c.inn = b; taken.add(b); } }
     return list.filter((i) => !taken.has(i));
   }
-  const bedOf = (c) => c.bed != null ? c.bed : c.inn != null ? c.inn : null; // where this person sleeps tonight
+  const bedOf = (c) => c.friend != null ? c.friend : c.bed != null ? c.bed : c.inn != null ? c.inn : null; // where this person sleeps tonight
+
+  // THE FRIEND'S BED (the old Warrenwick rule): at night somebody who has no home, or cannot get home any more (too far away), may
+  // sleep in a FREE home bed of a house where a friend lives (friendship above 50 %). Only for the night; by day it is given back.
+  function assignFriends(st, rooms, free, hour) {
+    const everybody = people(st).filter((c) => c.rel); // (the builder has no friends yet)
+    if (!asleepTime(hour) || !free.length) { for (const c of everybody) c.friend = null; return; }
+    const m = map(st, rooms), w = st.w, houseOf = (k) => m.roomAt.has(k) ? m.building[m.roomAt.get(k)] : null;
+    const dist = (c, k) => Math.max(Math.abs(c.x - k % w), Math.abs(c.y - Math.floor(k / w)));
+    const lost = (c) => c.friend != null || c.bed == null || (c.state !== 'asleep' && c.phase !== 'leaving' && dist(c, c.bed) > FAR_HOME);
+    const wanting = everybody.filter(lost); if (!wanting.length) return;
+    const freeSet = new Set(free), taken = new Set(), byId = new Map(everybody.map((c) => [c.id, c]));
+    const freeIn = new Map(); for (const k of free) { const h = houseOf(k); if (h != null) (freeIn.get(h) || freeIn.set(h, []).get(h)).push(k); }
+    for (const c of wanting) { // whoever already has a friend's bed keeps it while it is still free and the friend still lives there
+      if (c.friend != null && freeSet.has(c.friend) && !taken.has(c.friend) && friendHouses(c).has(houseOf(c.friend))) taken.add(c.friend); else c.friend = null;
+    }
+    function friendHouses(c) { const set = new Set(); for (const [id, v] of Object.entries(c.rel)) { const o = byId.get(+id); if (o && v > FRIEND_MIN && o.bed != null && o !== c) set.add(houseOf(o.bed)); } set.delete(null); return set; }
+    for (const c of wanting) {
+      if (c.friend != null || !lost(c)) continue;
+      const own = c.bed != null ? houseOf(c.bed) : null; let best = null, bestD = Infinity;
+      for (const h of friendHouses(c)) { if (h === own) continue; for (const k of freeIn.get(h) || []) if (!taken.has(k) && dist(c, k) < bestD) { best = k; bestD = dist(c, k); } }
+      if (best != null) { c.friend = best; taken.add(best); }
+    }
+  }
 
   // a floor tile in the Town Hall for somebody without any bed, one tile each; null = none
   function hallSpot(st, rooms, m, c) {
@@ -229,13 +254,13 @@
     st.citizens = st.citizens || []; st.guests = st.guests || [];
     const builder = !!(st.builder && st.builder.sleeps);
     if (!builder && !st.citizens.length && !st.guests.length) return;
-    assign(st, rooms); assignInns(st, rooms);
+    const free = assign(st, rooms); assignFriends(st, rooms, free, hour); assignInns(st, rooms);
     const m = map(st, rooms);
     if (builder) builderNight(st, rooms, m, dt, hour);
     for (const c of [...st.citizens, ...st.guests]) stepOne(st, rooms, m, c, dt, hour);
     st.guests = st.guests.filter((g) => !g.gone);
   }
 
-  const api = { HOUSE_MAX, houseInfo, SLEEP_FROM, SLEEP_TO, NAMES, people, asleepTime, sleeping: (c) => c.state === 'asleep' || c.state === 'camping', beds, bedKinds, assign, assignInns, bedOf, besideBed, random, update, mayEnter, map, reach, passable };
+  const api = { FRIEND_MIN, FAR_HOME, assignFriends, HOUSE_MAX, houseInfo, SLEEP_FROM, SLEEP_TO, NAMES, people, asleepTime, sleeping: (c) => c.state === 'asleep' || c.state === 'camping', beds, bedKinds, assign, assignInns, bedOf, besideBed, random, update, mayEnter, map, reach, passable };
   if (typeof module !== 'undefined') module.exports = api; else root.Citizens = api;
 })(typeof window !== 'undefined' ? window : globalThis);

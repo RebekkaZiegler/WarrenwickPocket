@@ -610,7 +610,7 @@
     if (picked.person != null) {
       const c = people().find((o) => o.id === picked.person); if (!c) return null;
       const lines = [(c.guest ? (c.visitor ? 'A visitor at the tavern' : 'An overnight guest') : c.child ? 'A child' : 'A resident') + ', ' + (c.phase === 'leaving' ? 'leaving' : WORDS[c.state]) + '.'];
-      if (!c.guest) lines.push(c.bed == null ? 'Has no home.' : 'Has a bed.');
+      if (!c.guest) lines.push(c.friend != null ? 'Sleeps in a friend's bed tonight.' : c.bed == null ? 'Has no home.' : 'Has a bed.');
       if (c.partner != null) lines.push('Partner of ' + nameOf(c.partner) + '.');
       if (c.parents && c.parents.length) lines.push('Child of ' + c.parents.map(nameOf).join(' and ') + '.');
       const friends = Object.entries(c.rel || {}).filter(([id, v]) => v >= 50 && +id !== c.partner && st.citizens.some((o) => o.id === +id)).sort((a, b) => b[1] - a[1]).slice(0, 5);
