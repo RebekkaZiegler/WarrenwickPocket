@@ -7,13 +7,19 @@
   // the build menu: HOUSE (walls, windows, doors) and FURNITURE with its groups; Delete, Demolish and Zone are always there
   const HOUSE = [['wall', 'Wall'], ['window', 'Window'], ['door', 'Door'], ['bridge', 'Bridge']];
   const FURNITURE_MENU = [
-    ['Work', [['townhall', 'Town Hall'], ['tavernbar', 'Tavern bar']]],
+    ['Blocks', [['house', 'House'], ['townhall', 'Town Hall'], ['tavernbar', 'Tavern bar']]],
     ['Bed & Bath', [['bed', 'Bed'], ['nightstand', 'Nightstand'], ['wardrobe', 'Wardrobe'], ['tub', 'Bathtub']]],
     ['Seating', [['table', 'Table'], ['chair', 'Chair'], ['stool', 'Stool'], ['bench', 'Bench'], ['armchair', 'Armchair']]],
     ['Kitchen', [['stove', 'Stove'], ['counter', 'Counter'], ['sink', 'Sink'], ['barrel', 'Barrel']]],
     ['Storage', [['bookshelf', 'Books'], ['chest', 'Chest']]],
     ['Light', [['lamp', 'Lamp'], ['candle', 'Candle'], ['fireplace', 'Fireplace']]],
     ['Decor', [['plant', 'Plant'], ['rug', 'Rug'], ['vase', 'Flowers'], ['clock', 'Clock']]],
+  ];
+  // what every block needs (shown under the build menu while the Blocks group is open)
+  const BLOCK_RULES = [
+    ['House', 'makes the rooms joined by doors a home. Needs a closed room with a door. One per house. Residents = beds in the house, at most ' + Citizens.HOUSE_MAX + '. Chests in the house add storage.'],
+    ['Town Hall', 'needs a closed room with a door. 3 settlers come with it, more can be invited here. Whoever has no bed sleeps on its floor.'],
+    ['Tavern bar', 'needs a closed room with a door. Beds in a public room of the same building are guest beds.'],
   ];
   const TOOLS = [
     ...HOUSE.map(([id, label]) => ({ id, label, cell: { t: id }, menu: 'house' })),
@@ -599,7 +605,7 @@
     if (picked.builder) {
       const w = st.work, jobs = Builder.pending(st).length, inv = Object.entries(st.builder.inv || {}).map(([m, n]) => n + ' ' + m).join(', ');
       const b = st.builder, night = b.state === 'asleep' ? 'Asleep in bed.' : b.state === 'camping' ? 'Sleeping without a bed.' : 'Going to bed.';
-      return { title: 'Your builder', lines: [b.bed != null ? 'Has a bed.' : 'Has no bed of their own: build one more bed in a room with a door.', b.resting ? night : !jobs ? 'Nothing to do.' : st.stuck ? 'Cannot get to ' + st.stuck + ' of the jobs: is a door or a bridge missing?' : w ? (w.fell ? 'Felling a tree.' : w.erase ? 'Tearing something down.' : 'Building.') : 'On the way to the next job.', 'Jobs left: ' + jobs + '.', 'Carries: ' + (inv || 'nothing') + '.'] };
+      return { title: 'Your builder', lines: [b.bed != null ? 'Has a bed.' : 'Has no bed of their own: build one more bed in a house (a House block and a room with a door).', b.resting ? night : !jobs ? 'Nothing to do.' : st.stuck ? 'Cannot get to ' + st.stuck + ' of the jobs: is a door or a bridge missing?' : w ? (w.fell ? 'Felling a tree.' : w.erase ? 'Tearing something down.' : 'Building.') : 'On the way to the next job.', 'Jobs left: ' + jobs + '.', 'Carries: ' + (inv || 'nothing') + '.'] };
     }
     if (picked.person != null) {
       const c = people().find((o) => o.id === picked.person); if (!c) return null;
@@ -613,11 +619,22 @@
       return { title: c.name, lines };
     }
     const i = picked.tile, x = i % W, y = Math.floor(i / W), f = fl(), c = f.cells[i], p = f.plan[i], lines = [];
-    const thing = c || p, title = thing ? labelOf(thing.kind || thing.t) : capital(World.describe(st, i));
+    const thing = c || p; let title = thing ? labelOf(thing.kind || thing.t) : capital(World.describe(st, i));
     if (c && !p) lines.push('Marked: the builder will tear it down.');
     else if (thing && !c) lines.push(f.ordered[i] ? 'Ordered: the builder will build it.' : 'Only drawn: press Build.');
     if (thing) lines.push('Material: ' + Object.entries(Builder.MATERIALS[thing.kind || thing.t] || {}).map(([m, n]) => n + ' ' + m).join(', ') + '.');
-    if (c && c.kind === 'bed') { const who = [st.builder, ...people()].find((o) => Citizens.bedOf(o) === i); lines.push(who ? 'Bed of ' + (who === st.builder ? 'your builder' : who.name) + '.' : 'Nobody sleeps in it yet.'); }
+    if (c && c.kind === 'bed') { const who = [st.builder, ...people()].find((o) => Citizens.bedOf(o) === i); lines.push(who ? 'Bed of ' + (who === st.builder ? 'your builder' : who.name) + '.' : 'Nobody sleeps in it yet.'); if (c && p) { const k = Citizens.bedKinds(st, rooms); if (!k.home.includes(i) && !k.inn.includes(i)) lines.push('Nobody can live here yet: the house needs a House block (and a room with a door). A house has at most ' + Citizens.HOUSE_MAX + ' residents.'); } }
+    if (c && c.kind === 'house' && p) {
+      const h = Citizens.houseInfo(st, rooms, i), names = (h ? h.residents : []).map((o) => o === st.builder ? 'your builder' : o.name);
+      if (!h) lines.push('Not in a closed room yet: put it into a room with a door. The rooms joined by doors with it are the house.');
+      else if (!h.main) lines.push('This house has another House block, and that one counts. Take this one away.');
+      else {
+        title = names.length ? 'House of ' + names[0] + (names.length > 1 ? ' and ' + (names.length - 1) + (names.length > 2 ? ' others' : ' other') : '') : 'Empty house';
+        lines.push(names.length ? 'Lives here (' + names.length + ' of ' + Math.min(h.beds, Citizens.HOUSE_MAX) + ' beds): ' + names.join(', ') + '.' : 'Nobody lives here yet.');
+        lines.push('Beds: ' + h.beds + (h.beds > Citizens.HOUSE_MAX ? ' (only ' + Citizens.HOUSE_MAX + ' count: a house has at most ' + Citizens.HOUSE_MAX + ' residents)' : '') + '. Rooms: ' + h.kinds.join(', ') + '.');
+        lines.push('Chests: ' + h.chests + '.');
+      }
+    }
     if (!thing) { const t = st.land.tree[i]; if (t) lines.push((st.chop[i] ? 'Marked for felling. ' : '') + 'Gives ' + World.WOOD[t] + ' wood (use Demolish to fell it).'); }
     const rm = roomOf(x, y); if (rm) lines.push(roomText(rm)); else if (!thing) lines.push('In the ' + World.BIOMES[st.land.biome[i]] + '.');
     return { title, lines };
@@ -703,12 +720,14 @@
     const hh = document.getElementById('hh'); if (hh) hh.textContent = String(Math.floor(hour)).padStart(2, '0') + ':' + String(Math.floor((hour % 1) * 60)).padStart(2, '0');
     document.querySelectorAll('.timebtn').forEach((x) => x.classList.toggle('on', Math.abs(PRESET[x.dataset.t] - hour) < 0.01));
   }
-  let tab = 'house', group = 'Bed & Bath'; // which part of the menu is open
+  let tab = 'house', group = 'Blocks'; // which part of the menu is open
   function showMenu() {
     document.querySelectorAll('.tabbtn').forEach((b) => b.classList.toggle('open', b.dataset.tab === tab));
     document.querySelectorAll('.groupbtn').forEach((b) => b.classList.toggle('open', b.textContent === group));
     document.getElementById('groups').style.visibility = tab === 'house' ? 'hidden' : 'visible'; // (keeps its height: the map does not move)
     document.querySelectorAll('#items .toolbtn').forEach((b) => { b.style.display = b.dataset.menu === (tab === 'house' ? 'house' : group) ? '' : 'none'; });
+    const info = document.getElementById('blockinfo'); info.hidden = !(tab === 'furniture' && group === 'Blocks');
+    if (!info.hidden && !info.firstChild) for (const [name, text] of BLOCK_RULES) { const line = document.createElement('div'); const b = document.createElement('b'); b.textContent = name + ': '; line.appendChild(b); line.appendChild(document.createTextNode(text)); info.appendChild(line); }
   }
   function icon(id) { // the picture of the thing on its button
     const c = document.createElement('canvas'); c.width = 34; c.height = 30;

@@ -7,7 +7,7 @@ function flat() { const st = B.newState(W, H, 1); st.land = { ground: new Uint8A
 const built = (st, x, y, c) => { st.floors[0].cells[at(x, y)] = c; st.floors[0].plan[at(x, y)] = Object.assign({}, c); };
 function house(st) { // x 2..8, y 2..7, door at the bottom, one bed
   for (let x = 2; x <= 8; x++) for (let y = 2; y <= 7; y++) if (x === 2 || x === 8 || y === 2 || y === 7) built(st, x, y, { t: x === 5 && y === 7 ? 'door' : 'wall' });
-  built(st, 3, 4, { t: 'item', kind: 'bed' });
+  built(st, 3, 4, { t: 'item', kind: 'bed' }); built(st, 7, 4, { t: 'item', kind: 'house' });
 }
 let problems = [];
 function run(st, from, hours) { // as the game: the clock, the people, and the builder only while he is awake

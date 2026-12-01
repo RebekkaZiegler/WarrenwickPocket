@@ -2,12 +2,12 @@ const assert = require('assert');
 const C = require('../js/citizens.js'), P = require('../js/population.js'), R = require('../js/rooms.js'), B = require('../js/builder.js');
 
 const W = 20, H = 14, at = (x, y) => y * W + x;
-const bed = { t: 'item', kind: 'bed' }, door = { t: 'door' }, desk = { t: 'item', kind: 'townhall' }, bar = { t: 'item', kind: 'tavernbar' };
+const bed = { t: 'item', kind: 'bed' }, door = { t: 'door' }, home = { t: 'item', kind: 'house' }, desk = { t: 'item', kind: 'townhall' }, bar = { t: 'item', kind: 'tavernbar' };
 function build(st, x, y, cell) { const f = st.floors[0]; f.cells[at(x, y)] = cell ? Object.assign({}, cell) : null; f.plan[at(x, y)] = cell ? Object.assign({}, cell) : null; }
 function box(st, x0, y0, x1, y1) { for (let x = x0; x <= x1; x++) for (let y = y0; y <= y1; y++) if (x === x0 || x === x1 || y === y0 || y === y1) build(st, x, y, { t: 'wall' }); }
 function fresh() { const st = B.newState(W, H, 1); P.init(st); st.time = 12; return st; }
 const roomsOf = (st) => R.findRooms(st.floors[0]);
-function bedroom(st, x0, y0, beds) { box(st, x0, y0, x0 + 5, y0 + 4); build(st, x0 + 2, y0 + 4, door); for (let k = 0; k < beds; k++) build(st, x0 + 1 + k, y0 + 2, bed); }
+function bedroom(st, x0, y0, beds) { box(st, x0, y0, x0 + 5, y0 + 4); build(st, x0 + 2, y0 + 4, door); for (let k = 0; k < beds; k++) build(st, x0 + 1 + k, y0 + 2, bed); build(st, x0 + 4, y0 + 3, home); }
 function townHall(st) { box(st, 0, 8, 6, 13 - 1); build(st, 3, 8, door); build(st, 2, 10, desk); }
 // a tavern: bar room (public) with a door outside, and a guest room with beds that is set to public with the Zone tool
 function tavern(st, nbeds) {
@@ -47,7 +47,7 @@ function live(st, hours, said) {
   live(st, 2);
   assert.strictEqual(st.citizens.length, 4, 'one arrives, there is one bed');
   assert.strictEqual(P.onTheWay(st), 1, 'the other waits: no roof, no settler');
-  build(st, 1 + 4, 2 + 0, null); box(st, 8, 8, 13, 12); build(st, 10, 8, door); build(st, 9, 10, bed);
+  build(st, 1 + 4, 2 + 0, null); box(st, 8, 8, 13, 12); build(st, 10, 8, door); build(st, 9, 10, bed); build(st, 12, 11, home);
   live(st, 2);
   assert.ok(st.citizens.length === 5 && P.onTheWay(st) === 0, 'a new bed: they come');
   st.colony.money = 10;
@@ -111,7 +111,7 @@ function live(st, hours, said) {
   const said2 = []; st.time = 12; live(st, 48, said2);
   assert.ok(said2.some((t) => t.includes(w.name + ' leaves: the money ran out')), 'pays one night, then the purse is empty');
   const u = P.newGuest(st, roomsOf(st), true);
-  box(st, 1, 8, 6, 12); build(st, 3, 8, door); build(st, 2, 10, bed);
+  box(st, 1, 8, 6, 12); build(st, 3, 8, door); build(st, 2, 10, bed); build(st, 5, 11, home);
   assert.strictEqual(P.recruit(st, roomsOf(st), u.id), '');
   assert.ok(st.citizens.includes(u) && !u.guest && u.bed === at(2, 10) && !st.guests.includes(u), 'recruited: a citizen with a home');
 }
@@ -151,7 +151,7 @@ function live(st, hours, said) {
   // growing up after 120 days; five days later a home of their own
   st.time = kid.born + P.CHILD_HOURS - 1; P.growUp(st, () => {}); assert.ok(kid.child);
   st.time += 2; P.growUp(st, () => {}); assert.ok(!kid.child && kid.grownAt === st.time);
-  box(st, 14, 8, 19, 12); build(st, 16, 8, door); build(st, 15, 10, bed);
+  box(st, 14, 8, 19, 12); build(st, 16, 8, door); build(st, 15, 10, bed); build(st, 18, 11, home);
   P.moveOut(st, roomsOf(st), () => {}); assert.notStrictEqual(kid.bed, at(15, 10), 'the first five days at home');
   st.time += 121; P.moveOut(st, roomsOf(st), () => {}); assert.strictEqual(kid.bed, at(3, 3), 'then into an own home: the closest free one (the empty house), not the far one');
 }

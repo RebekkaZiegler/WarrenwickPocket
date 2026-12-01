@@ -7,7 +7,7 @@
 // nightstand wardrobe tub stool bench armchair counter sink barrel chest candle fireplace vase clock builder.
 (function (root) {
   const theme = { name: 'default', sprites: {} };
-  const IDS = ['floor', 'grass', 'wall', 'wall_low', 'window', 'window_low', 'door', 'bed', 'chair', 'table', 'stove', 'bookshelf', 'plant', 'rug', 'lamp', 'townhall', 'tavernbar', 'nightstand', 'wardrobe', 'tub', 'stool', 'bench', 'armchair', 'counter', 'sink', 'barrel', 'chest', 'candle', 'fireplace', 'vase', 'clock', 'builder'];
+  const IDS = ['floor', 'grass', 'wall', 'wall_low', 'window', 'window_low', 'door', 'bed', 'chair', 'table', 'stove', 'bookshelf', 'plant', 'rug', 'lamp', 'house', 'townhall', 'tavernbar', 'nightstand', 'wardrobe', 'tub', 'stool', 'bench', 'armchair', 'counter', 'sink', 'barrel', 'chest', 'candle', 'fireplace', 'vase', 'clock', 'builder'];
   const TILE = 16;           // pixels of the default art per tile
   const WALL_PX = 14;        // a tall wall is this many pixels higher than its tile
   const LOW_PX = 4;          // the low (cutaway) wall
@@ -305,6 +305,12 @@
   };
   // the two work blocks: the desk of the Town Hall (map, papers, a banner) and the bar of a tavern (counter with a tap and mugs)
   Object.assign(MORE, {
+    house: () => outline(mk(16, 26, (r) => { // a signpost with a little house on its plaque
+      r(7, 9, 2, 15, WOOD.d); r(7, 9, 1, 15, WOOD.m); r(4, 23, 8, 2, WOOD.d); r(4, 23, 8, 1, WOOD.m);
+      r(1, 1, 14, 10, WOOD.m); r(1, 1, 14, 1, WOOD.h); r(1, 10, 14, 1, WOOD.d); r(2, 2, 1, 7, WOOD.l);
+      r(7, 2, 2, 1, '#b8502e'); r(6, 3, 4, 1, '#b8502e'); r(5, 4, 6, 1, '#b8502e'); r(4, 5, 8, 1, '#8c3a22');
+      r(5, 6, 6, 3, '#f4f0e6'); r(7, 7, 2, 2, WOOD.d); r(5, 6, 1, 1, '#4f86d6'); r(10, 6, 1, 1, '#4f86d6');
+    }), OL),
     townhall: () => outline(mk(16, 28, (r) => {
       r(7, 1, 1, 14, WOOD.d); r(8, 2, 6, 7, '#4f86d6'); r(8, 9, 2, 2, '#4f86d6'); r(12, 9, 2, 2, '#4f86d6'); r(10, 4, 2, 3, '#f2c84b');          // banner
       r(1, 14, 14, 4, WOOD.l); r(1, 14, 14, 1, WOOD.h); r(2, 18, 12, 8, WOOD.m); r(3, 19, 4, 6, WOOD.d); r(9, 19, 4, 6, WOOD.d); r(2, 26, 2, 1, WOOD.d); r(12, 26, 2, 1, WOOD.d);

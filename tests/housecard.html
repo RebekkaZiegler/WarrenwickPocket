@@ -1,0 +1,34 @@
+<!DOCTYPE html><html><head><meta charset="utf-8"></head><body style="margin:0"><iframe id="f" style="width:390px;height:760px;border:0"></iframe><pre id="out" style="white-space:pre-wrap">waiting</pre>
+<script>
+// the House block in the real game: it is in the build menu (first group, with what each block needs), and a click on it shows the house card
+const KEY = 'warrenwick-pocket-v7', before = localStorage.getItem(KEY); localStorage.removeItem(KEY);
+const f = document.getElementById('f');
+f.onload = () => setTimeout(async () => { const out = []; try {
+  const w = f.contentWindow, doc = w.document, g = w.__game, Wd = w.World, st = g.st, W = Wd.W, cv = doc.getElementById('c');
+  g.setPlaying(false); g.setHour(12);
+  const send = (type, x, y) => { const q = cv.getBoundingClientRect(); cv.dispatchEvent(new w.PointerEvent(type, { clientX: q.left + x, clientY: q.top + y, pointerId: 1, bubbles: true, button: 0 })); };
+  const spot = (tx, ty) => { const m = g.geometry(); return [m.ox + (tx + 0.5) * m.cs, m.oy + (ty + 0.5) * m.cs]; };
+  const tap = (tx, ty) => { g.advance(0); const [x, y] = spot(sx + tx, sy + ty); send('pointerdown', x, y); send('pointerup', x, y); };
+  const sx = Wd.START.x, sy = Wd.START.y, card = () => doc.getElementById('card').hidden ? '' : doc.getElementById('card').textContent;
+  const fl = st.floors[0], at = (x, y) => (sy + y) * W + sx + x;
+  const put = (x, y, c) => { fl.cells[at(x, y)] = c; fl.plan[at(x, y)] = Object.assign({}, c); };
+  g.lookAt(sx + 3, sy + 3);
+  // the menu: the Furniture tab opens on the Blocks group with the three descriptions
+  [...doc.querySelectorAll('.tabbtn')].find((b) => b.textContent === 'Furniture').click();
+  const info = doc.getElementById('blockinfo'), shown = [...doc.querySelectorAll('#items .toolbtn')].filter((b) => b.style.display !== 'none').map((b) => b.textContent);
+  out.push('blocksOpen=' + !info.hidden + ' buttons=' + shown.join('/') + ' describesHouse=' + /House:.*at most 8/.test(info.textContent) + ' describesHall=' + /Town Hall:/.test(info.textContent));
+  // a room with a bed and a House block: the block's card
+  for (let x = 0; x <= 6; x++) for (let y = 0; y <= 5; y++) if (x === 0 || x === 6 || y === 0 || y === 5) put(x, y, { t: x === 3 && y === 5 ? 'door' : 'wall' });
+  put(1, 2, { t: 'item', kind: 'bed' }); put(5, 4, { t: 'item', kind: 'house' }); put(5, 2, { t: 'item', kind: 'chest' });
+  g.refresh(); tap(1, 2); out.push('bedCard=' + /Nobody sleeps/.test(card()) + ' bedHomeOk=' + !/Nobody can live here/.test(card()));
+  tap(5, 4); const c1 = card(); out.push('emptyHouse=' + /Empty house/.test(c1) + ' nobody=' + /Nobody lives here/.test(c1) + ' chests=' + /Chests: 1/.test(c1) + ' beds=' + /Beds: 1/.test(c1));
+  // the builder takes the bed (he is first in line), so he lives there
+  st.builder.sleeps = true; g.refresh(); w.Citizens.assign(st, g.rooms); g.refresh(); tap(5, 4);
+  out.push('builderLives=' + /House of your builder/.test(card()) + ' ' + (card().match(/Lives here[^.]*\./) || [''])[0]);
+  // take the block away: the bed says so
+  fl.cells[at(5, 4)] = null; fl.plan[at(5, 4)] = null; g.refresh(); tap(1, 2); out.push('noBlockHint=' + /House block/.test(card()));
+  document.getElementById('out').textContent = 'HOUSECARD ' + out.join(' ');
+  if (before === null) localStorage.removeItem(KEY); else localStorage.setItem(KEY, before);
+} catch (e) { document.getElementById('out').textContent = 'SO FAR ' + out.join(' ') + ' ERROR ' + e.message + ' ' + String(e.stack).slice(0, 400); } }, 500);
+f.src = '../index.html';
+</script></body></html>

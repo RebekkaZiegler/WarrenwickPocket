@@ -4,7 +4,7 @@ const C = require('../js/citizens.js'), P = require('../js/population.js'), R = 
 const W = 14, H = 12, at = (x, y) => y * W + x;
 function build(st, x, y, cell) { const f = st.floors[0]; f.cells[at(x, y)] = cell ? Object.assign({}, cell) : null; f.plan[at(x, y)] = cell ? Object.assign({}, cell) : null; }
 function box(st, x0, y0, x1, y1) { for (let x = x0; x <= x1; x++) for (let y = y0; y <= y1; y++) if (x === x0 || x === x1 || y === y0 || y === y1) build(st, x, y, { t: 'wall' }); }
-const bed = { t: 'item', kind: 'bed' }, door = { t: 'door' };
+const bed = { t: 'item', kind: 'bed' }, door = { t: 'door' }, home = { t: 'item', kind: 'house' }; // (a bed is a home bed only in a house with a House block)
 function settle(st, x, y) { P.init(st); const c = P.person(st, { x, y }); st.citizens.push(c); return c; }
 // walking only, with the clock like in the game: one game hour = 8 seconds
 function run(st, from, hours, each) {
@@ -15,7 +15,7 @@ function run(st, from, hours, each) {
 // ---- beds: only in a closed room with a door; one per person
 {
   const st = B.newState(W, H, 1);
-  box(st, 1, 1, 6, 6); build(st, 2, 3, bed); build(st, 10, 9, bed);
+  box(st, 1, 1, 6, 6); build(st, 2, 3, bed); build(st, 10, 9, bed); build(st, 5, 5, home);
   assert.deepStrictEqual(C.beds(st, R.findRooms(st.floors[0])), [], 'no door, or outside: no bed to sleep in');
   build(st, 3, 6, door);
   const a = settle(st, 8, 8), b = settle(st, 9, 8);
@@ -25,7 +25,7 @@ function run(st, from, hours, each) {
 // ---- the day: asleep in their own bed at night, up and walking by day, never on walls
 {
   const st = B.newState(W, H, 1);
-  box(st, 1, 1, 6, 6); build(st, 3, 6, door); build(st, 2, 3, bed);
+  box(st, 1, 1, 6, 6); build(st, 3, 6, door); build(st, 2, 3, bed); build(st, 5, 5, home);
   const c = settle(st, 8, 8), seen = new Set();
   let inWall = 0;
   run(st, 7, 13, () => { const cell = st.floors[0].cells[at(Math.round(c.x), Math.round(c.y))]; if (cell && (cell.t === 'wall' || cell.t === 'window')) inWall++; seen.add(at(Math.round(c.x), Math.round(c.y))); });
@@ -41,8 +41,8 @@ function run(st, from, hours, each) {
   const st = B.newState(W, H, 1);
   st.seed = 1; // (where somebody strolls to is chance: a seed with which the day includes a visit; 7 of 8 seeds tried do)
   box(st, 0, 1, 4, 6); box(st, 4, 1, 8, 6);
-  build(st, 2, 6, door); build(st, 4, 3, door); build(st, 6, 3, bed);
-  box(st, 9, 1, 13, 6); build(st, 11, 6, door); build(st, 11, 3, bed);
+  build(st, 2, 6, door); build(st, 4, 3, door); build(st, 6, 3, bed); build(st, 7, 5, home);
+  box(st, 9, 1, 13, 6); build(st, 11, 6, door); build(st, 11, 3, bed); build(st, 12, 5, home);
   const rooms = R.findRooms(st.floors[0]);
   const keeper = settle(st, 2, 9), neighbour = settle(st, 11, 9);
   C.assign(st, rooms);
@@ -63,7 +63,7 @@ function run(st, from, hours, each) {
 // ---- the bed is demolished: no sleep in a bed any more (they lie down where they are); a new bed: they take it
 {
   const st = B.newState(W, H, 1);
-  box(st, 1, 1, 6, 6); build(st, 3, 6, door); build(st, 2, 3, bed);
+  box(st, 1, 1, 6, 6); build(st, 3, 6, door); build(st, 2, 3, bed); build(st, 5, 5, home);
   const c = settle(st, 8, 8);
   run(st, 20, 3);
   assert.strictEqual(c.state, 'asleep');
@@ -77,7 +77,7 @@ function run(st, from, hours, each) {
 // ---- walled in: says so instead of walking through walls; a wall built onto someone moves them aside
 {
   const st = B.newState(W, H, 1);
-  box(st, 1, 1, 6, 6); build(st, 3, 6, door); build(st, 2, 3, bed);
+  box(st, 1, 1, 6, 6); build(st, 3, 6, door); build(st, 2, 3, bed); build(st, 5, 5, home);
   const c = settle(st, 10, 9);
   for (const [x, y] of [[9, 9], [11, 9], [10, 8], [10, 10]]) build(st, x, y, { t: 'wall' });
   run(st, 21.5, 1);

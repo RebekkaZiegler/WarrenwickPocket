@@ -116,7 +116,7 @@ for (const seed of [1, 2, 3, 4]) {
   const st = flat(); st.seed = seed; P.init(st);
   for (let x = 2; x <= 10; x++) for (let y = 2; y <= 8; y++) if (x === 2 || x === 10 || y === 2 || y === 8) built(st, x, y, { t: (x === 6 && y === 8) ? 'door' : 'wall' });
   for (let y = 3; y <= 7; y++) built(st, 6, y, { t: y === 6 ? 'door' : 'wall' });
-  built(st, 3, 4, item('bed')); built(st, 5, 4, item('bed')); built(st, 8, 4, item('townhall')); built(st, 9, 6, item('chair')); built(st, 7, 5, item('table'));
+  built(st, 3, 4, item('bed')); built(st, 5, 4, item('bed')); built(st, 3, 7, item('house')); built(st, 8, 4, item('townhall')); built(st, 9, 6, item('chair')); built(st, 7, 5, item('table'));
   for (const [x, y] of [[13, 3], [13, 6], [15, 10], [4, 12]]) st.land.tree[at(x, y)] = 1;
   for (let x = 0; x < W; x++) st.land.ground[at(x, 11)] = Wd.RIVER; built(st, 12, 11, { t: 'bridge' });
   const rooms = R.findRooms(st.floors[0]);

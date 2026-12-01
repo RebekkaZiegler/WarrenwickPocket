@@ -17,8 +17,8 @@ f.onload = () => setTimeout(() => { try {
   // tavern: bar room (x0..4) with a front door, guest room (x4..8); town hall (x0..5, below); bedroom house (x6..11, below)
   box(0, 1, 4, 6); box(4, 1, 8, 6); d(2, 6, { t: 'door' }); d(4, 3, { t: 'door' }); d(2, 3, it('tavernbar')); d(5, 5, it('bed')); d(7, 3, it('bed'));
   box(0, 8, 5, 13); d(2, 8, { t: 'door' }); d(1, 10, it('townhall'));
-  box(6, 8, 11, 13); d(8, 8, { t: 'door' }); [7, 8, 9, 10].forEach((x) => d(x, 11, it('bed')));
-  box(9, 1, 11, 6); d(10, 6, { t: 'door' }); d(10, 3, it('bed')); d(4, 11, it('bed')); d(3, 11, it('bed'));
+  box(6, 8, 11, 13); d(8, 8, { t: 'door' }); [7, 8, 9, 10].forEach((x) => d(x, 11, it('bed'))); d(10, 12, it('house'));
+  box(9, 1, 11, 6); d(10, 6, { t: 'door' }); d(10, 3, it('bed')); d(4, 11, it('bed')); d(3, 11, it('bed')); d(4, 12, it('house'));
   B.build(g.st); g.advance(300);
   out.push('leftToBuild=' + B.pending(g.st).length);
   // the guest room is a bedroom (private): switch it to public with the Zone tool, by a real click

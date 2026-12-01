@@ -2,7 +2,7 @@
 // Rooms joined by doors form a BUILDING. A resident may use every room of the building their bed is in; in other buildings only the
 // rooms that are open to guests. Who comes and goes is in population.js; this file is about beds, the day and walking.
 // INN BEDS: a bed in a room that is open to guests, in a building with a tavern bar. They are for guests and for the homeless.
-// Every other bed in a closed room with a door is a HOME bed.
+// A HOME bed is a bed in a closed room with a door in a building that has a HOUSE BLOCK (one per building; the first 8 beds of a house count).
 (function (root) {
   const Wd = typeof module !== 'undefined' ? require('./world.js') : root.World;
   const S = typeof module !== 'undefined' ? require('./search.js') : root.Search;
@@ -10,6 +10,7 @@
   const maps = new WeakMap();        // rooms -> their map (rooms are found anew whenever something is built)
   const STROLL = 12;                 // how far (tiles) one walks around, and how far from home
   const SLEEP_FROM = 21, SLEEP_TO = 6;
+  const HOUSE_MAX = 8;               // a house has at most this many residents (and never more than it has beds)
   const SPEED = 2.5;                 // tiles per second
   const NAMES = ['Ada', 'Bram', 'Cleo', 'Doran', 'Elin', 'Fenn', 'Greta', 'Holt', 'Isa', 'Joris', 'Kaja', 'Lorin', 'Mira', 'Nils', 'Odile', 'Piet', 'Runa', 'Silas', 'Tove', 'Wim'];
 
@@ -44,11 +45,33 @@
 
   // home beds and inn beds
   function bedKinds(st, rooms) {
-    const m = map(st, rooms), fl = st.floors[0], taverns = new Set();
-    rooms.forEach((r, i) => { if (r.items.tavernbar) taverns.add(m.building[i]); });
+    const m = map(st, rooms), taverns = new Set(), houses = new Set(), count = new Map();
+    rooms.forEach((r, i) => { if (r.items.tavernbar) taverns.add(m.building[i]); if (r.items.house && !r.needsDoor) houses.add(m.building[i]); });
     const home = [], inn = [];
-    for (const b of beds(st, rooms)) { const r = m.roomAt.get(b); (rooms[r].guestOk && taverns.has(m.building[r]) ? inn : home).push(b); }
+    for (const b of beds(st, rooms)) {
+      const r = m.roomAt.get(b), bld = m.building[r];
+      if (rooms[r].guestOk && taverns.has(bld)) inn.push(b);
+      else if (houses.has(bld) && (count.get(bld) || 0) < HOUSE_MAX) { count.set(bld, (count.get(bld) || 0) + 1); home.push(b); }
+    }
     return { home, inn, m };
+  }
+
+  // what the card of a house block shows: the house = the rooms joined by doors with the block's room (null: the block is not in a closed room)
+  function houseInfo(st, rooms, tile) {
+    const m = map(st, rooms), r = m.roomAt.get(tile); if (r == null) return null;
+    const bld = m.building[r], fl = st.floors[0], blocks = [], kinds = new Set();
+    let chests = 0, bedCount = 0;
+    rooms.forEach((q, i) => {
+      if (m.building[i] !== bld) return;
+      kinds.add(q.kind);
+      for (const [x, y] of q.cells) {
+        const k = y * st.w + x, c = fl.cells[k]; if (!c || c.t !== 'item') continue;
+        if (c.kind === 'house') blocks.push(k); else if (c.kind === 'chest') chests++; else if (c.kind === 'bed' && fl.plan[k]) bedCount++;
+      }
+    });
+    blocks.sort((a, b) => a - b);
+    const residents = people(st).filter((c) => c.bed != null && m.roomAt.has(c.bed) && m.building[m.roomAt.get(c.bed)] === bld);
+    return { main: blocks[0] === tile, blocks: blocks.length, chests, beds: bedCount, residents, kinds: [...kinds] };
   }
 
   // may this person be on this tile? Guests and the homeless only use what is open to guests.
@@ -213,6 +236,6 @@
     st.guests = st.guests.filter((g) => !g.gone);
   }
 
-  const api = { SLEEP_FROM, SLEEP_TO, NAMES, people, asleepTime, sleeping: (c) => c.state === 'asleep' || c.state === 'camping', beds, bedKinds, assign, assignInns, bedOf, besideBed, random, update, mayEnter, map, reach, passable };
+  const api = { HOUSE_MAX, houseInfo, SLEEP_FROM, SLEEP_TO, NAMES, people, asleepTime, sleeping: (c) => c.state === 'asleep' || c.state === 'camping', beds, bedKinds, assign, assignInns, bedOf, besideBed, random, update, mayEnter, map, reach, passable };
   if (typeof module !== 'undefined') module.exports = api; else root.Citizens = api;
 })(typeof window !== 'undefined' ? window : globalThis);

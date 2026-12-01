@@ -14,7 +14,7 @@ let houses = 0;
 for (let row = 0; row < 15; row++) for (let col = 0; col < 20; col++) { // houses of 7 x 6 with two beds, ways in between
   const hx = X0 + col * 9, hy = Y0 + row * 9;
   for (let x = 0; x < 7; x++) for (let y = 0; y < 6; y++) if (x === 0 || x === 6 || y === 0 || y === 5) put(hx + x, hy + y, { t: x === 3 && y === 5 ? 'door' : 'wall' });
-  put(hx + 1, hy + 2, { t: 'item', kind: 'bed' }); put(hx + 5, hy + 2, { t: 'item', kind: 'bed' });
+  put(hx + 1, hy + 2, { t: 'item', kind: 'bed' }); put(hx + 5, hy + 2, { t: 'item', kind: 'bed' }); put(hx + 5, hy + 4, { t: 'item', kind: 'house' });
   if (!houses) put(hx + 3, hy + 2, { t: 'item', kind: 'townhall' });
   houses++;
 }

@@ -171,7 +171,7 @@ const work = (st) => { let n = 0; while (B.pending(st).length && n++ < 20000) B.
   const st = B.newState(W, H, 1); Wd.attach(st); P.init(st);
   const sx = Wd.START.x, sy = Wd.START.y, put = (x, y, c) => { const i = at(sx + x, sy + y); st.floors[0].cells[i] = c; st.floors[0].plan[i] = c; };
   for (let x = 0; x <= 5; x++) for (let y = 0; y <= 5; y++) if (x === 0 || x === 5 || y === 0 || y === 5) put(x, y, { t: 'wall' });
-  put(2, 5, { t: 'door' }); put(1, 2, { t: 'item', kind: 'townhall' }); [2, 3, 4].forEach((x) => put(x, 2, { t: 'item', kind: 'bed' }));
+  put(2, 5, { t: 'door' }); put(1, 2, { t: 'item', kind: 'townhall' }); [2, 3, 4].forEach((x) => put(x, 2, { t: 'item', kind: 'bed' })); put(4, 4, { t: 'item', kind: 'house' });
   const rooms = R.findRooms(st.floors[0]);
   assert.strictEqual(rooms.length, 1, 'the room is found on the big map');
   P.update(st, rooms, 0, 18, 0);

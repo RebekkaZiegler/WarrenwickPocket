@@ -86,7 +86,7 @@
     const col = init(st);
     if (!townHall(st, rooms)) return 'the Town Hall has to be built first';
     if (col.money < price(st)) return 'not enough money (' + price(st) + ' needed)';
-    if (freeHomeBeds(st, rooms) + Math.max(freeRooms(st, rooms), 0) - onTheWay(st) < 1) return 'no free bed for them - build bedrooms or a tavern first';
+    if (freeHomeBeds(st, rooms) + Math.max(freeRooms(st, rooms), 0) - onTheWay(st) < 1) return 'no free bed for them - build a house (a House block and bedrooms) or a tavern first';
     return '';
   }
   function invite(st, rooms) {
@@ -99,7 +99,7 @@
 
   function whyNotRecruit(st, rooms, g) {
     if (!g || !g.visitor || g.phase !== 'stay') return 'this one is not staying here';
-    if (freeHomeBeds(st, rooms) < 1) return 'no free home bed - build a bedroom first';
+    if (freeHomeBeds(st, rooms) < 1) return 'no free home bed - build a house (a House block and bedrooms) first';
     return '';
   }
   function recruit(st, rooms, id) {
