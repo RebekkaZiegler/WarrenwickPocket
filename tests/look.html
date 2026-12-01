@@ -25,7 +25,7 @@ f.onload = () => setTimeout(() => { try {
   if (hash === 'forest') { const p = find((i, x, y) => Wd.groundAt(st, i) === Wd.RIVER && around(x, y, (j) => Wd.treeAt(st, j) > 0, 5) > 25, Wd.START.x, Wd.START.y); g.lookAt(p[0], p[1]); }
   if (hash === 'desert') { const p = find((i) => Wd.treeAt(st, i) === Wd.PALM && Wd.biomeAt(st, i) === Wd.DESERT, ...siteOf(Wd.DESERT)); g.lookAt(p[0], p[1]); }
   if (hash === 'snow') { const p = find((i, x, y) => Wd.biomeAt(st, i) === Wd.SNOW && Wd.groundAt(st, i) === Wd.ICE && around(x, y, (j) => Wd.groundAt(st, j) === Wd.SNOWFIELD, 4) > 20, ...siteOf(Wd.SNOW)); g.lookAt(p[0] + 3, p[1] + 3); }
-  g.setHour(hash === 'night' ? 23 : 12);
+  g.setHour(hash === 'night' ? 23 : /^h[0-9]+$/.test(hash) ? +hash.slice(1) : 12);
   w.document.getElementById('panel').hidden = true;
   if (hash === 'map') g.openMap(true);
   if (hash === 'select') { const p = st.citizens[0]; g.advance(0); const m = g.geometry(), cv = w.document.getElementById('c'), q = cv.getBoundingClientRect(); const o = { clientX: q.left + m.ox + (Math.round(p.x) + 0.5) * m.cs, clientY: q.top + m.oy + (Math.round(p.y) + 0.5) * m.cs, pointerId: 1, bubbles: true, button: 0 }; cv.dispatchEvent(new w.PointerEvent('pointerdown', o)); cv.dispatchEvent(new w.PointerEvent('pointerup', o)); }

@@ -15,10 +15,10 @@ f.onload = () => setTimeout(() => { try {
   g.lookAt(w.World.START.x, w.World.START.y); g.advance(0);
   g.live(1); out.push('emptyHint=' + info().includes('Town Hall desk') + ' hallLocked=' + hall.disabled);
   // tavern: bar room (x0..4) with a front door, guest room (x4..8); town hall (x0..5, below); bedroom house (x6..11, below)
-  box(0, 1, 4, 6); box(4, 1, 8, 6); d(2, 6, { t: 'door' }); d(4, 3, { t: 'door' }); d(2, 3, it('tavernbar')); d(5, 3, it('bed')); d(7, 3, it('bed'));
+  box(0, 1, 4, 6); box(4, 1, 8, 6); d(2, 6, { t: 'door' }); d(4, 3, { t: 'door' }); d(2, 3, it('tavernbar')); d(5, 5, it('bed')); d(7, 3, it('bed'));
   box(0, 8, 5, 13); d(2, 8, { t: 'door' }); d(1, 10, it('townhall'));
   box(6, 8, 11, 13); d(8, 8, { t: 'door' }); [7, 8, 9, 10].forEach((x) => d(x, 11, it('bed')));
-  box(9, 1, 11, 6); d(10, 6, { t: 'door' }); d(10, 3, it('bed')); d(4, 11, it('bed'));
+  box(9, 1, 11, 6); d(10, 6, { t: 'door' }); d(10, 3, it('bed')); d(4, 11, it('bed')); d(3, 11, it('bed'));
   B.build(g.st); g.advance(300);
   out.push('leftToBuild=' + B.pending(g.st).length);
   // the guest room is a bedroom (private): switch it to public with the Zone tool, by a real click
@@ -41,7 +41,7 @@ f.onload = () => setTimeout(() => { try {
   const kid = g.st.citizens[0]; const pk = w.Population.person(g.st, { child: true, born: g.st.time, x: 9 + OX, y: 7 + OY }); pk.parents = [kid.id]; g.st.citizens.push(pk);
   if (location.hash === '#night') { g.setHour(21); g.live(2); } else g.live(1);
   g.refresh();
-  if (location.hash === '#night') out.push('night=' + g.st.citizens.map((c) => c.state).join('|'));
+  if (location.hash === '#night') out.push('night=' + g.st.citizens.map((c) => c.state).join('|') + ' builder=' + g.st.builder.state + ' builderHasBed=' + (g.st.builder.bed != null));
   if (location.hash !== '#panel') doc.getElementById('panel').hidden = true;
   out.push('panelHasChild=' + (location.hash !== '#panel' || doc.getElementById('panel').textContent.includes('child, grows up in')));
   const orders = ['build', 'hall'].every((id) => { const r = doc.getElementById(id).getBoundingClientRect(); return r.right <= w.innerWidth && r.bottom <= w.innerHeight; });

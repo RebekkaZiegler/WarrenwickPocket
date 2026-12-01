@@ -4,7 +4,7 @@ Source of the numbers: ColonySim `scripts/settlers.gd`, `guests.gd`, `families.g
 
 | Mechanic | State | Rule here |
 |---|---|---|
-| Beds, day and night | done 2026-11-29 | one bed per person, in a closed room with a door; sleep 21-06; 1 game hour = 8 s. Without a bed: tavern guest bed, else the Town Hall floor, else on the spot |
+| Beds, day and night | done 2026-11-29 | one bed per person (the builder too, first in line), in a closed room with a door; sleep 21-06 (the builder stops working then); without any bed one lies on the floor; 1 game hour = 8 s. Without a bed: tavern guest bed, else the Town Hall floor, else on the spot |
 | Zones | done 2026-11-29 | rooms joined by doors are one building; residents use their whole building, elsewhere only rooms open to guests; guests and homeless only what is open to guests |
 | Town Hall | done 2026-11-29 | "Town Hall desk" in a closed room with a door. 3 settlers come with it. Invite 2: 200 money, each time x1.5, arrive after 24 h; needs a free home bed or guest bed. Start money 1000 |
 | Tavern guests | done 2026-11-29 | building with a "Tavern bar"; beds in a public room of it = guest beds, the homeless first. 06:00: 55 % per tavern, 1-2 guests, arrive 16:00-19:30, pay 12, leave 08:00 |

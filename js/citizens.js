@@ -85,27 +85,31 @@
     return out;
   }
 
+  // THE BUILDER IS A PERSON TOO (st.builder.sleeps, set by the game): he needs a bed and sleeps at night like everybody. He was the
+  // first one there, so he is first in line for a bed.
+  const people = (st) => (st.builder && st.builder.sleeps ? [st.builder] : []).concat(st.citizens || []);
   // homes: a resident whose bed is gone takes a free home bed, or is homeless until there is one. Returns the free home beds.
   function assign(st, rooms) {
     const list = bedKinds(st, rooms).home, valid = new Set(list), taken = new Set();
-    for (const c of st.citizens || []) { if (c.bed != null && valid.has(c.bed) && !taken.has(c.bed)) taken.add(c.bed); else c.bed = null; }
-    for (const c of st.citizens || []) if (c.bed == null) { const b = list.find((i) => !taken.has(i)); if (b != null) { c.bed = b; taken.add(b); } }
+    const everybody = people(st);
+    for (const c of everybody) { if (c.bed != null && valid.has(c.bed) && !taken.has(c.bed)) taken.add(c.bed); else c.bed = null; }
+    for (const c of everybody) if (c.bed == null) { const b = list.find((i) => !taken.has(i)); if (b != null) { c.bed = b; taken.add(b); } }
     return list.filter((i) => !taken.has(i));
   }
 
   // inn beds: first the homeless, then the guests (Warrenwick: guests never take a citizen's bed). Returns the free inn beds.
   function assignInns(st, rooms) {
     const list = bedKinds(st, rooms).inn, valid = new Set(list), taken = new Set();
-    const people = [...(st.citizens || []), ...(st.guests || []).filter((g) => g.phase === 'stay')];
-    for (const c of people) { if ((c.guest || c.bed == null) && c.inn != null && valid.has(c.inn) && !taken.has(c.inn)) taken.add(c.inn); else c.inn = null; }
-    for (const c of people) if (c.inn == null && (c.guest || c.bed == null)) { const b = list.find((i) => !taken.has(i)); if (b != null) { c.inn = b; taken.add(b); } }
+    const sleepers = [...people(st), ...(st.guests || []).filter((g) => g.phase === 'stay')];
+    for (const c of sleepers) { if ((c.guest || c.bed == null) && c.inn != null && valid.has(c.inn) && !taken.has(c.inn)) taken.add(c.inn); else c.inn = null; }
+    for (const c of sleepers) if (c.inn == null && (c.guest || c.bed == null)) { const b = list.find((i) => !taken.has(i)); if (b != null) { c.inn = b; taken.add(b); } }
     return list.filter((i) => !taken.has(i));
   }
   const bedOf = (c) => c.bed != null ? c.bed : c.inn != null ? c.inn : null; // where this person sleeps tonight
 
   // a floor tile in the Town Hall for somebody without any bed, one tile each; null = none
   function hallSpot(st, rooms, m, c) {
-    const used = new Set([...(st.citizens || []), ...(st.guests || [])].filter((o) => o !== c && o.spot != null).map((o) => o.spot));
+    const used = new Set([...people(st), ...(st.guests || [])].filter((o) => o !== c && o.spot != null).map((o) => o.spot));
     for (const r of rooms) if (r.items.townhall) for (const [x, y] of r.cells) { const k = y * st.w + x; if (Wd.standable(st, k) && !used.has(k) && mayEnter(st, rooms, m, c, k)) return k; }
     return null;
   }
@@ -183,16 +187,32 @@
     else { c.state = 'up'; c.goal = null; c.wait = 1.5 + (c.id % 3); }
   }
 
+  // THE BUILDER'S NIGHT. By day builder.js moves him; from bedtime on he is "resting": he leaves his work, walks to his bed like
+  // everybody (the same rules for the way), sleeps, and gets up in the morning. While resting, builder.js must not be run for him.
+  function builderNight(st, rooms, m, dt, hour) {
+    const b = st.builder;
+    if (asleepTime(hour)) {
+      if (!b.resting) Object.assign(b, { resting: true, f: 0, path: [], goal: null, spot: null, aim: null, state: 'up', wait: 0, timer: 0, id: 0 }), st.work = null, st.stuck = 0;
+      stepOne(st, rooms, m, b, dt, hour);
+      if (b.state === 'cannot reach the bed') { b.state = 'camping'; b.goal = null; b.path = []; } // (no way there: he lies down where he is)
+    } else if (b.resting) {
+      if (sleeping(b)) stepOne(st, rooms, m, b, dt, hour); // gets up beside the bed
+      Object.assign(b, { resting: false, path: [], goal: null, spot: null, aim: null, state: 'up' });
+    }
+  }
+
   // one frame: dt seconds of walking at the given time of day, for the residents and the guests
   function update(st, rooms, dt, hour) {
     st.citizens = st.citizens || []; st.guests = st.guests || [];
-    if (!st.citizens.length && !st.guests.length) return;
+    const builder = !!(st.builder && st.builder.sleeps);
+    if (!builder && !st.citizens.length && !st.guests.length) return;
     assign(st, rooms); assignInns(st, rooms);
     const m = map(st, rooms);
+    if (builder) builderNight(st, rooms, m, dt, hour);
     for (const c of [...st.citizens, ...st.guests]) stepOne(st, rooms, m, c, dt, hour);
     st.guests = st.guests.filter((g) => !g.gone);
   }
 
-  const api = { SLEEP_FROM, SLEEP_TO, NAMES, asleepTime, sleeping: (c) => c.state === 'asleep' || c.state === 'camping', beds, bedKinds, assign, assignInns, bedOf, besideBed, random, update, mayEnter, map, reach, passable };
+  const api = { SLEEP_FROM, SLEEP_TO, NAMES, people, asleepTime, sleeping: (c) => c.state === 'asleep' || c.state === 'camping', beds, bedKinds, assign, assignInns, bedOf, besideBed, random, update, mayEnter, map, reach, passable };
   if (typeof module !== 'undefined') module.exports = api; else root.Citizens = api;
 })(typeof window !== 'undefined' ? window : globalThis);

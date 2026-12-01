@@ -28,6 +28,7 @@
   const WALL_H = 14 / 16; // wall height in tiles (the art: 14 pixels above the tile)
 
   let st = load() || freshGame();
+  st.builder.sleeps = true;
   const PRESET = { day: 12, dusk: 18.8, night: 23 };
   const SELECT = TOOLS.find((t) => t.id === 'select');
   let picked = null; // what is selected: {person: id} | {builder: true} | {tile: index}
@@ -314,13 +315,19 @@
   // while the builder is off the screen, an arrow at the edge shows where he is working
   function pointer() {
     const b = st.builder, bx = ox + (b.x + 0.5) * cs, by = oy + (b.y + 0.5) * cs;
-    if (!Builder.pending(st).length || (bx >= 0 && by >= 0 && bx <= cw && by <= ch)) return;
+    if (st.builder.resting || !Builder.pending(st).length || (bx >= 0 && by >= 0 && bx <= cw && by <= ch)) return;
     const a = Math.atan2(by - ch / 2, bx - cw / 2), px = Math.max(26, Math.min(cw - 70, bx)), py = Math.max(26, Math.min(ch - 26, by));
     ctx.save(); ctx.translate(px, py); ctx.rotate(a); ctx.fillStyle = '#f4c030'; ctx.strokeStyle = '#3a2a22'; ctx.lineWidth = 2; ctx.beginPath(); ctx.moveTo(16, 0); ctx.lineTo(-8, -10); ctx.lineTo(-8, 10); ctx.closePath(); ctx.fill(); ctx.stroke(); ctx.restore();
   }
 
   function drawBuilder() {
     const b = st.builder, working = !!st.work;
+    if (b.resting && Citizens.sleeping(b)) { // asleep, in bed or (without one) on the ground
+      const px = Math.round(ox + b.x * cs), py = Math.round(oy + b.y * cs);
+      const zz = () => { const k = (clock * 0.7) % 1; ctx.font = 'bold ' + Math.round(cs * (0.3 + k * 0.2)) + 'px sans-serif'; ctx.textAlign = 'center'; ctx.fillStyle = 'rgba(255,255,255,' + (1 - k) + ')'; ctx.fillText('z', px + cs * (0.85 + k * 0.25), py - cs * (0.5 + k * 0.6)); };
+      if (b.state === 'asleep') Art.draw(ctx, 'sleeper', px, py, cs, { look: 0 }); else drawLying('builder', { t: clock, frame: 0 }, px, py, 1);
+      zz(); return;
+    }
     ctx.fillStyle = 'rgba(30,20,10,0.3)'; ctx.beginPath(); ctx.ellipse(ox + (b.x + 0.5) * cs, oy + (b.y + 0.93) * cs, cs * 0.3, cs * 0.1, 0, 0, 7); ctx.fill(); // shadow: he stands on the ground
     const bob = working ? 0 : Math.abs(Math.sin(clock * 10)) * cs * 0.05 * (b.path && b.path.length ? 1 : 0);
     const frame = working ? (Math.floor(clock * 5) % 2 ? 2 : 1) : 0;
@@ -328,15 +335,21 @@
   }
 
   const CHILD_SCALE = 0.62;
+  function drawLying(id, o, px, py, size) { // asleep without a bed: lying on the floor or the ground
+    ctx.fillStyle = 'rgba(30,20,10,0.3)'; ctx.beginPath(); ctx.ellipse(px + cs * 0.5, py + cs * 0.72, cs * 0.72 * size, cs * 0.2 * size, 0, 0, 7); ctx.fill();
+    const k = cs / 16, half = 13 * k; // (the standing picture is about 26 art pixels high: it is turned round its middle)
+    ctx.save(); ctx.translate(px + cs * 0.5, py + cs * 0.52); ctx.rotate(-Math.PI / 2); ctx.scale(size, size); ctx.translate(-(px + cs * 0.5), -(py + cs - half));
+    Art.draw(ctx, id, px, py, cs, o); ctx.restore();
+  }
   function drawResident(r) {
     const px = Math.round(ox + r.x * cs), py = Math.round(oy + r.y * cs), size = r.child ? CHILD_SCALE : 1;
     const zzz = () => { const k = (clock * 0.7 + r.id * 0.37) % 1; ctx.font = 'bold ' + Math.round(cs * (0.3 + k * 0.2)) + 'px sans-serif'; ctx.textAlign = 'center'; ctx.fillStyle = 'rgba(255,255,255,' + (1 - k) + ')'; ctx.fillText('z', px + cs * (0.85 + k * 0.25), py - cs * (0.5 + k * 0.6)); };
     if (r.state === 'asleep') { Art.draw(ctx, 'sleeper', px, py, cs, { look: r.look }); zzz(); return; } // in bed, with a "z" rising
+    if (r.state === 'camping') { drawLying('villager', { look: r.look, frame: 0 }, px, py, size); zzz(); return; }
     ctx.fillStyle = 'rgba(30,20,10,0.3)'; ctx.beginPath(); ctx.ellipse(px + cs * 0.5, py + cs * 0.93, cs * 0.28 * size, cs * 0.09 * size, 0, 0, 7); ctx.fill();
     ctx.save(); ctx.translate(px + cs * 0.5, py + cs); ctx.scale(size, size); ctx.translate(-(px + cs * 0.5), -(py + cs)); // a child is smaller
     Art.draw(ctx, 'villager', px, py, cs, { look: r.look, frame: r.path.length ? Math.floor(clock * 6 + r.id) % 2 : 0 });
     ctx.restore();
-    if (r.state === 'camping') zzz(); // sleeping without a bed
   }
   // who lives here, who visits and what they are doing
   const WORDS = { asleep: 'asleep', camping: 'sleeping without a bed', walking: 'walking', up: 'up', 'cannot reach the bed': 'cannot reach the bed' };
@@ -425,11 +438,56 @@
       if (c && c.t === 'window' && !isSide(x, y) && inRoom.has((y + 1) * W + x)) fn(x, y);
     }
   }
-  function beamPath(x, y, s) {
-    const bx = ox + x * cs, by = oy + (y + 1) * cs, len = cs * s.len, dx = s.slant * len;
-    ctx.beginPath(); ctx.moveTo(bx + cs * 0.15, by); ctx.lineTo(bx + cs * 0.85, by); ctx.lineTo(bx + cs * 0.85 + dx, by + len); ctx.lineTo(bx + cs * 0.15 + dx, by + len); ctx.closePath();
+  // SUNLIGHT THROUGH A WINDOW: it starts at the glass, spreads on its way down, has soft edges and makes the floor under it glow
+  // (it BRIGHTENS what is there, so that it also shines on a dark floor), with a warm patch where it comes down. With many windows on
+  // the screen it must stay quick: one beam is drawn ONCE (two pictures, until the sun or the zoom changes), all windows get a copy of
+  // it on two light layers, and each layer is mixed into the picture once.
+  let beamArt = null;
+  function beamPictures(s) {
+    const key = cs + '|' + s.a.toFixed(2) + '|' + s.len.toFixed(1) + '|' + s.slant.toFixed(2) + '|' + s.col.join(',');
+    if (beamArt && beamArt.key === key) return beamArt;
+    const reach = Math.abs(s.slant) * s.len + 1.5, w = Math.ceil(cs * (2 * reach + 1)), h = Math.ceil(cs * (s.len + 3.6)), left = reach * cs, above = cs; // (left, above): the window's tile in the picture
+    const make = (strong) => {
+      const cv = document.createElement('canvas'); cv.width = w; cv.height = h;
+      const g = cv.getContext('2d'), c = s.col.join(',');
+      const mid = left + 0.5 * cs, top = above + 0.35 * cs, len = cs * (s.len + 1.35), dx = s.slant * cs * s.len;
+      for (const [wide, glow, lift] of [[1, 0.34, 0.13], [0.72, 0.26, 0.1], [0.42, 0.22, 0.08]]) { // three layers, one inside the other: soft edges, a bright middle
+        const alpha = (strong ? glow * 1.7 : lift) * s.a, gr = g.createLinearGradient(0, top, 0, top + len);
+        gr.addColorStop(0, 'rgba(' + c + ',' + alpha.toFixed(3) + ')'); gr.addColorStop(0.62, 'rgba(' + c + ',' + (alpha * 0.74).toFixed(3) + ')'); gr.addColorStop(1, 'rgba(' + c + ',0)');
+        const a = cs * 0.27 * wide, b = cs * 0.72 * wide;
+        g.beginPath(); g.moveTo(mid - a, top); g.lineTo(mid + a, top); g.lineTo(mid + dx + b, top + len); g.lineTo(mid + dx - b, top + len); g.closePath(); g.fillStyle = gr; g.fill();
+      }
+      const spot = (x, y, r, flat, alpha) => { g.save(); g.translate(x, y); g.scale(1, flat); const rg = g.createRadialGradient(0, 0, 0, 0, 0, r); rg.addColorStop(0, 'rgba(' + c + ',' + (alpha * s.a).toFixed(3) + ')'); rg.addColorStop(1, 'rgba(' + c + ',0)'); g.fillStyle = rg; g.beginPath(); g.arc(0, 0, r, 0, 7); g.fill(); g.restore(); };
+      spot(mid + s.slant * cs * s.len * 0.82, above + (1 + s.len * 0.82) * cs, cs * 1.25, 0.62, strong ? 0.5 : 0.17); // the patch of light on the floor
+      if (!strong) spot(mid, above + 0.38 * cs, cs * 0.75, 1, 0.55);                                                 // the glass itself shines
+      return cv;
+    };
+    beamArt = { key, strong: make(true), soft: make(false), left, above };
+    return beamArt;
   }
-  function clipRooms() { ctx.beginPath(); for (const r of rooms) if (onScreen(r)) for (const [x, y] of r.cells) ctx.rect(ox + x * cs, oy + y * cs, cs, cs); ctx.clip(); }
+  const lightLayers = [document.createElement('canvas'), document.createElement('canvas')];
+  function sunlight(s) {
+    const spots = [];
+    beams((x, y) => spots.push([x, y]));
+    if (!spots.length) return;
+    const art = beamPictures(s), dpr = window.devicePixelRatio || 1;
+    ctx.save(); clipLit();
+    const passes = [[0, art.strong, 'overlay'], [1, art.soft, 'screen']].slice(0, cam.k < 1 ? 1 : 2); // (far out the faint second one cannot be seen)
+    for (const [n, picture, mode] of passes) { // overlay makes the colours of the floor glow, screen lifts them a little
+      const layer = lightLayers[n];
+      if (layer.width !== canvas.width || layer.height !== canvas.height) { layer.width = canvas.width; layer.height = canvas.height; }
+      const g = layer.getContext('2d'); g.setTransform(1, 0, 0, 1, 0, 0); g.clearRect(0, 0, layer.width, layer.height); g.setTransform(dpr, 0, 0, dpr, 0, 0);
+      for (const [x, y] of spots) g.drawImage(picture, Math.round(ox + x * cs - art.left), Math.round(oy + y * cs - art.above));
+      ctx.save(); ctx.setTransform(1, 0, 0, 1, 0, 0); ctx.globalCompositeOperation = mode; ctx.drawImage(layer, 0, 0); ctx.restore();
+    }
+    ctx.restore();
+  }
+  function clipLit() { // the rooms, and the lower part of every window that lets the light in
+    ctx.beginPath();
+    for (const r of rooms) if (onScreen(r)) for (const [x, y] of r.cells) ctx.rect(ox + x * cs, oy + y * cs, cs, cs);
+    beams((x, y) => ctx.rect(ox + (x + 0.1) * cs, oy + (y - 0.2) * cs, cs * 0.8, cs * 1.2));
+    ctx.clip();
+  }
 
   const off = document.createElement('canvas');
   function lighting() {
@@ -449,11 +507,7 @@
       ctx.globalCompositeOperation = 'source-over';
     }
     const sb = sunBeam(hour);
-    if (sb.a > 0.01) {
-      ctx.save(); clipRooms();
-      beams((x, y) => { const g = ctx.createLinearGradient(0, oy + (y + 1) * cs, 0, oy + (y + 1 + sb.len) * cs); const c = sb.col.join(','); g.addColorStop(0, 'rgba(' + c + ',' + sb.a + ')'); g.addColorStop(1, 'rgba(' + c + ',0)'); beamPath(x, y, sb); ctx.fillStyle = g; ctx.fill(); });
-      ctx.restore();
-    }
+    if (sb.a > 0.01) sunlight(sb);
   }
 
   // ------------------------------------------------------------------ the panel: what the rooms are worth
@@ -486,7 +540,7 @@
     document.getElementById('hall').disabled = !Population.townHall(st, rooms);
     residentsText = residentsLine();
     renderPanel(); renderCard();
-    document.getElementById('info').textContent = (clock < hintUntil ? hint + ' ' : '') + (residentsText ? residentsText + '\n' : '') + (pend ? (st.stuck ? 'The builder cannot get to ' + st.stuck + (st.stuck === 1 ? ' job' : ' jobs') + ': is a door or a bridge missing? ' : 'Builder: ' + pend + ' jobs to go. ') : '') + (lines.length ? lines.join('\n') : (drawn ? 'This is only a draft - press Build.' : 'Choose Wall, draw walls around a space and press Build: a closed space is a room.'));
+    document.getElementById('info').textContent = (clock < hintUntil ? hint + ' ' : '') + (residentsText ? residentsText + '\n' : '') + (pend ? (st.builder.resting ? 'The builder is resting for the night: ' + pend + (pend === 1 ? ' job waits' : ' jobs wait') + ' until 06:00. ' : st.stuck ? 'The builder cannot get to ' + st.stuck + (st.stuck === 1 ? ' job' : ' jobs') + ': is a door or a bridge missing? ' : 'Builder: ' + pend + ' jobs to go. ') : '') + (lines.length ? lines.join('\n') : (drawn ? 'This is only a draft - press Build.' : 'Choose Wall, draw walls around a space and press Build: a closed space is a room.'));
   }
 
   // ------------------------------------------------------------------ input: draw with finger or mouse
@@ -544,7 +598,8 @@
     if (!picked) return null;
     if (picked.builder) {
       const w = st.work, jobs = Builder.pending(st).length, inv = Object.entries(st.builder.inv || {}).map(([m, n]) => n + ' ' + m).join(', ');
-      return { title: 'Your builder', lines: [!jobs ? 'Nothing to do.' : st.stuck ? 'Cannot get to ' + st.stuck + ' of the jobs: is a door or a bridge missing?' : w ? (w.fell ? 'Felling a tree.' : w.erase ? 'Tearing something down.' : 'Building.') : 'On the way to the next job.', 'Jobs left: ' + jobs + '.', 'Carries: ' + (inv || 'nothing') + '.'] };
+      const b = st.builder, night = b.state === 'asleep' ? 'Asleep in bed.' : b.state === 'camping' ? 'Sleeping without a bed.' : 'Going to bed.';
+      return { title: 'Your builder', lines: [b.bed != null ? 'Has a bed.' : 'Has no bed of their own: build one more bed in a room with a door.', b.resting ? night : !jobs ? 'Nothing to do.' : st.stuck ? 'Cannot get to ' + st.stuck + ' of the jobs: is a door or a bridge missing?' : w ? (w.fell ? 'Felling a tree.' : w.erase ? 'Tearing something down.' : 'Building.') : 'On the way to the next job.', 'Jobs left: ' + jobs + '.', 'Carries: ' + (inv || 'nothing') + '.'] };
     }
     if (picked.person != null) {
       const c = people().find((o) => o.id === picked.person); if (!c) return null;
@@ -562,7 +617,7 @@
     if (c && !p) lines.push('Marked: the builder will tear it down.');
     else if (thing && !c) lines.push(f.ordered[i] ? 'Ordered: the builder will build it.' : 'Only drawn: press Build.');
     if (thing) lines.push('Material: ' + Object.entries(Builder.MATERIALS[thing.kind || thing.t] || {}).map(([m, n]) => n + ' ' + m).join(', ') + '.');
-    if (c && c.kind === 'bed') { const who = people().find((o) => Citizens.bedOf(o) === i); lines.push(who ? 'Bed of ' + who.name + '.' : 'Nobody sleeps in it yet.'); }
+    if (c && c.kind === 'bed') { const who = [st.builder, ...people()].find((o) => Citizens.bedOf(o) === i); lines.push(who ? 'Bed of ' + (who === st.builder ? 'your builder' : who.name) + '.' : 'Nobody sleeps in it yet.'); }
     if (!thing) { const t = st.land.tree[i]; if (t) lines.push((st.chop[i] ? 'Marked for felling. ' : '') + 'Gives ' + World.WOOD[t] + ' wood (use Demolish to fell it).'); }
     const rm = roomOf(x, y); if (rm) lines.push(roomText(rm)); else if (!thing) lines.push('In the ' + World.BIOMES[st.land.biome[i]] + '.');
     return { title, lines };
@@ -747,7 +802,7 @@
     let lookI = Math.max(0, LOOKS.indexOf(new URLSearchParams(location.search).get('theme') || ''));
     const lb = document.getElementById('look'); lb.textContent = LOOK_NAMES[lookI];
     lb.onclick = () => { lookI = (lookI + 1) % LOOKS.length; lb.textContent = LOOK_NAMES[lookI]; if (LOOKS[lookI]) Art.loadTheme('themes/' + LOOKS[lookI] + '/theme.json').catch(() => {}); else Art.setTheme(null); };
-    document.getElementById('reset').onclick = () => { if (confirm('Start a new game? Your buildings and residents are removed.')) { st = freshGame(); Population.init(st); Population.setClock(st, hour); lookAt(World.START.x, World.START.y); document.getElementById('panel').hidden = true; picked = null; choose(SELECT); refresh(); } };
+    document.getElementById('reset').onclick = () => { if (confirm('Start a new game? Your buildings and residents are removed.')) { st = freshGame(); st.builder.sleeps = true; Population.init(st); Population.setClock(st, hour); lookAt(World.START.x, World.START.y); document.getElementById('panel').hidden = true; picked = null; choose(SELECT); refresh(); } };
   }
 
   function liveOn(dt, passed) { // residents, guests and everything that happens by the hour
@@ -766,7 +821,7 @@
     liveOn(dt, playing ? dt / HOUR_SECONDS : 0); // (moving the slider does not count as time passing)
     if ((saveIn -= dt) <= 0) { saveIn = 5; save(); }
     const was = Builder.pending(st).length, stuck = st.stuck || 0;
-    Builder.step(st, dt);
+    if (!st.builder.resting) Builder.step(st, dt); // (at night he sleeps)
     for (const e of st.events) if (e.cell && e.cell.t === 'item') pops[e.i] = clock;
     const changed = st.events.length > 0;
     st.events.length = 0;

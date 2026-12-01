@@ -77,7 +77,8 @@
   // inn beds that stay free for guests tonight (Warrenwick: the homeless come first)
   function freeRooms(st, rooms) {
     const due = st.colony.guestsDue.length;
-    return C.bedKinds(st, rooms).inn.length - homeless(st) - st.guests.filter((g) => g.phase === 'stay').length - due;
+    const builderToo = st.builder && st.builder.sleeps && st.builder.bed == null ? 1 : 0;
+    return C.bedKinds(st, rooms).inn.length - homeless(st) - builderToo - st.guests.filter((g) => g.phase === 'stay').length - due;
   }
   const price = (st) => Math.round(PRICE_BASE * Math.pow(PRICE_GROWTH, init(st).invites));
   const onTheWay = (st) => init(st).arrivals.reduce((n, a) => n + a.n, 0);
