@@ -60,10 +60,10 @@
     }
     g.putImageData(im, 0, 0); return c;
   }
-  const OL = '#3a2a22';
+  const OL = '#1e100a';
 
   // ------------------------------------------------------------------ the sprites (all original, drawn pixel by pixel)
-  const WOOD = { d: '#6e4222', m: '#a0683a', l: '#c48a50', h: '#e0ae72' };
+  const WOOD = { d: '#3f220f', m: '#6d3c1a', l: '#8f5626', h: '#bd7c38' };
 
   function grassTile(v) {
     return mk(16, 16, (r) => {
@@ -74,61 +74,62 @@
       if (v === 2) { r(12, 3, 1, 1, '#fff6b0'); r(11, 3, 1, 1, '#ffffff'); r(13, 3, 1, 1, '#ffffff'); r(12, 2, 1, 1, '#ffffff'); r(12, 4, 1, 1, '#ffffff'); }
     });
   }
-  function floorTile() {
+  function floorTile() { // planks laid slantwise (the pattern repeats every 16 pixels both ways)
     return mk(16, 16, (r) => {
-      const tones = ['#e8c785', '#dfba76', '#e3c07c'];
-      for (let p = 0; p < 4; p++) {                                  // four planks of 4 rows, the seams in different places
-        r(0, p * 4, 16, 4, tones[p % 3]);
-        r(0, p * 4 + 3, 16, 1, '#b98d4f');                           // dark seam below
-        r(0, p * 4, 16, 1, '#f2d9a0');                               // light edge on top
-        const sx = (p * 7 + 3) % 16; r(sx, p * 4, 1, 3, '#b98d4f'); // end of a plank
-        r((sx + 4) % 16, p * 4 + 1, 2, 1, '#cfa863'); r((sx + 9) % 16, p * 4 + 2, 1, 1, '#cfa863'); // wood grain
-        r((sx + 2) % 16, p * 4 + 1, 1, 1, '#9a7240');                // a nail
+      const tones = ['#82491f', '#7c451d', '#874e22', '#7e471e'];
+      for (let y = 0; y < 16; y++) for (let x = 0; x < 16; x++) {
+        const d = (x + y) % 16, p = Math.floor(d / 4), in_ = d % 4, along = (x - y + 32) % 16;
+        let col = tones[p];
+        if (in_ === 3) col = '#603414'; else if (in_ === 0) col = shade(col, 0.06);
+        if (along === (p * 6 + 2) % 16 && in_ !== 3) col = '#603414';                         // where a plank ends
+        else if (in_ === 2 && rn(along, p, 7) > 0.84) col = shade(tones[p], -0.08);            // grain
+        r(x, y, 1, 1, col);
       }
     });
   }
-  // a stone wall: a lighter top, brick rows below, darker toward the ground. h = pixels above the ground square + 16
+  // a wall of rounded field stones under a heavy top. h = pixels above the ground square + 16 (the rows repeat every 16 pixels)
+  const MORTAR = '#6a4c38';
   function brickWall(h) {
     return mk(16, h, (r) => {
-      const base = ['#c8b394', '#bda889', '#d2bf9f'];
-      r(0, 0, 16, h, '#a38f72');
-      for (let y = 4; y < h; y++) {
-        const band = Math.floor((y - 4) / 4), inb = (y - 4) % 4;
-        if (inb === 3) { r(0, y, 16, 1, '#8c7960'); continue; }                // mortar row
-        const off = band % 2 ? 4 : 0;
-        for (let x = 0; x < 16; x++) {
-          const bx = (x + off) % 8;
-          if (bx === 7) { r(x, y, 1, 1, '#8c7960'); continue; }               // mortar column
-          const tone = base[Math.floor(rn(Math.floor((x + off) / 8), band, 5) * 3)];
-          r(x, y, 1, 1, inb === 0 ? shade(tone, 0.18) : tone);               // lit top row of every brick
+      const tones = ['#a98666', '#a07e60', '#b18e6c', '#987658'];
+      r(0, 0, 16, h, MORTAR);
+      for (let top = 5; top < h; top += 4) {
+        const band = ((top - 5) / 4) % 4, widths = [[6, 5, 5], [4, 7, 5], [5, 5, 6], [7, 4, 5]][band];
+        let x = -[0, 3, 1, 4][band];
+        for (let k = 0; k < 5 && x < 16; k++) {
+          const w = widths[k % 3], tone = tones[Math.floor(rn(k % 3, band, 5) * 4)];
+          for (let yy = 0; yy < 3 && top + yy < h; yy++) for (let xx = 0; xx < w - 1; xx++) {
+            if ((xx === 0 || xx === w - 2) && (yy === 0 || yy === 2)) continue;                // round corners
+            r((x + xx + 16) % 16, top + yy, 1, 1, yy === 0 ? shade(tone, 0.15) : yy === 2 ? shade(tone, -0.14) : tone);
+          }
+          x += w;
         }
       }
-      r(0, 0, 16, 4, '#ddd0b4'); r(0, 0, 16, 1, '#efe6d0'); r(0, 3, 16, 1, '#9a8668'); // the flat top of the wall
-      r(0, 4, 1, h - 4, '#d9cbae'); r(15, 4, 1, h - 4, '#8a7860');           // light left edge, dark right edge
-      r(0, h - 2, 16, 2, 'rgba(60,40,30,0.28)');                              // ambient shadow at the ground
+      r(0, 0, 16, 5, '#c9a478'); r(0, 0, 16, 1, '#2c1a10'); r(0, 1, 16, 1, '#e8c898'); r(0, 4, 16, 1, '#3a2418'); // the top of the wall
+      for (let x = 1; x < 16; x += 5) r(x, 2, 3, 1, '#b8946a');
+      r(0, h - 3, 16, 3, 'rgba(15,8,5,0.35)');                                                 // shade at the foot
     });
   }
   function windowOn(wall, lit, small) {
     const c = document.createElement('canvas'); c.width = 16; c.height = wall.height; c.getContext('2d').drawImage(wall, 0, 0);
     const g = c.getContext('2d'), r = (x, y, w, h, col) => { g.fillStyle = col; g.fillRect(x, y, w, h); };
-    const y0 = small ? 7 : 8, h = small ? 8 : 15, sky = lit ? ['#ffe58a', '#ffd35a'] : ['#bfeaff', '#7cc4ee'];
-    r(3, y0, 10, h, '#5d3d24'); r(4, y0 + 1, 8, h - 2, sky[0]);                  // frame + glass
-    r(4, y0 + Math.floor(h / 2), 8, Math.ceil((h - 2) / 2), sky[1]);                // darker lower half
-    r(7, y0 + 1, 2, h - 2, '#5d3d24'); r(4, y0 + Math.floor(h / 2) - 1, 8, 1, '#5d3d24'); // mullions
-    r(5, y0 + 2, 1, 2, '#ffffff'); r(6, y0 + 3, 1, 1, '#ffffff');                  // a shine
-    r(2, y0 + h, 12, 2, '#e4d6b6'); r(2, y0 + h + 1, 12, 1, '#a38f72');            // window sill
+    const y0 = small ? 8 : 9, h = small ? 8 : 14, sky = lit ? ['#ffe58a', '#f0b43a'] : ['#a9e0e4', '#4f93a8'];
+    r(2, y0 - 1, 12, h + 2, '#1e100a'); r(3, y0, 10, h, WOOD.m); r(3, y0, 10, 1, WOOD.h); r(4, y0 + 1, 8, h - 2, sky[0]); // frame + glass
+    r(4, y0 + Math.floor(h / 2), 8, Math.ceil(h / 2) - 1, sky[1]);                             // darker lower half
+    r(7, y0 + 1, 2, h - 2, WOOD.d); r(4, y0 + Math.floor(h / 2) - 1, 8, 1, WOOD.d);              // mullions
+    r(5, y0 + 2, 1, 2, '#eaffff'); r(6, y0 + 2, 1, 1, '#eaffff');                               // a shine
+    r(1, y0 + h, 14, 2, '#c39a72'); r(1, y0 + h + 1, 14, 1, '#5a3c2b');                          // sill
     return c;
   }
   function doorSprite() {
     const wall = brickWall(16 + LOW_PX + 4), c = document.createElement('canvas'); c.width = 16; c.height = wall.height;
     const g = c.getContext('2d'), r = (x, y, w, h, col) => { g.fillStyle = col; g.fillRect(x, y, w, h); };
     g.drawImage(wall, 0, 0);
-    r(2, 0, 12, c.height, '#4a2f1b'); r(3, 1, 10, c.height - 1, WOOD.m);           // frame + door
-    r(3, 0, 10, 1, '#4a2f1b'); r(3, 1, 1, 1, '#4a2f1b'); r(12, 1, 1, 1, '#4a2f1b'); // rounded top corners
-    for (let x = 3; x < 13; x += 3) r(x, 2, 1, c.height - 3, WOOD.d);              // plank seams
-    r(4, 2, 1, c.height - 3, WOOD.l);
-    r(3, 6, 10, 2, WOOD.d); r(3, c.height - 8, 10, 2, WOOD.d);                      // iron bands
-    r(10, Math.floor(c.height / 2), 2, 2, '#f2c84b'); r(10, Math.floor(c.height / 2), 1, 1, '#fff2a0'); // handle
+    r(1, 0, 14, c.height, '#1e100a'); r(2, 1, 12, c.height - 1, WOOD.d); r(3, 2, 10, c.height - 2, WOOD.m);  // frame + door
+    r(3, 2, 1, 1, WOOD.d); r(12, 2, 1, 1, WOOD.d);                                              // rounded top corners
+    for (let x = 5; x < 13; x += 3) { r(x, 3, 1, c.height - 3, WOOD.d); r(x + 1, 3, 1, c.height - 3, WOOD.l); }
+    for (const y of [6, c.height - 7]) { r(3, y, 10, 2, '#2c2a2e'); r(3, y, 10, 1, '#6a6670'); r(4, y, 1, 1, '#b8b4c0'); r(11, y, 1, 1, '#b8b4c0'); } // iron bands
+    r(10, Math.floor(c.height / 2), 2, 2, '#e8b43a'); r(10, Math.floor(c.height / 2), 1, 1, '#fff0a0'); // handle
     return c;
   }
 
@@ -137,7 +138,7 @@
     const c = document.createElement('canvas'); c.width = 16; c.height = 30;
     const g = c.getContext('2d'), r = (x, y, w, h, col) => { g.fillStyle = col; g.fillRect(x, y, w, h); };
     g.drawImage(brickWall(cap ? 30 : 34), 0, cap ? 0 : -4);
-    const gr = g.createLinearGradient(0, 0, 0, 30); gr.addColorStop(0, 'rgba(40,30,70,' + g0 / 100 + ')'); gr.addColorStop(1, 'rgba(40,30,70,' + g1 / 100 + ')'); g.fillStyle = gr; g.fillRect(0, 0, 16, 30); // in the shade, lighter towards the top
+    const gr = g.createLinearGradient(0, 0, 0, 30); gr.addColorStop(0, 'rgba(25,12,8,' + g0 / 100 + ')'); gr.addColorStop(1, 'rgba(25,12,8,' + g1 / 100 + ')'); g.fillStyle = gr; g.fillRect(0, 0, 16, 30); // in the shade, lighter towards the top
     r(0, 0, 2, 30, 'rgba(255,240,210,0.18)'); r(14, 0, 2, 30, 'rgba(20,10,30,0.25)');  // the corner towards the room is lit, the far one dark
     return c;
   }
@@ -318,14 +319,21 @@
 
   // residents: four looks (hair, shirt, trousers or skirt); frame 1 = the other step. "sleeper" lies in the bed (head on the pillow)
   const LOOKS = [['#7a4a26', '#4f86d6', '#46557a'], ['#e2b43e', '#5fb36a', '#6e4222'], ['#2f2a2a', '#9b5fd6', '#4a3a5c'], ['#b8502e', '#e8a23a', '#3c4048'], ['#2f2a2a', '#7a2f6a', '#2f2433']]; // (the last one: guests in fine clothes with a golden collar)
+  function head(r, skin) { // a big round head with large eyes, like in a top down adventure
+    r(4, 5, 9, 9, skin); r(3, 7, 11, 5, skin); r(4, 5, 9, 1, shade(skin, 0.18)); r(4, 13, 9, 1, shade(skin, -0.18));
+    for (const x of [5, 10]) { r(x, 9, 2, 3, '#23140e'); r(x, 9, 1, 1, '#ffffff'); }
+    r(4, 12, 1, 1, '#e8907a'); r(12, 12, 1, 1, '#e8907a');
+  }
   function villagerSprite(look, frame) {
     const [hair, shirt, legs] = LOOKS[look % LOOKS.length];
-    return outline(mk(16, 26, (r) => {
-      r(5, 22, 3, frame ? 2 : 3, '#4a2f1b'); r(9, 22, 3, frame ? 3 : 2, '#4a2f1b'); r(5, 18, 3, 4, legs); r(9, 18, 3, 4, legs);
-      r(4, 12, 9, 7, shirt); r(4, 12, 9, 1, shade(shirt, 0.3)); r(12, 13, 1, 6, shade(shirt, -0.3)); r(2, 13, 2, 5, shade(shirt, -0.15)); r(13, 13, 2, 5, shade(shirt, -0.15)); r(2, 18, 2, 2, '#ffd2a8'); r(13, 18, 2, 2, '#ffd2a8');
-      if (look === 4) { r(4, 12, 9, 1, '#f2c84b'); r(8, 13, 1, 6, '#f2c84b'); }
-      r(5, 4, 7, 8, '#ffd2a8'); r(6, 7, 1, 2, '#2a2a2a'); r(10, 7, 1, 2, '#2a2a2a'); r(7, 10, 3, 1, '#c98a64');
-      r(4, 2, 9, 3, hair); r(4, 4, 2, 5, hair); r(11, 4, 2, 5, hair); r(5, 1, 6, 1, hair); r(6, 2, 3, 1, shade(hair, 0.35));
+    return outline(mk(17, 26, (r) => {
+      r(5, 22, 3, frame ? 2 : 3, '#35200f'); r(9, 22, 3, frame ? 3 : 2, '#35200f'); r(5, 20, 3, 2, legs); r(9, 20, 3, 2, shade(legs, -0.2));
+      r(4, 14, 9, 7, shirt); r(4, 14, 9, 1, shade(shirt, 0.25)); r(11, 15, 2, 6, shade(shirt, -0.25)); r(4, 19, 9, 1, shade(shirt, -0.4));
+      r(2, 15, 2, 4, shade(shirt, -0.1)); r(13, 15, 2, 4, shade(shirt, -0.3)); r(2, 19, 2, 2, '#f0b98c'); r(13, 19, 2, 2, '#d89c72');
+      if (look === 4) { r(4, 14, 9, 1, '#e8b43a'); r(8, 15, 1, 6, '#e8b43a'); }
+      head(r, '#f4c096');
+      r(4, 2, 9, 4, hair); r(3, 3, 11, 4, hair); r(2, 5, 2, 7, hair); r(13, 5, 2, 7, hair); r(5, 1, 6, 1, hair);
+      r(4, 7, 3, 1, hair); r(10, 7, 2, 1, hair); r(5, 2, 4, 1, shade(hair, 0.4)); r(4, 3, 2, 1, shade(hair, 0.4)); r(12, 5, 2, 3, shade(hair, -0.25));
     }), OL);
   }
   function sleeperSprite(look) {
@@ -338,45 +346,64 @@
 
   // the builder: three frames (0 idle, 1 hammer raised, 2 hammer struck)
   function builderSprite(frame) {
-    return outline(mk(16, 30, (r) => {
-      r(5, 26, 3, 3, '#4a2f1b'); r(9, 26, 3, 3, '#4a2f1b');                                         // boots
-      r(5, 21, 3, 5, '#46557a'); r(9, 21, 3, 5, '#46557a'); r(5, 21, 1, 5, '#5a6c98');                // trousers
-      r(4, 13, 9, 9, '#d4574d'); r(4, 13, 9, 1, '#ec7a70'); r(4, 19, 9, 1, '#6b3a22'); r(8, 19, 1, 1, '#f2c84b'); r(12, 14, 1, 7, '#a83a32'); // coat with belt
-      r(2, 14, 2, 6, '#b8463d'); r(2, 20, 2, 2, '#ffd2a8');                                          // left arm + hand
-      r(5, 5, 7, 8, '#ffd2a8'); r(5, 5, 7, 1, '#ffe0c4'); r(6, 8, 1, 2, '#2a2a2a'); r(10, 8, 1, 2, '#2a2a2a'); r(7, 11, 3, 1, '#c98a64'); // head, eyes, mouth
-      r(4, 3, 9, 3, '#f4c030'); r(3, 5, 11, 1, '#f4c030'); r(5, 2, 5, 1, '#f4c030'); r(5, 3, 3, 1, '#ffe27a'); r(3, 5, 11, 1, '#c8961e'); // hard hat with a brim
-      if (frame === 0) { r(12, 15, 2, 6, '#b8463d'); r(12, 21, 2, 2, '#ffd2a8'); r(13, 22, 1, 6, '#8a5a32'); r(12, 27, 3, 2, '#9aa0aa'); }          // hammer hangs down
-      else if (frame === 1) { r(12, 12, 2, 4, '#b8463d'); r(12, 10, 2, 2, '#ffd2a8'); r(13, 3, 1, 8, '#8a5a32'); r(11, 1, 5, 3, '#9aa0aa'); r(11, 1, 5, 1, '#d4d8de'); } // raised
-      else { r(12, 17, 2, 4, '#b8463d'); r(13, 20, 2, 2, '#ffd2a8'); r(14, 22, 1, 5, '#8a5a32'); r(13, 26, 3, 3, '#9aa0aa'); r(13, 26, 3, 1, '#d4d8de'); } // struck
+    return outline(mk(18, 28, (r) => {
+      r(5, 25, 3, 3, '#35200f'); r(9, 25, 3, 3, '#35200f'); r(5, 21, 3, 4, '#33405e'); r(9, 21, 3, 4, '#283250');
+      r(4, 14, 9, 8, '#a8342a'); r(4, 14, 9, 1, '#d05a46'); r(11, 15, 2, 7, '#7c201c'); r(4, 19, 9, 2, '#4a2a14'); r(8, 19, 2, 2, '#e8b43a'); // coat with belt
+      r(2, 15, 2, 5, '#8e2a22'); r(2, 20, 2, 2, '#f0b98c');                                          // left arm + hand
+      head(r, '#f4c096');
+      r(2, 7, 2, 4, '#6a3a1a'); r(13, 7, 2, 4, '#6a3a1a');
+      r(4, 1, 9, 4, '#e8a820'); r(3, 3, 11, 3, '#e8a820'); r(2, 6, 13, 1, '#a87012'); r(2, 5, 13, 1, '#f0bc34'); r(5, 2, 3, 3, '#ffd866'); r(8, 1, 1, 4, '#c88a14'); // hard hat with a brim
+      if (frame === 0) { r(13, 15, 2, 5, '#8e2a22'); r(13, 20, 2, 2, '#d89c72'); r(14, 21, 1, 6, WOOD.l); r(13, 25, 4, 3, '#8c919c'); r(13, 25, 4, 1, '#d4d8e0'); }          // hammer hangs down
+      else if (frame === 1) { r(13, 13, 2, 3, '#8e2a22'); r(13, 11, 2, 2, '#d89c72'); r(14, 4, 1, 8, WOOD.l); r(12, 1, 5, 4, '#8c919c'); r(12, 1, 5, 1, '#d4d8e0'); } // raised
+      else { r(13, 17, 2, 3, '#8e2a22'); r(14, 19, 2, 2, '#d89c72'); r(15, 21, 1, 4, WOOD.l); r(13, 24, 4, 4, '#8c919c'); r(13, 24, 4, 1, '#d4d8e0'); } // struck
     }), OL);
   }
 
   // ------------------------------------------------------------------ nature: ground, water, rock, bridge, trees
   const speckle = (r, v, base, dark, light, nd, nl) => { r(0, 0, 16, 16, base); for (let y = 0; y < 16; y++) for (let x = 0; x < 16; x++) { const q = rn(x, y, 11 + v * 7); if (q > 1 - nd) r(x, y, 1, 1, dark); else if (q < nl) r(x, y, 1, 1, light); } };
-  // meadow in the colour of the biome (the colour fades softly from biome to biome)
-  function meadowTile(col, v) {
+  // the world gives a bright colour per biome; the meadow is painted in its deeper, warmer olive tone
+  const hex = (r, g, b) => '#' + ((1 << 24) | (Math.min(255, Math.round(r)) << 16) | (Math.min(255, Math.round(g)) << 8) | Math.min(255, Math.round(b))).toString(16).slice(1);
+  function meadowColour(col) { const n = parseInt(col.slice(1), 16); return hex((n >> 16) * 0.66, ((n >> 8) & 255) * 0.63, (n & 255) * 0.46); }
+  function grassTuft(r, x, y, tall, base) { // a clump of blades: dark at the root, light at the tips
+    const dark = shade(base, -0.34), mid = shade(base, 0.12), tip = hex(parseInt(base.slice(1, 3), 16) * 1.28 + 22, parseInt(base.slice(3, 5), 16) * 1.22 + 26, parseInt(base.slice(5, 7), 16) * 1.05);
+    const blades = tall ? [[0, 4, -1], [2, 6, 0], [4, 5, 0], [6, 4, 1], [3, 3, 1]] : [[0, 2, -1], [2, 3, 0], [4, 2, 1]];
+    r(x, y + 1, tall ? 7 : 5, 1, dark);
+    for (const [dx, len, lean] of blades) for (let k = 0; k < len; k++) r(x + dx + (k > len - 3 ? lean : 0), y - k, 1, 1, k === len - 1 ? tip : k > len / 2 - 1 ? mid : dark);
+  }
+  function meadowTile(col, v) { // v: 0 plain, 1 small tuft, 2 flowers, 3 tall grass, 4 two small tufts
+    const base = meadowColour(col);
     return mk(16, 16, (r) => {
-      speckle(r, v, col, shade(col, -0.13), shade(col, 0.14), 0.1, 0.06);
-      for (const [x, y] of [[3, 4], [11, 9], [7, 13]].slice(0, [0, 1, 1, 2][v])) { const d = shade(col, -0.3); r(x, y, 1, 2, d); r(x + 2, y, 1, 2, d); r(x + 1, y + 1, 1, 1, d); }
-      if (v === 2) { r(12, 3, 1, 1, '#fff6b0'); r(11, 3, 1, 1, '#ffffff'); r(13, 3, 1, 1, '#ffffff'); r(12, 2, 1, 1, '#ffffff'); r(12, 4, 1, 1, '#ffffff'); }
+      r(0, 0, 16, 16, base);
+      for (let y = 0; y < 16; y += 2) for (let x = 0; x < 16; x += 2) { const q = rn(x, y, 31 + v * 3); if (q > 0.88) r(x, y, 2, 1, shade(base, -0.1)); else if (q < 0.09) r(x, y, 1, 2, shade(base, 0.09)); }
+      if (v === 1) grassTuft(r, 5, 10, false, base);
+      if (v === 4) { grassTuft(r, 2, 6, false, base); grassTuft(r, 9, 13, false, base); }
+      if (v === 3) { grassTuft(r, 1, 9, true, base); grassTuft(r, 8, 13, true, base); }
+      if (v === 2) { for (const [x, y, c] of [[4, 5, '#f2e9c8'], [11, 11, '#f0c838'], [9, 4, '#f2e9c8']]) { r(x, y + 1, 1, 2, shade(base, -0.3)); r(x - 1, y, 3, 1, c); r(x, y - 1, 1, 3, c); r(x, y, 1, 1, '#c8781e'); } grassTuft(r, 2, 13, false, base); }
     });
   }
   const GROUND_ART = {
-    sand: (v) => mk(16, 16, (r) => { speckle(r, v, '#e8d696', '#d3bd78', '#f4e6b4', 0.1, 0.08); if (v === 1) { r(3, 10, 5, 1, '#d3bd78'); r(9, 5, 4, 1, '#d3bd78'); } }),
-    soil: (v) => mk(16, 16, (r) => { speckle(r, v, '#a87c50', '#8c623c', '#bf9468', 0.16, 0.08); }),
-    snow: (v) => mk(16, 16, (r) => { speckle(r, v, '#f2f6fa', '#dbe6f0', '#ffffff', 0.07, 0.1); if (v === 2) { r(4, 9, 6, 1, '#d2dfec'); r(5, 8, 3, 1, '#ffffff'); } }),
-    ice: (v) => mk(16, 16, (r) => { speckle(r, v, '#c4e4f4', '#aed4ea', '#dcf2fc', 0.08, 0.06); r(2 + v * 3, 4, 5, 1, '#ffffff'); r(5 + v, 11, 4, 1, '#e8f8ff'); }),
-    rock: (v) => mk(16, 16, (r) => { speckle(r, v, '#8d857a', '#746c62', '#a49c90', 0.14, 0.1); r(2 + v, 3, 7, 1, '#aaa296'); r(3 + v, 4, 7, 1, '#6a6258'); r(8 - v, 10, 6, 1, '#aaa296'); r(8 - v, 11, 6, 1, '#6a6258'); }),
-    drock: (v) => mk(16, 16, (r) => { speckle(r, v, '#c8995e', '#ad8049', '#dcb47a', 0.14, 0.1); r(2 + v, 3, 7, 1, '#e4c08a'); r(3 + v, 4, 7, 1, '#9c7040'); r(8 - v, 10, 6, 1, '#e4c08a'); r(8 - v, 11, 6, 1, '#9c7040'); }),
-    peak: (v) => mk(16, 16, (r) => { speckle(r, v, '#e4e8ee', '#c3cad4', '#ffffff', 0.1, 0.12); r(2 + v, 5, 8, 1, '#ffffff'); r(3 + v, 6, 8, 2, '#a8b0bc'); r(9 - v, 12, 5, 1, '#a8b0bc'); }),
-    sea: (v, f) => waterTile('#2c5e9c', '#3a70ae', '#7fb0dc', v, f),
-    shallow: (v, f) => waterTile('#3c7cbc', '#4c90cc', '#a8d4f0', v, f),
-    fresh: (v, f) => waterTile('#4896d4', '#5aa8e2', '#c0e6fa', v, f),
+    sand: (v) => mk(16, 16, (r) => { speckle(r, v, '#d9b26e', '#c39a58', '#e8c98a', 0.07, 0.07); for (const [x, y, w] of [[2, 4, 5], [9, 11, 4]]) { const xx = (x + v * 4) % 11; r(xx, y, w, 1, '#c39a58'); r(xx + 1, y + 1, w - 2, 1, '#ead099'); } if (v === 2) { r(11, 4, 2, 2, '#9c7842'); r(11, 4, 1, 1, '#c8a468'); } }),
+    soil: (v) => mk(16, 16, (r) => { speckle(r, v, '#7a5228', '#5e3c1c', '#946838', 0.14, 0.08); if (v === 1) { r(4, 9, 3, 2, '#a08050'); r(4, 10, 3, 1, '#5e3c1c'); } }),
+    snow: (v) => mk(16, 16, (r) => { speckle(r, v, '#e4eef4', '#cfdfea', '#fbfdff', 0.05, 0.1); if (v === 2) { r(3, 10, 7, 1, '#b8d0e0'); r(4, 9, 5, 1, '#ffffff'); } if (v === 1) { r(10, 5, 4, 1, '#c2d8e6'); } }),
+    ice: (v) => mk(16, 16, (r) => { speckle(r, v, '#a8d4e0', '#92c2d2', '#c4e6ee', 0.08, 0.06); r(2 + v * 3, 4, 5, 1, '#eafcff'); r(5 + v, 11, 4, 1, '#d2f2f8'); r(9 - v, 7, 1, 3, '#7aaec0'); }),
+    rock: (v) => mk(16, 16, (r) => stones(r, v, '#6a5d52', '#8a7c6e', '#40362f')),
+    drock: (v) => mk(16, 16, (r) => stones(r, v, '#a8743e', '#c8955a', '#6e4822')),
+    peak: (v) => mk(16, 16, (r) => stones(r, v, '#b8c2cc', '#e6eef4', '#7e8896')),
+    sea: (v, f) => waterTile('#173f5c', '#1f5070', '#4f8aa4', v, f),
+    shallow: (v, f) => waterTile('#215a70', '#2a6a80', '#66a8b4', v, f),
+    fresh: (v, f) => waterTile('#276a80', '#31798e', '#7cc0c4', v, f),
   };
+  function stones(r, v, base, light, dark) { // boulders packed together
+    r(0, 0, 16, 16, dark);
+    for (const [x, y, w, h] of [[0, 0, 8, 6], [9, 0, 7, 8], [0, 7, 5, 9], [6, 7, 4, 5], [6, 13, 10, 3], [11, 9, 5, 3]]) {
+      const xx = (x + v * 5) % 16;
+      for (let yy = 0; yy < h - 1; yy++) for (let k = 0; k < w - 1; k++) { if ((k === 0 || k === w - 2) && (yy === 0 || yy === h - 2)) continue; r((xx + k) % 16, y + yy, 1, 1, yy === 0 || k === 0 ? light : yy === h - 2 ? shade(base, -0.2) : base); }
+    }
+  }
   function waterTile(base, mid, foam, v, f) {
     return mk(16, 16, (r) => {
       r(0, 0, 16, 16, base);
-      for (const [x, y, w] of [[1, 3, 6], [9, 8, 5], [3, 13, 4]]) { const xx = (x + v * 5 + f * 2) % 13; r(xx, y, w > 16 - xx ? 16 - xx : w, 1, mid); if ((v + y) % 3 === f % 3) r(xx + 1, y - 1, 2, 1, foam); }
+      for (const [x, y, w] of [[1, 3, 6], [9, 8, 5], [3, 13, 4]]) { const xx = (x + v * 5 + f * 2) % 13; r(xx, y, w > 16 - xx ? 16 - xx : w, 1, mid); r(xx + 2, y + 1, Math.min(w, 14 - xx), 1, mid); if ((v + y) % 3 === f % 3) r(xx + 1, y - 1, 2, 1, foam); }
     });
   }
   function bridgeTile(acrossY) { // planks lie across the way; acrossY = one walks north-south
@@ -415,6 +442,8 @@
   ];
   const trees = {};
   function tree(kind) { return trees[kind] || (trees[kind] = outline(TREE_ART[kind](), '#24321c')); }
+  // a soft shadow on the ground
+  function shadow(ctx, cx, cy, rx, ry, alpha) { ctx.fillStyle = 'rgba(8,14,6,' + alpha + ')'; ctx.beginPath(); ctx.ellipse(cx, cy, rx, ry, 0, 0, 7); ctx.fill(); }
   // draws a tree standing on the tile whose top left corner is (x, y)
   function drawTree(ctx, kind, x, y, s) {
     const c = tree(kind), k = s / TILE;
@@ -487,9 +516,9 @@
     if (!c) return;
     const k = s / TILE;
     const sh = p >= 1 ? c.height : Math.max(1, Math.round(c.height * p)); // the wall rises: only the lower part is there
-    ctx.drawImage(c, 0, c.height - sh, c.width, sh, x, y + s - sh * k, s, sh * k);
+    ctx.drawImage(c, 0, c.height - sh, c.width, sh, x + (s - c.width * k) / 2, y + s - sh * k, c.width * k, sh * k);
   }
 
-  const api = { tree, drawTree, IDS, TILE, WALL_PX, LOW_PX, setTheme, loadTheme, themed, setSpriteImage, draw, shade, theme, sprite };
+  const api = { shadow, meadowColour, tree, drawTree, IDS, TILE, WALL_PX, LOW_PX, setTheme, loadTheme, themed, setSpriteImage, draw, shade, theme, sprite };
   if (typeof module !== 'undefined') module.exports = api; else root.Art = api;
 })(typeof window !== 'undefined' ? window : globalThis);

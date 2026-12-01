@@ -151,32 +151,45 @@
   const GROUND_PIC = { [G_.SEA]: 'sea', [G_.SHALLOW]: 'shallow', [G_.RIVER]: 'fresh', [G_.LAKE]: 'fresh', [G_.ICE]: 'ice', [G_.SAND]: 'sand', [G_.DIRT]: 'soil', [G_.SNOWFIELD]: 'snow', [G_.ROCK]: 'rock', [G_.PEAK]: 'peak' };
   const scatter = (x, y) => { let h = Math.imul(x, 374761393) + Math.imul(y, 668265263) | 0; h = Math.imul(h ^ (h >>> 13), 1274126177); return (h ^ (h >>> 16)) >>> 0; }; // a fixed random number per tile
   const CORNER = [6, 4, 3, 2, 1, 1]; // art pixels per row of a rounded shore corner
-  const shoreColour = (i) => { const g = st.land.ground[i]; return g === World.GRASS ? st.land.tint[i] : g === World.SNOWFIELD ? '#f2f6fa' : g === World.DIRT ? '#a87c50' : World.isRock(g) ? '#8d857a' : '#e8d696'; };
+  const shoreColour = (i) => { const g = st.land.ground[i]; return g === World.GRASS ? Art.meadowColour(st.land.tint[i]) : g === World.SNOWFIELD ? '#e4eef4' : g === World.DIRT ? '#7a5228' : World.isRock(g) ? '#6a5d52' : '#d9b26e'; };
+  const FRINGE = [3, 1, 2, 4, 2, 1, 3, 2, 1, 4, 2, 3, 1, 2, 3, 1]; // art pixels: how far the grass hangs over, along an edge
+  function fringe(x, y, px, py, u) { // grass grows raggedly over the edge of sand, soil and snow next to it
+    for (const [dx, dy] of [[0, -1], [0, 1], [-1, 0], [1, 0]]) {
+      const nx = x + dx, ny = y + dy; if (nx < 0 || ny < 0 || nx >= W || ny >= H || st.land.ground[ny * W + nx] !== World.GRASS || inRoom.has(ny * W + nx)) continue;
+      const colour = Art.meadowColour(st.land.tint[ny * W + nx]), dark = Art.shade(colour, -0.3), from = scatter(x + dx, y + dy) % 16;
+      for (let k = 0; k < 16; k++) {
+        const len = FRINGE[(k + from) % 16];
+        const bar = (a, n, c) => { ctx.fillStyle = c; if (dy) ctx.fillRect(px + k * u, dy < 0 ? py + a * u : py + cs - (a + n) * u, u, n * u); else ctx.fillRect(dx < 0 ? px + a * u : px + cs - (a + n) * u, py + k * u, n * u, u); };
+        bar(0, len, colour); bar(len, 1, dark);
+      }
+    }
+  }
   function drawGround(x, y) {
     const i = y * W + x, g = st.land.ground[i], px = ox + x * cs, py = oy + y * cs, v = scatter(x, y);
     const bridge = fl().cells[i] && fl().cells[i].t === 'bridge';
     if (inRoom.has(i) && !bridge) { Art.draw(ctx, 'floor', px, py, cs); return; }
     const water = World.isWater(g);
-    if (g === World.GRASS) Art.draw(ctx, 'meadow', px, py, cs, { col: st.land.tint[i], v: v % 29 === 0 ? 2 : v % 5 === 0 ? 1 : v % 7 === 0 ? 3 : 0 });
+    if (g === World.GRASS) Art.draw(ctx, 'meadow', px, py, cs, { col: st.land.tint[i], v: v % 31 === 0 ? 2 : v % 6 === 0 ? 3 : v % 5 === 0 ? 1 : v % 7 === 0 ? 4 : 0 });
     else {
       const pic = g === World.ROCK && st.land.biome[i] === World.DESERT ? 'drock' : GROUND_PIC[g];
       Art.draw(ctx, 'ground', px, py, cs, { g: pic, v: v % 3, f: water ? (Math.floor(clock * 1.6 + (x + y) * 0.35) % 3) : 0 });
     }
     const u = cs / 16, at = (xx, yy) => (xx < 0 || yy < 0 || xx >= W || yy >= H) ? g : st.land.ground[yy * W + xx];
-    if (water) { // a light line of foam where the water meets the land
-      ctx.fillStyle = 'rgba(225,245,255,0.7)';
+    if (water) { // shallows and a line of foam where the water meets the land; a dark bank where the land lies above
       const land = (xx, yy) => !World.isWater(at(xx, yy)) && at(xx, yy) !== World.ICE;
-      if (land(x, y - 1)) ctx.fillRect(px, py, cs, 2 * u);
-      if (land(x, y + 1)) ctx.fillRect(px, py + cs - u, cs, u);
-      if (land(x - 1, y)) ctx.fillRect(px, py, u, cs);
-      if (land(x + 1, y)) ctx.fillRect(px + cs - u, py, u, cs);
+      const side = (dx, dy, from, n, colour) => { ctx.fillStyle = colour; if (dy) ctx.fillRect(px, dy < 0 ? py + from * u : py + cs - (from + n) * u, cs, n * u); else ctx.fillRect(dx < 0 ? px + from * u : px + cs - (from + n) * u, py, n * u, cs); };
+      for (const [dx, dy] of [[0, -1], [0, 1], [-1, 0], [1, 0]]) {
+        if (!land(x + dx, y + dy)) continue;
+        side(dx, dy, 0, 6, 'rgba(110,200,190,0.16)'); side(dx, dy, 0, 3, 'rgba(120,210,195,0.2)');
+        if (dy < 0) { side(dx, dy, 0, 3, '#3a2a18'); side(dx, dy, 0, 1, '#6e5030'); side(dx, dy, 3, 1, 'rgba(200,240,232,0.65)'); } else side(dx, dy, 0, 1, 'rgba(200,240,232,0.65)');
+      }
       for (const [dx, dy] of [[-1, -1], [1, -1], [-1, 1], [1, 1]]) { // the bank is round where land lies on two sides of a corner
         if (!land(x + dx, y) || !land(x, y + dy)) continue;
         const colour = shoreColour(y * W + x + dx);
         CORNER.forEach((len, row) => {
           const ry = dy < 0 ? py + row * u : py + cs - (row + 1) * u;
           ctx.fillStyle = colour; ctx.fillRect(dx < 0 ? px : px + cs - len * u, ry, len * u, u);
-          ctx.fillStyle = 'rgba(225,245,255,0.7)'; ctx.fillRect(dx < 0 ? px + len * u : px + cs - (len + 1) * u, ry, u, u);
+          ctx.fillStyle = 'rgba(200,240,232,0.65)'; ctx.fillRect(dx < 0 ? px + len * u : px + cs - (len + 1) * u, ry, u, u);
         });
       }
     } else if (World.isRock(g) && !World.isRock(at(x, y + 1))) { // the foot of a mountain: a cliff face
@@ -184,7 +197,16 @@
       ctx.fillStyle = 'rgba(255,240,220,0.35)'; ctx.fillRect(px, py + cs - 6 * u, cs, u);
       ctx.fillStyle = 'rgba(30,20,15,0.35)'; for (let k = 2; k < 16; k += 5) ctx.fillRect(px + k * u, py + cs - 5 * u, u, 5 * u);
     }
+    if (!water && g !== World.GRASS && g !== World.ICE) fringe(x, y, px, py, u);
   }
+  // walls throw a soft shadow onto the ground in front of them and beside them
+  function wallShadows(x, y) {
+    if (solidBuilt(x, y)) return;
+    const px = ox + x * cs, py = oy + y * cs, u = cs / 16;
+    if (solidBuilt(x, y - 1)) { ctx.fillStyle = 'rgba(10,8,4,0.28)'; ctx.fillRect(px, py, cs, 4 * u); ctx.fillStyle = 'rgba(10,8,4,0.14)'; ctx.fillRect(px, py + 4 * u, cs, 3 * u); }
+    if (solidBuilt(x - 1, y)) { ctx.fillStyle = 'rgba(10,8,4,0.22)'; ctx.fillRect(px, py, 4 * u, cs); }
+  }
+  const solidBuilt = (x, y) => { const c = cellAt(x, y); return isWallish(c); };
   const busyTiles = () => { // tiles that a tree crown must not hide: what is built or drawn, and where somebody is
     const s = new Set([Math.round(st.builder.y) * W + Math.round(st.builder.x)]);
     for (const r of [...(st.citizens || []), ...(st.guests || [])]) s.add(Math.round(r.y) * W + Math.round(r.x));
@@ -207,10 +229,11 @@
   }
 
   function render() {
-    ctx.fillStyle = '#1d2a22'; ctx.fillRect(0, 0, cw, ch);
+    ctx.fillStyle = '#173f5c'; ctx.fillRect(0, 0, cw, ch);
     inRoom = roomCellSet();
     place();
     for (let y = vy0; y <= vy1; y++) for (let x = vx0; x <= vx1; x++) drawGround(x, y);
+    for (let y = vy0; y <= vy1; y++) for (let x = vx0; x <= vx1; x++) wallShadows(x, y);
     const busy = busyTiles();
     const w = st.work, b = st.builder;
     const night = darkness(hour) > 0.45;
@@ -232,6 +255,7 @@
           if (c.t === 'item') {
             const pop = pops[i] != null ? clock - pops[i] : 9;
             const k = pop < 0.25 ? 1 + 0.25 * Math.sin(pop / 0.25 * Math.PI) : 1;       // placed: a little pop
+            if (c.kind !== 'rug') Art.shadow(ctx, ox + (x + 0.55) * cs, oy + (y + 0.9) * cs, cs * 0.46, cs * 0.14, 0.3);
             if (k !== 1) { ctx.save(); ctx.translate(ox + (x + 0.5) * cs, oy + (y + 1) * cs); ctx.scale(k, k); ctx.translate(-(ox + (x + 0.5) * cs), -(oy + (y + 1) * cs)); }
             drawBlockAt(c, x, y, o);
             if (k !== 1) ctx.restore();
@@ -356,9 +380,10 @@
       const text = rm.needsDoor ? 'needs a door!' : rm.kind + (rm.zone === 'private' ? ' (private)' : '');
       ctx.font = 'bold ' + Math.max(10, cs * 0.45) + 'px sans-serif';
       const tw = ctx.measureText(text).width + 10;
-      ctx.fillStyle = rm.needsDoor ? 'rgba(176,0,32,0.85)' : 'rgba(30,30,30,0.6)';
-      ctx.beginPath(); ctx.roundRect ? ctx.roundRect(cx - tw / 2, cy - cs * 0.3, tw, cs * 0.6, 6) : ctx.rect(cx - tw / 2, cy - cs * 0.3, tw, cs * 0.6); ctx.fill();
-      ctx.fillStyle = '#fff'; ctx.fillText(text, cx, cy);
+      ctx.fillStyle = rm.needsDoor ? '#b8402c' : 'rgba(201,166,122,0.94)';
+      ctx.beginPath(); ctx.roundRect ? ctx.roundRect(cx - tw / 2, cy - cs * 0.3, tw, cs * 0.6, 3) : ctx.rect(cx - tw / 2, cy - cs * 0.3, tw, cs * 0.6); ctx.fill();
+      ctx.strokeStyle = '#2c180c'; ctx.lineWidth = 2; ctx.stroke();
+      ctx.fillStyle = rm.needsDoor ? '#fff4e0' : '#24140a'; ctx.fillText(text, cx, cy);
     }
   }
 
