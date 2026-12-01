@@ -286,7 +286,7 @@
   function drawBuilder() {
     const b = st.builder, working = !!st.work;
     ctx.fillStyle = 'rgba(30,20,10,0.3)'; ctx.beginPath(); ctx.ellipse(ox + (b.x + 0.5) * cs, oy + (b.y + 0.93) * cs, cs * 0.3, cs * 0.1, 0, 0, 7); ctx.fill(); // shadow: he stands on the ground
-    const bob = working ? 0 : Math.abs(Math.sin(clock * 10)) * cs * 0.05 * (Builder.pending(st).length ? 1 : 0);
+    const bob = working ? 0 : Math.abs(Math.sin(clock * 10)) * cs * 0.05 * (b.path && b.path.length ? 1 : 0);
     const frame = working ? (Math.floor(clock * 5) % 2 ? 2 : 1) : 0;
     Art.draw(ctx, 'builder', Math.round(ox + b.x * cs), Math.round(oy + b.y * cs - bob), cs, { t: clock, frame });
   }
@@ -440,7 +440,7 @@
     document.getElementById('hall').disabled = !Population.townHall(st, rooms);
     residentsText = residentsLine();
     renderPanel();
-    document.getElementById('info').textContent = (clock < hintUntil ? hint + ' ' : '') + (residentsText ? residentsText + '\n' : '') + (pend ? 'Builder: ' + pend + ' jobs to go. ' : '') + (lines.length ? lines.join('\n') : (drawn ? 'This is only a draft - press Build.' : 'Draw walls around a space, then press Build: a closed space is a room.'));
+    document.getElementById('info').textContent = (clock < hintUntil ? hint + ' ' : '') + (residentsText ? residentsText + '\n' : '') + (pend ? (st.stuck ? 'The builder cannot get to ' + st.stuck + (st.stuck === 1 ? ' job' : ' jobs') + ': is a door or a bridge missing? ' : 'Builder: ' + pend + ' jobs to go. ') : '') + (lines.length ? lines.join('\n') : (drawn ? 'This is only a draft - press Build.' : 'Draw walls around a space, then press Build: a closed space is a room.'));
     save();
   }
 
@@ -636,12 +636,12 @@
     if (playing) setHour(hour + dt / HOUR_SECONDS);
     liveOn(dt, playing ? dt / HOUR_SECONDS : 0); // (moving the slider does not count as time passing)
     if ((saveIn -= dt) <= 0) { saveIn = 5; save(); }
-    const was = Builder.pending(st).length;
+    const was = Builder.pending(st).length, stuck = st.stuck || 0;
     Builder.step(st, dt);
     for (const e of st.events) if (e.cell && e.cell.t === 'item') pops[e.i] = clock;
     const changed = st.events.length > 0;
     st.events.length = 0;
-    if (changed || Builder.pending(st).length !== was) refresh();
+    if (changed || Builder.pending(st).length !== was || (st.stuck || 0) !== stuck) refresh();
     render();
     requestAnimationFrame(frame);
   }

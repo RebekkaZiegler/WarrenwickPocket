@@ -39,7 +39,7 @@
     let max = 0;
     for (const [k, p] of prev) if (p !== -1) { const d = steps.get(p) + 1; steps.set(k, d); if (d > max) max = d; } // (the nearest come first)
     const want = Math.min(ARRIVE_STEPS, Math.max(0, max - 2)), out = [];
-    for (const [k, d] of steps) if (d >= want && d <= want + 6 && !st.floors[0].cells[k] && !m.roomAt.has(k)) out.push(k);
+    for (const [k, d] of steps) if (d >= want && d <= want + 6 && Wd.standable(st, k) && !m.roomAt.has(k)) out.push(k);
     return out;
   }
   // no way there at all: they wait on dry free ground as near as possible (never out in the sea)

@@ -194,11 +194,26 @@
   const isWater = (g) => g <= LAKE;                         // open water: only a bridge goes there
   const isRock = (g) => g === ROCK || g === PEAK;
   const buildable = (st, i) => { const g = groundAt(st, i); return g >= SAND && g <= SNOWFIELD; };
+  // WHAT STANDS IN THE WAY, the same rule for everybody who walks (builder, residents, guests): walls and windows, furniture one cannot
+  // step on, both tiles of a bed, trees, mountains, and open water without a bridge. "goal": the piece one is going to (one's own bed).
+  const WALKABLE = ['rug', 'chair', 'stool', 'armchair', 'bench'];
+  const bedHead = (st, i, f) => { const s = st.floors[f || 0].cells[i + st.w]; return !!s && s.kind === 'bed'; }; // (a bed also fills the tile north of it)
+  function blocksWay(c) { return !!c && (c.t === 'wall' || c.t === 'window' || (c.t === 'item' && !WALKABLE.includes(c.kind))); }
+  function blocked(st, i, goal, f) {
+    const c = st.floors[f || 0].cells[i];
+    if (blocksWay(c) && !(c.t === 'item' && i === goal)) return true;
+    if (bedHead(st, i, f) && i + st.w !== goal) return true;
+    if (f) return false; // (nature is on the ground floor)
+    return !!treeAt(st, i) || isRock(groundAt(st, i)) || (isWater(groundAt(st, i)) && !(c && c.t === 'bridge'));
+  }
+  // a free tile to stand on: nothing built on it (a door or bridge is not counted as free here) and not in the way
+  const standable = (st, i, f) => !st.floors[f || 0].cells[i] && !blocked(st, i, null, f);
+
   function describe(st, i) {
     if (treeAt(st, i)) return TREES[treeAt(st, i)];
     return GROUND[groundAt(st, i)];
   }
 
-  const api = { W, H, START, SITES, BIOMES, GROUND, TREES, WOOD, TEMPERATE, DESERT, RAINFOREST, TUNDRA, SNOW, WATER, SEA, SHALLOW, RIVER, LAKE, ICE, SAND, GRASS, DIRT, SNOWFIELD, ROCK, PEAK, PALM, generate, attach, groundAt, treeAt, isWater, isRock, buildable, describe, waterDistance, noise };
+  const api = { W, H, START, SITES, BIOMES, GROUND, TREES, WOOD, TEMPERATE, DESERT, RAINFOREST, TUNDRA, SNOW, WATER, SEA, SHALLOW, RIVER, LAKE, ICE, SAND, GRASS, DIRT, SNOWFIELD, ROCK, PEAK, PALM, generate, attach, groundAt, treeAt, isWater, isRock, buildable, describe, WALKABLE, bedHead, blocksWay, blocked, standable, waterDistance, noise };
   if (typeof module !== 'undefined') module.exports = api; else root.World = api;
 })(typeof window !== 'undefined' ? window : globalThis);

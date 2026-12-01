@@ -107,6 +107,7 @@ const work = (st) => { let n = 0; while (B.pending(st).length && n++ < 20000) B.
   const sx = Wd.START.x, sy = Wd.START.y, put = (x, y, c) => { const i = at(sx + x, sy + y); st.floors[0].cells[i] = c; st.floors[0].plan[i] = c; };
   for (let x = 0; x <= 5; x++) for (let y = 0; y <= 5; y++) if (x === 0 || x === 5 || y === 0 || y === 5) put(x, y, { t: 'wall' });
   put(2, 5, { t: 'door' }); put(1, 2, { t: 'item', kind: 'townhall' });
+  st.land.ground = st.land.ground.slice(); // (a copy: the world of one seed is shared between the games)
   for (let x = -1; x <= 6; x++) for (let y = -1; y <= 6; y++) if (x === -1 || x === 6 || y === -1 || y === 6) st.land.ground[at(sx + x, sy + y)] = Wd.LAKE; // a moat all round
   P.update(st, R.findRooms(st.floors[0]), 0, 12, 0);
   assert.strictEqual(st.citizens.length, 3);
@@ -114,7 +115,7 @@ const work = (st) => { let n = 0; while (B.pending(st).length && n++ < 20000) B.
 }
 // ================ saving: small, and everything comes back; the old 12 x 14 house moves onto the building ground
 {
-  const st = B.newState(W, H, 1); Wd.attach(st);
+  const st = B.newState(W, H, 1); Wd.attach(st); st.builder.x = Wd.START.x - 5; st.builder.y = Wd.START.y - 6;
   B.draw(st, 0, Wd.START.x, Wd.START.y, { t: 'wall' }); B.draw(st, 0, Wd.START.x + 1, Wd.START.y, { t: 'door' }); B.build(st); work(st);
   B.draw(st, 0, Wd.START.x + 3, Wd.START.y, { t: 'wall' });
   const text = JSON.stringify(B.pack(st));

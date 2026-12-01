@@ -9,7 +9,6 @@
   const BUILD_TIME = 0.6;  // seconds per wall / window / door block (the wall visibly rises meanwhile)
   const FURNITURE_TIME = 0.2; // furniture is simply placed
   const ERASE_TIME = 0.25;
-  const REACH = 1.3;
   // what each thing is made of (placeholder amounts). Building uses what the builder carries; what he lacks costs nothing for now.
   const MATERIALS = {
     bridge: { wood: 2 }, wall: { stone: 2 }, window: { wood: 1, glass: 1 }, door: { wood: 3 }, bed: { wood: 3, cloth: 2 }, chair: { wood: 1 }, table: { wood: 2 },
@@ -190,61 +189,190 @@
     return 'cancelled';
   }
 
-  // where the builder stands for a job: NEXT to the block (in front of it, else beside it, else behind it), never on a wall, window or door
-  function standSpot(st, job) {
-    const fl = st.floors[job.f];
-    const wall = (c) => !!c && c.t !== 'item' && c.t !== 'bridge';
-    const solid = (x, y) => { const i = y * st.w + x; const c = fl.cells[i], p = fl.ordered[i] ? fl.plan[i] : null; return wall(c) || wall(p) || !!(job.f === 0 && (Wd.treeAt(st, i) || (!(c && c.t === 'bridge') && !Wd.buildable(st, i)))); };
-    for (const [dx, dy] of [[0, 1], [-1, 0], [1, 0], [-1, 1], [1, 1], [0, -1], [0, 2], [0, -2]]) {
-      const x = job.x + dx, y = job.y + dy;
-      if (x >= 0 && y >= 0 && x < st.w && y < st.h && !solid(x, y)) return { x, y };
-    }
-    return { x: job.x, y: job.y };
+  // THE BUILDER'S WAY. He walks like everybody else: round walls, trees, rock and water, through doors and over bridges. He works on a
+  // block from a tile next to it. NEIGHBOURS first (in front, beside, behind); two tiles away only if nothing is between.
+  const REACHES = [[0, 1], [-1, 0], [1, 0], [-1, 1], [1, 1], [0, -1], [-1, -1], [1, -1], [0, 2], [0, -2]];
+
+  // from which tiles can the block at index "t" be worked on? [[tile, how good (0 = best)]]
+  function spotsFor(st, f, job, t) {
+    const x = t % st.w, y = Math.floor(t / st.w), fl = st.floors[f], out = [];
+    const own = new Set([t]), cell = job.chop ? null : fl.plan[job.i] || fl.cells[job.i];
+    if (cell && t === job.i) for (const [fx, fy] of footprint(cell, x, y)) own.add(fy * st.w + fx);
+    REACHES.forEach(([dx, dy], rank) => {
+      const sx = x + dx, sy = y + dy, k = sy * st.w + sx;
+      if (sx < 0 || sy < 0 || sx >= st.w || sy >= st.h || own.has(k)) return;
+      if (Math.abs(dy) === 2) { const between = (y + dy / 2) * st.w + x; if (!own.has(between) && Wd.blocked(st, between, null, f)) return; }
+      const ordered = fl.ordered[k] && Wd.blocksWay(fl.plan[k]); // (better not on a tile where something will stand)
+      out.push([k, rank + (ordered ? 100 : 0)]);
+    });
+    return out;
   }
 
-  // the next job: on his own floor the nearest, else the nearest on another floor
-  function nextJob(st) {
-    const b = st.builder;
-    let best = null, bd = Infinity;
-    for (const p of pending(st)) {
-      const fl = st.floors[p.f], wait = (fl.after || {})[p.i];
-      if (wait != null && fl.cells[wait]) continue; // a moved thing: first take it away at its old place
-      const s = standSpot(st, p), d = Math.hypot(s.x - b.x, s.y - b.y) + (p.f === b.f ? 0 : 100 + Math.abs(p.f - b.f) * 10);
-      if (d < bd) { bd = d; best = p; }
+  // all around the buildings is "outside"
+  function surroundings(st, f) {
+    const fl = st.floors[f];
+    let x0 = st.w, y0 = st.h, x1 = -1, y1 = -1;
+    for (let i = 0; i < fl.cells.length; i++) if (fl.cells[i] || fl.plan[i]) { const x = i % st.w, y = (i - x) / st.w; if (x < x0) x0 = x; if (x > x1) x1 = x; if (y < y0) y0 = y; if (y > y1) y1 = y; }
+    return [x0 - 1, y0 - 1, x1 + 1, y1 + 1];
+  }
+  // what can be walked to from "from" around the buildings (the box and a few tiles more), with the tiles "closed" built up?
+  function walkAround(st, f, from, closed, box) {
+    const w = st.w, seen = new Set([from]), queue = [from];
+    let outside = false;
+    for (let n = 0; n < queue.length; n++) {
+      const i = queue[n], x = i % w, y = Math.floor(i / w);
+      if (x <= box[0] || y <= box[1] || x >= box[2] || y >= box[3] || x === 0 || y === 0 || x === w - 1 || y === st.h - 1) outside = true;
+      for (const [nx, ny] of [[x - 1, y], [x + 1, y], [x, y - 1], [x, y + 1]]) {
+        const k = ny * w + nx;
+        if (nx < 0 || ny < 0 || nx >= w || ny >= st.h || nx < box[0] - 3 || ny < box[1] - 3 || nx > box[2] + 3 || ny > box[3] + 3) continue;
+        if (!seen.has(k) && !(closed && closed.has(k)) && !Wd.blocked(st, k, null, f)) { seen.add(k); queue.push(k); }
+      }
     }
-    return best;
+    return { seen, outside };
+  }
+  // may the block "closed" be put up from the tile "from"? Not if he would wall himself in, and not if another job, which he can get
+  // to now, would be cut off by it (say, a stove right behind the door before the room is furnished)
+  function keepsOpen(st, f, from, closed, box, job, spots) {
+    const before = walkAround(st, f, from, null, box), after = walkAround(st, f, from, closed, box);
+    if (before.outside && !after.outside) return false;
+    return spots.every((o) => o.job === job || !o.tiles.some((k) => before.seen.has(k)) || o.tiles.some((k) => after.seen.has(k) && !closed.has(k)));
   }
 
-  // the builder works dt seconds; returns the job he is on (or null)
+  // the jobs he could do now: a moved thing is set down only after it was taken away at its old place
+  const open = (st) => pending(st).filter((p) => { const fl = st.floors[p.f], wait = (fl.after || {})[p.i]; return wait == null || !fl.cells[wait]; });
+
+  // the next job: the one with the shortest WAY. {job, f, spot, path} or null if none can be reached
+  function plan(st, jobs, here) {
+    const b = st.builder, w = st.w;
+    const floors = [...new Set(jobs.map((j) => j.f))].sort((a, c) => Math.abs(a - b.f) - Math.abs(c - b.f));
+    for (const f of floors) { // (stairs are taken for granted: first his own floor)
+      const at = new Map(), spots = []; // tile -> the jobs that can be done from there; and for every job its tiles
+      for (const job of jobs) {
+        if (job.f !== f) continue;
+        const tree = job.chop ? job.i : treeInTheWay(st, job), t = tree >= 0 ? tree : job.i, list = spotsFor(st, f, job, t);
+        spots.push({ job, tiles: list.map((o) => o[0]) });
+        for (const [k, rank] of list) { if (!at.has(k)) at.set(k, []); at.get(k).push({ job, t, tree, rank }); }
+      }
+      const box = surroundings(st, f), prev = new Int32Array(w * st.h).fill(-2), queue = [here];
+      prev[here] = -1;
+      let second = null, last = null; // second best: cuts nothing off, but he stands where something will be; last: only if nothing else is left
+      const found = (spot, o) => { const path = []; for (let i = spot; prev[i] !== -1; i = prev[i]) path.unshift(i); return { job: o.job, f, spot, path }; };
+      for (let n = 0; n < queue.length; n++) {
+        const i = queue[n], x = i % w, y = Math.floor(i / w);
+        const here_ = at.get(i);
+        if (here_) {
+          here_.sort((a, c) => a.rank - c.rank);
+          for (const o of here_) {
+            const p = o.tree < 0 && st.floors[f].plan[o.job.i];
+            const closed = p && Wd.blocksWay(p) ? new Set(footprint(p, o.job.x, o.job.y).map(([fx, fy]) => fy * w + fx)) : null;
+            if (second) { if (last) continue; }
+            const good = !closed || keepsOpen(st, f, i, closed, box, o.job, spots);
+            if (good && o.rank < 100) return found(i, o);
+            if (good) { if (!second) second = found(i, o); } else if (!last) last = found(i, o);
+          }
+        }
+        for (const [nx, ny] of [[x, y + 1], [x - 1, y], [x + 1, y], [x, y - 1]]) {
+          const k = ny * w + nx;
+          if (nx < 0 || ny < 0 || nx >= w || ny >= st.h || prev[k] !== -2 || Wd.blocked(st, k, null, f)) continue;
+          prev[k] = i; queue.push(k);
+        }
+      }
+      if (second || last) return second || last;
+    }
+    return null;
+  }
+
+  // Only TREES between him and the work? Then he cuts his way: the first tree on the shortest way through the wood is to be felled.
+  // (Walls, water and rock stay what they are.) Returns that tree's index, or -1.
+  function treeToClear(st, jobs, here) {
+    if (!st.land) return -1;
+    const w = st.w, f = 0, at = new Set();
+    for (const job of jobs) {
+      if (job.f !== f) continue;
+      const tree = job.chop ? job.i : treeInTheWay(st, job);
+      for (const [k] of spotsFor(st, f, job, tree >= 0 ? tree : job.i)) at.add(k);
+    }
+    const prev = new Int32Array(w * st.h).fill(-2), queue = [here];
+    prev[here] = -1;
+    const passes = (k) => { if (!Wd.treeAt(st, k)) return !Wd.blocked(st, k, null, f); const kept = st.land.tree[k]; st.land.tree[k] = 0; const free = !Wd.blocked(st, k, null, f); st.land.tree[k] = kept; return free; };
+    for (let n = 0; n < queue.length; n++) {
+      const i = queue[n], x = i % w, y = Math.floor(i / w);
+      if (at.has(i)) {
+        let first = -1;
+        for (let k = i; k !== -1; k = prev[k]) if (Wd.treeAt(st, k)) first = k; // (the one nearest to him: he stands in front of it)
+        if (first >= 0) return first;
+      }
+      for (const [nx, ny] of [[x, y + 1], [x - 1, y], [x + 1, y], [x, y - 1]]) {
+        const k = ny * w + nx;
+        if (nx < 0 || ny < 0 || nx >= w || ny >= st.h || prev[k] !== -2 || !passes(k)) continue;
+        prev[k] = i; queue.push(k);
+      }
+    }
+    return -1;
+  }
+
+  // somebody put something where he stands (or an old save left him in a wall or the water): onto the nearest free tile
+  function stepOut(st, f, here) {
+    const w = st.w, x = here % w, y = Math.floor(here / w);
+    for (let r = 1; r < Math.max(w, st.h); r++) {
+      let best = -1, bd = Infinity;
+      for (let dy = -r; dy <= r; dy++) for (let dx = -r; dx <= r; dx++) {
+        const nx = x + dx, ny = y + dy, k = ny * w + nx, d = Math.abs(dx) + Math.abs(dy);
+        if (Math.max(Math.abs(dx), Math.abs(dy)) !== r || nx < 0 || ny < 0 || nx >= w || ny >= st.h || d >= bd || !Wd.standable(st, k, f)) continue;
+        best = k; bd = d;
+      }
+      if (best >= 0) return best;
+    }
+    return here;
+  }
+
+  // the builder works dt seconds; returns the job he is on (or null). st.stuck = how many jobs are left that he cannot get to
   function step(st, dt) {
-    const b = st.builder;
-    const job = nextJob(st);
-    if (!job) { b.timer = 0; st.work = null; return null; }
-    const tree = job.chop ? job.i : treeInTheWay(st, job);
-    const key = job.f + ':' + job.i + ':' + (tree >= 0 ? 'fell ' + tree : st.floors[job.f].plan[job.i] ? 'build' : 'demolish');
-    if (b.job !== key) { b.job = key; b.timer = 0; }
-    if (job.f !== b.f) { b.f = job.f; } // (stairs are taken for granted in this proof of concept)
-    const spot = standSpot(st, job), dx = spot.x - b.x, dy = spot.y - b.y;
-    const d = Math.hypot(dx, dy);
-    if (d > REACH) {
-      const k = Math.min(1, SPEED * dt / d);
-      b.x += dx * k; b.y += dy * k;
+    const b = st.builder, w = st.w;
+    const jobs = open(st);
+    if (!jobs.length) { b.timer = 0; b.aim = null; b.path = []; st.work = null; st.stuck = 0; return null; }
+    const here = Math.round(b.y) * w + Math.round(b.x);
+    if (Wd.blocked(st, here, null, b.f)) { const k = stepOut(st, b.f, here); b.x = k % w; b.y = Math.floor(k / w); b.aim = null; b.path = []; return null; }
+    let job = b.aim && jobs.find((j) => j.f === b.aim.f && j.i === b.aim.i);
+    if (job && ((b.path.length && Wd.blocked(st, b.path[0], null, b.f)) || Wd.blocked(st, b.aim.spot, null, b.f))) job = null; // the way changed
+    if (!job) {
+      const signature = jobs.map((j) => j.f + ':' + j.i).join(',') + '|' + here;
+      if (b.wait > 0 && b.gaveUp === signature) { b.wait -= dt; st.work = null; return null; } // (nothing has changed: look again in a moment)
+      const found = plan(st, jobs, here);
+      if (!found) {
+        const wood = treeToClear(st, jobs, here);
+        if (wood >= 0 && !st.chop[wood]) { st.chop[wood] = 1; b.aim = null; b.path = []; st.work = null; st.stuck = 0; return null; } b.aim = null; b.path = []; b.timer = 0; b.wait = 1; b.gaveUp = signature; st.work = null; st.stuck = jobs.length; return null; }
+      job = found.job; b.aim = { f: found.f, i: job.i, spot: found.spot };
+      b.path = found.path;
+      if (b.x !== Math.round(b.x) || b.y !== Math.round(b.y)) b.path.unshift(here); // (back to the middle of the tile first: no corners are cut)
+      if (found.f !== b.f) b.f = found.f;
+    }
+    st.stuck = 0;
+    // walk, tile by tile
+    if (b.path.length) {
+      let left = SPEED * dt;
+      while (left > 0 && b.path.length) {
+        const k = b.path[0], tx = k % w, ty = Math.floor(k / w), d = Math.abs(tx - b.x) + Math.abs(ty - b.y);
+        if (d <= left) { b.x = tx; b.y = ty; left -= d; b.path.shift(); } else { if (b.x !== tx) b.x += Math.sign(tx - b.x) * Math.min(left, Math.abs(tx - b.x)); else b.y += Math.sign(ty - b.y) * Math.min(left, Math.abs(ty - b.y)); left = 0; }
+      }
       b.timer = 0; st.work = null;
       return job;
     }
-    b.x = spot.x; b.y = spot.y; // arrived: he stands exactly on his spot
+    const tree = job.chop ? job.i : treeInTheWay(st, job);
+    const key = job.f + ':' + job.i + ':' + (tree >= 0 ? 'fell ' + tree : st.floors[job.f].plan[job.i] ? 'build' : 'demolish');
+    if (b.job !== key) { b.job = key; b.timer = 0; }
     const fl = st.floors[job.f];
     if (tree >= 0) { // first the tree
       b.timer += dt;
       st.work = { f: 0, i: tree, x: tree % st.w, y: Math.floor(tree / st.w), p: Math.min(1, b.timer / FELL_TIME), cell: null, erase: false, fell: true };
-      if (b.timer >= FELL_TIME) { b.timer = 0; fell(st, tree); st.work = null; }
+      if (b.timer >= FELL_TIME) { b.timer = 0; fell(st, tree); st.work = null; b.aim = null; }
       return job;
     }
     const need = workTime(fl.plan[job.i]);
     b.timer += dt;
     st.work = { f: job.f, i: job.i, x: job.x, y: job.y, p: Math.min(1, b.timer / need), cell: fl.plan[job.i], erase: !fl.plan[job.i] }; // for the building animation
     if (b.timer >= need) {
-      b.timer = 0;
+      b.timer = 0; b.aim = null;
       const old = fl.cells[job.i], inv = b.inv || (b.inv = {});
       fl.cells[job.i] = copy(fl.plan[job.i]); // ONE block at a time
       fl.ordered[job.i] = false;
@@ -273,7 +401,7 @@
       const ordered = new Array(n).fill(false); for (const i of fl.ordered) ordered[i] = true;
       fl.plan = full(fl.plan); fl.cells = full(fl.cells); fl.ordered = ordered; fl.after = fl.after || {};
     }
-    delete s.packed; s.events = []; s.work = null;
+    delete s.packed; s.events = []; s.work = null; s.builder.aim = null; s.builder.path = [];
     return s;
   }
   // a house saved on the old small map (12 x 14) moves onto the building ground of the big world
@@ -288,7 +416,7 @@
       for (const [a, b] of Object.entries(from.after || {})) to.after[at(+a)] = at(b);
       if (from.zones) { to.zones = {}; for (const [i, z] of Object.entries(from.zones)) to.zones[at(+i)] = z; }
     });
-    st.builder = Object.assign({}, old.builder, { x: old.builder.x + dx, y: old.builder.y + dy, job: null, inv: old.builder.inv || {} });
+    st.builder = Object.assign({}, old.builder, { x: Math.round(old.builder.x) + dx, y: Math.round(old.builder.y) + dy, job: null, aim: null, path: [], inv: old.builder.inv || {} });
     for (const k of ['citizens', 'guests', 'book', 'colony', 'seed', 'nextId', 'time', 'hour']) if (old[k] !== undefined) st[k] = old[k];
     for (const c of [...(st.citizens || []), ...(st.guests || [])]) {
       c.x += dx; c.y += dy; c.path = []; c.goal = null; c.spot = null;
@@ -298,6 +426,6 @@
     return st;
   }
 
-  const api = { FELL_TIME, pack, unpack, migrate, MATERIALS, movable, canMove, move, drafts, build, demolish, footprint, occupant, canPlace, standSpot, newState, draw, pending, nextJob, step, workTime, BUILD_TIME, FURNITURE_TIME };
+  const api = { FELL_TIME, pack, unpack, migrate, MATERIALS, movable, canMove, move, drafts, build, demolish, footprint, occupant, canPlace, newState, draw, pending, step, workTime, BUILD_TIME, FURNITURE_TIME };
   if (typeof module !== 'undefined') module.exports = api; else root.Builder = api;
 })(typeof window !== 'undefined' ? window : globalThis);

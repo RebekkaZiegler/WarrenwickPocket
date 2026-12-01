@@ -16,7 +16,9 @@ Source of the numbers: ColonySim `scripts/settlers.gd`, `guests.gd`, `families.g
 | Bridge | new here | rivers would cut people off, so a bridge (2 wood a tile) can be drawn over water |
 | Newcomers on the big map | changed 2026-12-01 | they appear about 20 steps from the Town Hall / tavern and leave the same way |
 
-Not taken over from the world: weather and seasons (also no frozen tundra lakes in winter, no bare trees), waterfalls, flowing water, animals, one colony per biome. The builder walks in a straight line (also over water).
+Not taken over from the world: weather and seasons (also no frozen tundra lakes in winter, no bare trees), waterfalls, flowing water, animals, one colony per biome.
+
+**Walking (2026-12-01), one rule for builder, residents and guests** (`World.blocked`): no way through walls, windows, furniture one cannot step on, both tiles of a bed, trees, mountains or open water (bridges and ice carry); never slantwise past a corner. The builder takes the shortest real way, does not wall himself in, does not cut off other jobs, fells trees that only stand in his way, and the game says when he cannot get to a job (a door or bridge is missing). Test: tests/walking.test.js looks at every mover in every frame.
 
 Different from Warrenwick, because this game lacks the thing: "near" = same room or 2 tiles (the map is small; there 8 blocks); no shared work (+2 there); couples/births do not check hunger or illness; guests have no riding animals, order no food or drinks.
 Not taken over yet: hunger and food, jobs, money beyond invitations and rooms (wages, taxes), old age and death, sadness, friends' beds, couples' double beds, family names.

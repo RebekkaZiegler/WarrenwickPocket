@@ -39,6 +39,7 @@ function run(st, from, hours, each) {
 // ---- ZONES: tavern (public) + the keeper's private room; a neighbour may enter the tavern, never the private room
 {
   const st = B.newState(W, H, 1);
+  st.seed = 1; // (where somebody strolls to is chance: a seed with which the day includes a visit; 7 of 8 seeds tried do)
   box(st, 0, 1, 4, 6); box(st, 4, 1, 8, 6);
   build(st, 2, 6, door); build(st, 4, 3, door); build(st, 6, 3, bed);
   box(st, 9, 1, 13, 6); build(st, 11, 6, door); build(st, 11, 3, bed);
