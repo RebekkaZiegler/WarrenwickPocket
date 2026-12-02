@@ -30,17 +30,16 @@
     { id: 'demolish', label: 'Demolish', cell: null, demolish: true },         // the builder tears down what stands
     { id: 'move', label: 'Move', cell: null, move: true },                      // drag a piece of furniture to another place
     { id: 'zone', label: 'Zone', cell: null, zone: true },                     // tap a room: public (guests may enter) <-> private (residents only)
-    { id: 'walk', label: 'Walk', cell: null, look: true, walk: true, nav: true }, // tap = your own figure walks there; drag = move the map
     { id: 'select', label: 'Select', cell: null, look: true, nav: true },      // THE NORMAL MODE: click = select and see what it is; drag = move the map
   ];
   const TIMES = ['day', 'dusk', 'night'];
   const WALL_H = 14 / 16; // wall height in tiles (the art: 14 pixels above the tile)
 
   let st = load() || freshGame();
-  st.builder.sleeps = true; Player.ensure(st, World.START.x - 3, World.START.y - 4);
+  st.builder.sleeps = true;
   const PRESET = { day: 12, dusk: 18.8, night: 23 };
   const SELECT = TOOLS.find((t) => t.id === 'select');
-  let picked = null; // what is selected: {person: id} | {builder: true} | {player: true} | {tile: index}
+  let picked = null; // what is selected: {person: id} | {builder: true} | {tile: index}
   let tool = SELECT, rooms = [], hour = st.hour != null ? st.hour : 12, playing = true; // hour: time of day 0..24; the clock runs unless paused
   const HOUR_SECONDS = 8;                                     // one game hour (a day lasts a bit over 3 minutes)
   let residentsText = '', saveIn = 5;
@@ -297,7 +296,6 @@
         } else if (!p && c) { ctx.strokeStyle = '#ff5050'; ctx.lineWidth = 2; ctx.strokeRect(ox + x * cs + 2, oy + y * cs - (isWallish(c) ? cs * WALL_H * 0.5 : 0), cs - 4, cs - 2); }
       }
       if (Math.floor(b.y + 0.5) === y) drawBuilder();
-      if (Math.floor(st.player.y + 0.5) === y) drawPlayer();
       for (const r of [...(st.citizens || []), ...(st.guests || [])]) if (Math.floor(r.y + 0.5) === y) drawResident(r);
     }
     lighting();
@@ -344,11 +342,6 @@
     Art.draw(ctx, 'builder', Math.round(ox + b.x * cs), Math.round(oy + b.y * cs - bob), cs, { t: clock, frame });
   }
 
-  function drawPlayer() { // your own figure: always awake, steps while she walks
-    const p = st.player, px = Math.round(ox + p.x * cs), bob = p.path.length ? Math.abs(Math.sin(clock * 10)) * cs * 0.05 : 0;
-    ctx.fillStyle = 'rgba(30,20,10,0.3)'; ctx.beginPath(); ctx.ellipse(px + cs * 0.5, oy + (p.y + 0.93) * cs, cs * 0.28, cs * 0.09, 0, 0, 7); ctx.fill();
-    Art.draw(ctx, 'player', px, Math.round(oy + p.y * cs - bob), cs, { frame: p.path.length ? Math.floor(clock * 6) % 2 : 0 });
-  }
   const CHILD_SCALE = 0.62;
   function drawLying(id, o, px, py, size) { // asleep without a bed: lying on the floor or the ground
     ctx.fillStyle = 'rgba(30,20,10,0.3)'; ctx.beginPath(); ctx.ellipse(px + cs * 0.5, py + cs * 0.72, cs * 0.72 * size, cs * 0.2 * size, 0, 0, 7); ctx.fill();
@@ -580,7 +573,6 @@
       } else if (carry) { carry.x = x + carry.dx; carry.y = y + carry.dy; }
       return;
     }
-    if (tool.walk) { if (first && !Player.goTo(st, x, y)) showHint('There is no way there.'); return; }
     if (tool.look) { if (first) pickAt(x, y); return; }
     if (tool.demolish) {
       if (!Builder.demolish(st, 0, x, y, first) && first && Builder.drafts(st).some((d) => d.i === Builder.occupant(st, 0, x, y))) showHint('That is only drawn - use Delete.'); else refresh();
@@ -602,7 +594,6 @@
     const at = (o) => Math.round(o.x) === x && (Math.round(o.y) === y || Math.round(o.y) === y + 1);
     const who = people().find(at);
     if (who) picked = { person: who.id };
-    else if (at(st.player)) picked = { player: true };
     else if (at(st.builder)) picked = { builder: true };
     else { const o = Builder.occupant(st, 0, x, y), built = cellAt(x, y) ? y * W + x : isBedCell(cellAt(x, y + 1)) ? (y + 1) * W + x : -1; picked = { tile: built >= 0 ? built : o >= 0 ? o : y * W + x }; }
     cardText = ''; renderCard();
@@ -613,7 +604,6 @@
   const roomText = (rm) => 'Room: ' + rm.kind + ' (' + (rm.zone === 'private' ? 'private: residents only' : rm.guestOk ? 'public: guests welcome' : 'public, but guests cannot get in') + ')' + (rm.needsDoor ? ', needs a door' : '') + '. Doors ' + rm.doors + ', windows ' + rm.windows + ', decoration ' + rm.deco + ', ' + (rm.lit ? 'lit at night' : 'dark at night') + ', happiness ' + rm.happiness + '.';
   function cardData() { // {title, lines}; null = nothing is selected (any more)
     if (!picked) return null;
-    if (picked.player) return { title: 'You', lines: ['Fluffy brown hair to the shoulders, grey-green eyes.', 'Choose Walk, then tap where you want to go.'] };
     if (picked.builder) {
       const w = st.work, jobs = Builder.pending(st).length, inv = Object.entries(st.builder.inv || {}).map(([m, n]) => n + ' ' + m).join(', ');
       const b = st.builder, night = b.state === 'asleep' ? 'Asleep in bed.' : b.state === 'camping' ? 'Sleeping without a bed.' : 'Going to bed.';
@@ -676,7 +666,7 @@
   function drawPicked() { // a gold frame round what is selected
     if (!picked) return;
     let x, y;
-    if (picked.tile != null) { x = picked.tile % W; y = Math.floor(picked.tile / W); } else { const o = picked.player ? st.player : picked.builder ? st.builder : people().find((q) => q.id === picked.person); if (!o) return; x = o.x; y = o.y; }
+    if (picked.tile != null) { x = picked.tile % W; y = Math.floor(picked.tile / W); } else { const o = picked.builder ? st.builder : people().find((q) => q.id === picked.person); if (!o) return; x = o.x; y = o.y; }
     const px = Math.round(ox + x * cs), py = Math.round(oy + y * cs), bed = picked.tile != null && isBedCell(fl().cells[picked.tile] || fl().plan[picked.tile]), top = bed ? py - cs : py, h = bed ? 2 * cs : cs;
     ctx.strokeStyle = '#2c180c'; ctx.lineWidth = 4; ctx.strokeRect(px, top, cs, h);
     ctx.strokeStyle = '#ffd860'; ctx.lineWidth = 2; ctx.strokeRect(px, top, cs, h);
@@ -819,7 +809,6 @@
     g.fillStyle = '#e13c32';
     for (const key of Object.keys(f.cells)) { const i = +key; if (f.cells[i]) g.fillRect(Math.floor(i % W / PER), Math.floor(Math.floor(i / W) / PER), 2, 2); }
     g.fillStyle = '#ffe030'; g.fillRect(Math.round(st.builder.x / PER) - 1, Math.round(st.builder.y / PER) - 1, 3, 3);
-    g.fillStyle = '#35e0e8'; g.fillRect(Math.round(st.player.x / PER) - 1, Math.round(st.player.y / PER) - 1, 3, 3);
     g.strokeStyle = '#fff'; g.lineWidth = 1; g.strokeRect(-ox / cs / PER + 0.5, -oy / cs / PER + 0.5, Math.max(3, cw / cs / PER), Math.max(3, ch / cs / PER));
     g.font = 'bold 15px sans-serif'; g.textAlign = 'center'; g.fillStyle = '#fff'; g.strokeStyle = 'rgba(0,0,0,0.7)'; g.lineWidth = 3;
     for (const n of World.REGION_NAMES) { const [fx, fy, b] = World.SITES[n], label = ['Temperate', 'Desert', 'Rainforest', 'Tundra', 'Snow'][b], tx = Math.max(32, Math.min(MAP_W - 32, fx * MAP_W)), ty = Math.max(14, fy * MAP_H); g.strokeText(label, tx, ty); g.fillText(label, tx, ty); }
@@ -845,7 +834,7 @@
     let lookI = Math.max(0, LOOKS.indexOf(new URLSearchParams(location.search).get('theme') || ''));
     const lb = document.getElementById('look'); lb.textContent = LOOK_NAMES[lookI];
     lb.onclick = () => { lookI = (lookI + 1) % LOOKS.length; lb.textContent = LOOK_NAMES[lookI]; if (LOOKS[lookI]) Art.loadTheme('themes/' + LOOKS[lookI] + '/theme.json').catch(() => {}); else Art.setTheme(null); };
-    document.getElementById('reset').onclick = () => { if (confirm('Start a new game? Your buildings and residents are removed.')) { st = freshGame(); st.builder.sleeps = true; Player.ensure(st, World.START.x - 3, World.START.y - 4); Population.init(st); Population.setClock(st, hour); lookAt(World.START.x, World.START.y); document.getElementById('panel').hidden = true; picked = null; choose(SELECT); refresh(); } };
+    document.getElementById('reset').onclick = () => { if (confirm('Start a new game? Your buildings and residents are removed.')) { st = freshGame(); st.builder.sleeps = true; Population.init(st); Population.setClock(st, hour); lookAt(World.START.x, World.START.y); document.getElementById('panel').hidden = true; picked = null; choose(SELECT); refresh(); } };
   }
 
   function liveOn(dt, passed) { // residents, guests and everything that happens by the hour
@@ -865,7 +854,6 @@
     if ((saveIn -= dt) <= 0) { saveIn = 5; save(); }
     const was = Builder.pending(st).length, stuck = st.stuck || 0;
     if (!st.builder.resting) Builder.step(st, dt); // (at night he sleeps)
-    Player.step(st, dt);
     for (const e of st.events) if (e.cell && e.cell.t === 'item') pops[e.i] = clock;
     const changed = st.events.length > 0;
     st.events.length = 0;
@@ -880,6 +868,6 @@
   const themeName = new URLSearchParams(location.search).get('theme');
   if (themeName) Art.loadTheme('themes/' + themeName + '/theme.json').catch(() => { /* no such theme: default look */ });
   requestAnimationFrame(frame);
-  window.__game = { info: updateInfo, cam, lookAt, zoom, openMap, get rooms() { return rooms; }, setPlaying, live(hours) { for (let n = 0; n < Math.round(hours * HOUR_SECONDS / 0.05); n++) { setHour(hour + 0.05 / HOUR_SECONDS); liveOn(0.05, 0.05 / HOUR_SECONDS); } refresh(); render(); }, seeThrough, rugShift, geometry() { return { cs, ox, oy }; }, get st() { return st; }, setMode(m) { jumpTo(PRESET[m]); }, setHour: jumpTo, get hour() { return hour; }, shadeOf, isSide, darkness, sunBeam, setTool(id) { choose(TOOLS.find((t) => t.id === id)); }, get tool() { return tool.id; }, get picked() { return picked; }, refresh, get clock() { return clock; }, advance(sec) { const n = Math.ceil(sec / 0.05); for (let i = 0; i < n; i++) { Builder.step(st, 0.05); Player.step(st, 0.05); clock += 0.05; for (const e of st.events) if (e.cell && e.cell.t === 'item') pops[e.i] = clock; st.events.length = 0; } refresh(); render(); } };
+  window.__game = { info: updateInfo, cam, lookAt, zoom, openMap, get rooms() { return rooms; }, setPlaying, live(hours) { for (let n = 0; n < Math.round(hours * HOUR_SECONDS / 0.05); n++) { setHour(hour + 0.05 / HOUR_SECONDS); liveOn(0.05, 0.05 / HOUR_SECONDS); } refresh(); render(); }, seeThrough, rugShift, geometry() { return { cs, ox, oy }; }, get st() { return st; }, setMode(m) { jumpTo(PRESET[m]); }, setHour: jumpTo, get hour() { return hour; }, shadeOf, isSide, darkness, sunBeam, setTool(id) { choose(TOOLS.find((t) => t.id === id)); }, get tool() { return tool.id; }, get picked() { return picked; }, refresh, get clock() { return clock; }, advance(sec) { const n = Math.ceil(sec / 0.05); for (let i = 0; i < n; i++) { Builder.step(st, 0.05); clock += 0.05; for (const e of st.events) if (e.cell && e.cell.t === 'item') pops[e.i] = clock; st.events.length = 0; } refresh(); render(); } };
   if ('serviceWorker' in navigator) navigator.serviceWorker.register('sw.js').catch(() => {});
 })();
