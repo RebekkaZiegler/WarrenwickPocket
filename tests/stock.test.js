@@ -1,5 +1,5 @@
 // FARM -> KITCHEN -> CHEST: the farmer (a Farm block in the open) grows grain into the nearest chest, the cook (a Kitchen block in a room with a stove)
-// turns grain from a chest into meals in a chest, a hungry resident takes a stored meal (free). A chest holds 20 goods.
+// turns grain from a chest into meals in a chest, a hungry resident buys a stored meal. A chest holds 20 goods.
 const assert = require('assert');
 const C = require('../js/citizens.js'), P = require('../js/population.js'), R = require('../js/rooms.js'), B = require('../js/builder.js'), K = require('../js/stock.js');
 const W = 40, H = 14, at = (x, y) => y * W + x;
@@ -31,11 +31,11 @@ const run = (st, rooms, hour, secs) => { for (let n = 0; n < secs / 0.05; n++) C
   P.produce(st, rooms()); P.produce(st, rooms());
   assert.ok((K.contents(st, chest).meals || 0) > 0, 'meals in the chest: ' + JSON.stringify(K.contents(st, chest)));
   assert.ok(K.total(st, chest) <= K.CAP, 'a chest holds 20');
-  // ---- a hungry resident without money takes a stored meal
-  const eater = people.find((c) => c.job == null); eater.fed = 30; eater.money = 0;
+  // ---- a hungry resident buys a stored meal from the workplace store (from his own purse, into the colony's funds)
+  const eater = people.find((c) => c.job == null); eater.fed = 30; eater.money = 10; const funds = st.colony.money;
   const before = K.contents(st, chest).meals;
   run(st, rooms, 12, 40);
-  assert.strictEqual(eater.fed, 100, 'fed from the chest'); assert.strictEqual(eater.money, 0, 'for free');
+  assert.strictEqual(eater.fed, 100, 'fed from the chest'); assert.strictEqual(eater.money, 10 - C.MEAL_PRICE, 'paid from his own purse'); assert.strictEqual(st.colony.money, funds + C.MEAL_PRICE, 'into the funds');
   assert.strictEqual(K.contents(st, chest).meals, before - 1, 'one meal less in the chest');
 }
 // ---- no chest in reach: nothing is stored; no stove: no cook

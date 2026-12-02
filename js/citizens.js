@@ -186,18 +186,37 @@
     for (const c of adults) { if (c.job != null && valid.has(c.job) && !taken.has(c.job)) taken.add(c.job); else c.job = null; }
     for (const c of adults) if (c.job == null) { const k = blocks.find((b) => !taken.has(b)); if (k != null) { c.job = k; taken.add(k); } }
   }
-  // somewhere to eat: first a meal that is stored in a chest (free), else a meal in an OPEN tavern (innkeeper on shift) paid from the own
-  // purse. Returns the tile to walk to; c.mealFrom is the chest (null: the tavern). null: not hungry, or nothing to eat.
+  // WHO OWNS A CHEST: one in a house (a building with a House block) belongs to its residents; one in the Town Hall is the town's store
+  // (donations for people in need); any other (a kitchen, a barn, the open) is a workplace store. -> { kind: 'home'|'hall'|'public', building }
+  function chestKind(st, rooms, chest) {
+    const m = map(st, rooms), r = m.roomAt.get(chest);
+    if (r == null) return { kind: 'public', building: null };
+    if (!m.kinds) { m.kinds = { homes: new Set(), halls: new Set() }; rooms.forEach((q, i) => { if (q.needsDoor) return; if (q.items.townhall) m.kinds.halls.add(m.building[i]); if (q.items.house) m.kinds.homes.add(m.building[i]); }); }
+    const b = m.building[r];
+    return { kind: m.kinds.halls.has(b) ? 'hall' : m.kinds.homes.has(b) ? 'home' : 'public', building: b };
+  }
+  // somewhere to eat, in this order: a meal in a chest of the own house (free); one from a workplace store (paid from the own purse, into
+  // the colony's funds); a meal from the Town Hall's chest for somebody who is poor or has no home (free, donated); then one from a workplace store (paid); a meal in an OPEN tavern
+  // (innkeeper on shift, paid). Returns the tile to walk to; c.mealFrom is the chest (null: the tavern), c.mealPay says whether he pays.
   const beside = (st, rooms, m, c, k) => { for (const [dx, dy] of [[0, 1], [1, 0], [-1, 0], [0, -1]]) { const t = k + dy * st.w + dx; if (Wd.standable(st, t) && mayEnter(st, rooms, m, c, t)) return t; } return null; };
   function mealSpot(st, rooms, m, c, hour) {
-    c.mealFrom = null;
+    c.mealFrom = null; c.mealPay = false;
     if (c.child || c.guest || c.phase === 'leaving' || asleepTime(hour) || fedOf(c) >= HUNGRY_AT) return null;
-    const w = st.w, from = Math.round(c.y) * w + Math.round(c.x);
-    const chest = K.nearest(st, rooms, from, (k) => (K.contents(st, k).meals || 0) > 0 && beside(st, rooms, m, c, k) != null);
-    if (chest != null) { c.mealFrom = chest; return beside(st, rooms, m, c, chest); }
+    const w = st.w, from = Math.round(c.y) * w + Math.round(c.x), poor = (c.money || 0) < MEAL_PRICE || c.bed == null;
+    const myHouse = c.bed != null && m.roomAt.has(c.bed) ? m.building[m.roomAt.get(c.bed)] : null;
+    const meals = (k) => (K.contents(st, k).meals || 0) > 0 && beside(st, rooms, m, c, k) != null;
+    const find = (wanted, pay) => {
+      const chest = K.nearest(st, rooms, from, (k) => { if (!meals(k)) return false; const q = chestKind(st, rooms, k); return q.kind === wanted && (wanted !== 'home' || (myHouse != null && q.building === myHouse)); });
+      if (chest == null) return null;
+      c.mealFrom = chest; c.mealPay = pay; return beside(st, rooms, m, c, chest);
+    };
+    let spot = find('home', false);
+    if (spot == null && poor) spot = find('hall', false);
+    if (spot == null && (c.money || 0) >= MEAL_PRICE) spot = find('public', true);
+    if (spot != null) return spot;
     if ((c.money || 0) < MEAL_PRICE) return null;
     const fl = st.floors[0], j = JOBS.tavernbar; if (hour < j.from || hour >= j.to) return null;
-    const staffed = new Set(st.citizens.filter((o) => o.job != null && !o.child).map((o) => o.job));
+    const staffed = new Set(st.citizens.filter((q) => q.job != null && !q.child).map((q) => q.job));
     let best = null, bestD = Infinity;
     for (const bar of jobBlocks(st, rooms)) {
       if (!staffed.has(bar) || fl.cells[bar].kind !== 'tavernbar') continue;
@@ -211,8 +230,8 @@
   }
   function eatMeal(st, c) {
     c.goal = null; c.path = [];
-    if (c.mealFrom != null) { if (!K.remove(st, c.mealFrom, 'meals', 1)) { c.wait = 2; return; } } // (somebody else was quicker)
-    else { c.money -= MEAL_PRICE; st.colony.money += MEAL_PRICE; st.colony.meals = (st.colony.meals || 0) + 1; }
+    if (c.mealFrom != null && !K.remove(st, c.mealFrom, 'meals', 1)) { c.wait = 2; return; } // (somebody else was quicker)
+    if (c.mealFrom == null || c.mealPay) { c.money -= MEAL_PRICE; st.colony.money += MEAL_PRICE; st.colony.meals = (st.colony.meals || 0) + 1; }
     c.fed = 100; c.state = 'eating'; c.wait = 2;
   }
   // where the worker stands during the shift (beside the block, in its room), or null when it is not his time
@@ -336,6 +355,6 @@
     st.guests = st.guests.filter((g) => !g.gone);
   }
 
-  const api = { K, MEAL_PRICE, HUNGRY_AT, fedOf, JOBS, WAGE, assignJobs, FRIEND_MIN, FAR_HOME, assignFriends, HOUSE_MAX, houseInfo, SLEEP_FROM, SLEEP_TO, NAMES, people, asleepTime, sleeping: (c) => c.state === 'asleep' || c.state === 'camping', beds, bedKinds, assign, assignInns, bedOf, besideBed, random, update, mayEnter, map, reach, passable };
+  const api = { chestKind, K, MEAL_PRICE, HUNGRY_AT, fedOf, JOBS, WAGE, assignJobs, FRIEND_MIN, FAR_HOME, assignFriends, HOUSE_MAX, houseInfo, SLEEP_FROM, SLEEP_TO, NAMES, people, asleepTime, sleeping: (c) => c.state === 'asleep' || c.state === 'camping', beds, bedKinds, assign, assignInns, bedOf, besideBed, random, update, mayEnter, map, reach, passable };
   if (typeof module !== 'undefined') module.exports = api; else root.Citizens = api;
 })(typeof window !== 'undefined' ? window : globalThis);

@@ -326,11 +326,30 @@
     for (const c of st.citizens) {
       if (c.job == null || c.child || c.state !== 'working') continue;
       const cell = st.floors[0].cells[c.job], kind = cell && cell.kind;
-      if (kind === 'farm') Stock.deposit(st, rooms, c.job, 'grain', GRAIN_PER_HOUR);
+      const store = (k) => C.chestKind(st, rooms, k).kind === 'public'; // (goods of the work go to a workplace store, never into somebody's home)
+      if (kind === 'farm') Stock.deposit(st, rooms, c.job, 'grain', GRAIN_PER_HOUR, store);
       else if (kind === 'kitchen') {
-        const got = Stock.take(st, rooms, c.job, 'grain', MEALS_PER_HOUR);
-        if (got.n) { const put = Stock.deposit(st, rooms, c.job, 'meals', got.n); if (put.n < got.n) Stock.put(st, got.chest, 'grain', got.n - put.n); } // (no room for the meals: the grain stays)
+        const got = { n: 0, chest: Stock.nearest(st, rooms, c.job, (k) => store(k) && (Stock.contents(st, k).grain || 0) > 0) };
+        if (got.chest != null) got.n = Stock.remove(st, got.chest, 'grain', MEALS_PER_HOUR);
+        if (got.n) { const put = Stock.deposit(st, rooms, c.job, 'meals', got.n, store); if (put.n < got.n) Stock.put(st, got.chest, 'grain', got.n - put.n); } // (no room for the meals: the grain stays)
       }
+    }
+  }
+  // DONATIONS (only if the Town Hall has a chest): once a day a household that is happy and well supplied may put a meal from its own
+  // chests into the Town Hall's chest, for people in need. The chance rises with the happiness of the house and with how much it has.
+  const DONATE_HOUR = 18, DONATE_CHANCE = 0.5, DONATE_FROM = 3, DONATE_FULL = 8; // (at least 3 meals at home; with 8 or more the supply counts fully)
+  function donations(st, rooms, say) {
+    const hall = Stock.chests(st, rooms).filter((k) => C.chestKind(st, rooms, k).kind === 'hall'); if (!hall.length) return;
+    const m = C.map(st, rooms), homes = new Map();
+    for (const c of st.citizens) { const h = buildingOf(m, c); if (h != null && !c.child) { if (!homes.has(h)) homes.set(h, []); homes.get(h).push(c); } }
+    for (const [home, house] of homes) {
+      const mine = Stock.chests(st, rooms).filter((k) => { const q = C.chestKind(st, rooms, k); return q.kind === 'home' && q.building === home; });
+      const meals = mine.reduce((n, k) => n + (Stock.contents(st, k).meals || 0), 0); if (meals < DONATE_FROM) continue;
+      const chance = DONATE_CHANCE * houseHappiness(rooms, m, home) * Math.min(1, meals / DONATE_FULL);
+      if (rand(st) >= chance) continue;
+      const to = hall.find((k) => Stock.total(st, k) < Stock.CAP), from = mine.find((k) => (Stock.contents(st, k).meals || 0) > 0); if (to == null || from == null) continue;
+      Stock.remove(st, from, 'meals', 1); Stock.put(st, to, 'meals', 1); st.colony.donated = (st.colony.donated || 0) + 1;
+      say(house[0].name + ' put a meal into the Town Hall chest for those in need.');
     }
   }
   const householdMoney = (people) => people.reduce((n, c) => n + (c.money || 0), 0);
@@ -339,6 +358,7 @@
   function everyHour(st, rooms, h, say) {
     growUp(st, say);
     friendships(st, rooms);
+    if (h === DONATE_HOUR) donations(st, rooms, say);
     produce(st, rooms);
     hunger(st);
     payWages(st, say);
@@ -368,6 +388,6 @@
   // the clock was set by hand (slider): the colony's time follows to the same time of day, without hours passing
   function setClock(st, hour) { init(st); st.time = Math.floor(st.time / 24) * 24 + hour; }
 
-  const api = { produce, GRAIN_PER_HOUR, MEALS_PER_HOUR, hunger, payWages, householdMoney, MONEY_FOR_CHILD, birthChance, houseHappiness, START_MONEY, PRICE_BASE, GROUP, DELAY_HOURS, START_SETTLERS, ROOM_PRICE, CHILD_HOURS, PARTNER_AT, init, person, townHall, taverns, price, onTheWay, whyNotInvite, invite, whyNotRecruit, recruit, freeHomeBeds, freeRooms, homeless, newGuest, related, friendships, pairUp, births, growUp, moveOut, guestHour, planGuests, everyHour, update, setClock };
+  const api = { donations, produce, GRAIN_PER_HOUR, MEALS_PER_HOUR, hunger, payWages, householdMoney, MONEY_FOR_CHILD, birthChance, houseHappiness, START_MONEY, PRICE_BASE, GROUP, DELAY_HOURS, START_SETTLERS, ROOM_PRICE, CHILD_HOURS, PARTNER_AT, init, person, townHall, taverns, price, onTheWay, whyNotInvite, invite, whyNotRecruit, recruit, freeHomeBeds, freeRooms, homeless, newGuest, related, friendships, pairUp, births, growUp, moveOut, guestHour, planGuests, everyHour, update, setClock };
   if (typeof module !== 'undefined') module.exports = api; else root.Population = api;
 })(typeof window !== 'undefined' ? window : globalThis);

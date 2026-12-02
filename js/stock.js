@@ -31,8 +31,8 @@
     if (got) { s[good] -= got; if (!s[good]) delete s[good]; }
     return got;
   }
-  function deposit(st, rooms, from, good, n) { // into the nearest chest with room; returns { n, chest }
-    const chest = nearest(st, rooms, from, (k) => total(st, k) < CAP);
+  function deposit(st, rooms, from, good, n, ok) { // into the nearest chest with room (and ok(chest), if given); returns { n, chest }
+    const chest = nearest(st, rooms, from, (k) => total(st, k) < CAP && (!ok || ok(k)));
     return chest == null ? { n: 0, chest: null } : { n: put(st, chest, good, n), chest };
   }
   function take(st, rooms, from, good, n) { // out of the nearest chest that has some; returns { n, chest }

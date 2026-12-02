@@ -640,6 +640,7 @@
         lines.push('Chests: ' + h.chests + (h.stock ? ' (' + h.stock + ')' : '') + '. Household money: ' + h.money + '.');
       }
     }
+    if (c && c.kind === 'chest' && p) { const q = Citizens.chestKind(st, rooms, i).kind; lines.push(q === 'home' ? 'Belongs to the residents of this house.' : q === 'hall' ? "The town's store: happy, well supplied households donate meals here for people in need (no home, or no money)." : 'A workplace store: meals from it are sold for ' + Citizens.MEAL_PRICE + '; farm and kitchen put their goods here.'); }
     if (c && c.kind === 'chest') lines.push('Holds ' + (Stock.text(st, [i]) || 'nothing') + ' (' + Stock.total(st, i) + ' of ' + Stock.CAP + ').');
     if (c && p && Citizens.JOBS[c.kind]) {
       const j = Citizens.JOBS[c.kind], worker = people().find((q) => q.job === i), r0 = roomOf(x, y);
