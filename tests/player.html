@@ -1,0 +1,26 @@
+<!DOCTYPE html><html><head><meta charset="utf-8"></head><body style="margin:0"><iframe id="f" style="width:390px;height:760px;border:0"></iframe><pre id="out" style="white-space:pre-wrap">waiting</pre>
+<script>
+// the player's figure in the real game: Walk tool, a tap sends her there, a tap on her shows the card, she is on the map. #look = big picture for the eye
+const KEY = 'warrenwick-pocket-v7', before = localStorage.getItem(KEY); localStorage.removeItem(KEY);
+const f = document.getElementById('f');
+f.onload = () => setTimeout(() => { const out = []; try {
+  const w = f.contentWindow, doc = w.document, g = w.__game, Wd = w.World, st = g.st, cv = doc.getElementById('c');
+  g.setPlaying(false); g.setHour(12);
+  const send = (type, x, y) => { const q = cv.getBoundingClientRect(); cv.dispatchEvent(new w.PointerEvent(type, { clientX: q.left + x, clientY: q.top + y, pointerId: 1, bubbles: true, button: 0 })); };
+  const spot = (tx, ty) => { const m = g.geometry(); return [m.ox + (tx + 0.5) * m.cs, m.oy + (ty + 0.5) * m.cs]; };
+  const tap = (tx, ty) => { g.advance(0); const [x, y] = spot(tx, ty); send('pointerdown', x, y); send('pointerup', x, y); };
+  const p = st.player, card = () => doc.getElementById('card').hidden ? '' : doc.getElementById('card').textContent;
+  out.push('hasPlayer=' + !!p + ' art=' + w.Art.IDS.includes('player'));
+  g.lookAt(Math.round(p.x), Math.round(p.y)); g.advance(0);
+  const x0 = Math.round(p.x), y0 = Math.round(p.y);
+  tap(x0 + 3, y0 + 2); out.push('selectOnlySelects=' + (Math.round(p.x) === x0 && !p.path.length));
+  doc.querySelector('[data-tool=walk]').click(); out.push('tool=' + g.tool);
+  tap(x0 + 3, y0 + 2); out.push('walking=' + (p.path.length > 0)); g.advance(3);
+  out.push('arrived=' + (Math.round(p.x) === x0 + 3 && Math.round(p.y) === y0 + 2));
+  doc.querySelector('[data-tool=select]').click(); tap(Math.round(p.x), Math.round(p.y)); out.push('card=' + /^You/.test(card()));
+  if (location.hash === '#look') { g.zoom(2); g.lookAt(Math.round(p.x), Math.round(p.y)); g.advance(0); }
+  document.getElementById('out').textContent = 'PLAYER ' + out.join(' ');
+  if (before === null) localStorage.removeItem(KEY); else localStorage.setItem(KEY, before);
+} catch (e) { document.getElementById('out').textContent = 'SO FAR ' + out.join(' ') + ' ERROR ' + e.message + ' ' + String(e.stack).slice(0, 400); } }, 500);
+f.src = '../index.html';
+</script></body></html>

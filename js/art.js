@@ -7,7 +7,7 @@
 // nightstand wardrobe tub stool bench armchair counter sink barrel chest candle fireplace vase clock builder.
 (function (root) {
   const theme = { name: 'default', sprites: {} };
-  const IDS = ['floor', 'grass', 'wall', 'wall_low', 'window', 'window_low', 'door', 'bed', 'chair', 'table', 'stove', 'bookshelf', 'plant', 'rug', 'lamp', 'house', 'farm', 'kitchen', 'townhall', 'tavernbar', 'nightstand', 'wardrobe', 'tub', 'stool', 'bench', 'armchair', 'counter', 'sink', 'barrel', 'chest', 'candle', 'fireplace', 'vase', 'clock', 'builder'];
+  const IDS = ['floor', 'grass', 'wall', 'wall_low', 'window', 'window_low', 'door', 'bed', 'chair', 'table', 'stove', 'bookshelf', 'plant', 'rug', 'lamp', 'house', 'farm', 'kitchen', 'townhall', 'tavernbar', 'nightstand', 'wardrobe', 'tub', 'stool', 'bench', 'armchair', 'counter', 'sink', 'barrel', 'chest', 'candle', 'fireplace', 'vase', 'clock', 'builder', 'player'];
   const TILE = 16;           // pixels of the default art per tile
   const WALL_PX = 14;        // a tall wall is this many pixels higher than its tile
   const LOW_PX = 4;          // the low (cutaway) wall
@@ -366,6 +366,21 @@
       r(4, 7, 3, 1, hair); r(10, 7, 2, 1, hair); r(5, 2, 4, 1, shade(hair, 0.4)); r(4, 3, 2, 1, shade(hair, 0.4)); r(12, 5, 2, 3, shade(hair, -0.25));
     }), OL);
   }
+  // the player: fluffy, half-long brown hair (to the shoulders), grey-green eyes, a teal jacket with a cream collar; frame 1 = the other step
+  function playerSprite(frame) {
+    const hair = '#6b4426', hairLight = '#8f6238', hairDark = '#4a2c16', jacket = '#2f7f86', legs = '#5a4632';
+    return outline(mk(17, 26, (r) => {
+      r(5, 22, 3, frame ? 2 : 3, '#35200f'); r(9, 22, 3, frame ? 3 : 2, '#35200f'); r(5, 20, 3, 2, legs); r(9, 20, 3, 2, shade(legs, -0.2));
+      r(4, 14, 9, 7, jacket); r(4, 14, 9, 1, shade(jacket, 0.25)); r(11, 15, 2, 6, shade(jacket, -0.25)); r(4, 19, 9, 1, shade(jacket, -0.4)); r(7, 14, 3, 2, '#efe6d0');
+      r(2, 15, 2, 4, shade(jacket, -0.1)); r(13, 15, 2, 4, shade(jacket, -0.3)); r(2, 19, 2, 2, '#f0b98c'); r(13, 19, 2, 2, '#d89c72');
+      head(r, '#f4c096');
+      for (const x of [5, 10]) { r(x, 9, 2, 3, '#6f8f80'); r(x, 11, 2, 1, '#566f63'); r(x + 1, 10, 1, 2, '#1f2a24'); r(x, 9, 1, 1, '#ffffff'); } // grey-green eyes
+      r(4, 2, 9, 4, hair); r(3, 3, 11, 5, hair); r(2, 2, 13, 3, hair); r(1, 4, 3, 11, hair); r(13, 4, 3, 11, hair);                                 // fluffy and half long
+      r(5, 1, 7, 1, hair); r(7, 0, 3, 1, hairLight); r(1, 3, 1, 2, hair); r(15, 3, 1, 2, hair); r(0, 8, 1, 3, hair); r(16, 9, 1, 3, hair);           // tufts
+      r(4, 6, 2, 2, hair); r(7, 6, 2, 1, hair); r(10, 6, 3, 2, hair); r(6, 5, 1, 1, hairDark);                                                      // a ragged fringe
+      r(5, 2, 4, 1, hairLight); r(3, 3, 2, 1, hairLight); r(2, 6, 1, 4, hairLight); r(14, 7, 1, 6, hairDark); r(12, 4, 2, 2, hairDark); r(3, 12, 1, 2, hairDark);
+    }), OL);
+  }
   function sleeperSprite(look) {
     const hair = LOOKS[look % LOOKS.length][0];
     return mk(16, 32, (r) => {
@@ -507,7 +522,7 @@
     let key = id;
     if (id === 'grass') key += (o.v || 0) % 3;
     else if (id === 'stove') key += ((o.t || 0) * 6 | 0) % 2;
-    else if (id === 'builder') key += o.frame || 0;
+    else if (id === 'builder' || id === 'player') key += o.frame || 0;
     else if (id === 'villager') key += (o.look || 0) + '_' + (o.frame || 0);
     else if (id === 'sleeper') key += o.look || 0;
     else if (id === 'meadow') key += o.col + '_' + (o.v || 0);
@@ -545,6 +560,7 @@
       case 'villager': c = villagerSprite(o.look || 0, o.frame || 0); break;
       case 'sleeper': c = sleeperSprite(o.look || 0); break;
       case 'builder': c = builderSprite(o.frame || 0); break;
+      case 'player': c = playerSprite(o.frame || 0); break;
       default: if (!MORE[id]) return null; c = MORE[id](ANIMATED[id] ? ((o.t || 0) * ANIMATED[id] | 0) % 2 : 0);
     }
     cache[key] = c; return c;
