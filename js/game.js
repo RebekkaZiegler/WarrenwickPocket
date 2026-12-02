@@ -630,7 +630,8 @@
       if (!h) lines.push('Not in a closed room yet: put it into a room with a door. The rooms joined by doors with it are the house.');
       else if (!h.main) lines.push('This house has another House block, and that one counts. Take this one away.');
       else {
-        title = names.length ? 'House of ' + names[0] + (names.length > 1 ? ' and ' + (names.length - 1) + (names.length > 2 ? ' others' : ' other') : '') : 'Empty house';
+        const fams = new Set(h.residents.filter((o) => o !== st.builder).map((o) => o.family));
+        title = !names.length ? 'Empty house' : fams.size === 1 && !h.residents.includes(st.builder) ? 'House ' + [...fams][0] : 'House of ' + names[0] + (names.length > 1 ? ' and ' + (names.length - 1) + (names.length > 2 ? ' others' : ' other') : '');
         lines.push(names.length ? 'Lives here (' + names.length + ' of ' + Math.min(h.beds, Citizens.HOUSE_MAX) + ' beds): ' + names.join(', ') + '.' : 'Nobody lives here yet.');
         lines.push('Beds: ' + h.beds + (h.beds > Citizens.HOUSE_MAX ? ' (only ' + Citizens.HOUSE_MAX + ' count: a house has at most ' + Citizens.HOUSE_MAX + ' residents)' : '') + '. Rooms: ' + h.kinds.join(', ') + '.');
         lines.push('Chests: ' + h.chests + '. Household money: ' + h.money + '.');

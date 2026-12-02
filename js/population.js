@@ -16,13 +16,17 @@
   const PARTNER_AT = 75, PARTNER_CHANCE = 0.5, PARTNER_HOUR = 18, BIRTH_HOUR = 5, BIRTH_CHANCE = 0.12, ADOPT_CHANCE = 0.04, KIDS_EASY = 2;
   const ARRIVE_STEPS = 20;
   const MOVE_OUT_HOUR = 7, HOME_GRACE_HOURS = 5 * 24, CHILD_HOURS = 2880, NEAR = 2, GAIN_NEAR = 1, GAIN_HOME = 2, CHILD_START = 50, RELATIVE_GENERATIONS = 3;
+  // FAMILY NAMES: everybody has one. A couple shares one (the one without children keeps the name of the other; else the first keeps theirs),
+  // a child gets the name of the parents.
+  const FAMILY = ['Ashdown', 'Bellamy', 'Cobb', 'Dunmore', 'Fairley', 'Greaves', 'Hollis', 'Ingram', 'Jessop', 'Kemp', 'Lowell', 'Marsh', 'Nash', 'Orwell', 'Pike', 'Quill', 'Rudd', 'Sutter', 'Thorne', 'Wick'];
+  const rename = (c, family) => { c.family = family; c.name = c.first + ' ' + family; };
   const FIRST = ['Ada', 'Bram', 'Cleo', 'Doran', 'Elin', 'Fenn', 'Greta', 'Holt', 'Isa', 'Joris', 'Kaja', 'Lorin', 'Mira', 'Nils', 'Odile', 'Piet', 'Runa', 'Silas', 'Tove', 'Wim', 'Alva', 'Bodo', 'Cora', 'Dag', 'Edda', 'Falk', 'Gesa', 'Henk', 'Ina', 'Jon'];
   const LOOKS = 4, GUEST_LOOK = 4;
 
   function init(st) {
     st.citizens = st.citizens || []; st.guests = st.guests || []; st.book = st.book || {};
     st.colony = st.colony || { money: START_MONEY, invites: 0, arrivals: [], guestsDue: [], started: false, guestIncome: 0, guestNights: 0, recruited: 0, left: 0 };
-    for (const c of st.citizens) { c.rel = c.rel || {}; c.parents = c.parents || []; c.children = c.children || []; if (c.partner === undefined) c.partner = null; } // (residents from an older save)
+    for (const c of st.citizens) { if (!c.family) { c.first = c.name; rename(c, FAMILY[(c.id * 7 + 3) % FAMILY.length]); } c.rel = c.rel || {}; c.parents = c.parents || []; c.children = c.children || []; if (c.partner === undefined) c.partner = null; } // (residents from an older save)
     if (st.time == null) st.time = st.hour != null ? st.hour : 12; // game hours since the first day, 0 = 00:00
     return st.colony;
   }
@@ -31,7 +35,8 @@
 
   function person(st, extra) {
     const id = st.nextId = (st.nextId || 0) + 1;
-    return Object.assign({ id, name: FIRST[(id - 1) % FIRST.length] + (id > FIRST.length ? ' ' + Math.ceil(id / FIRST.length) : ''), look: (id - 1) % LOOKS, bed: null, inn: null, friend: null, job: null, money: 0, x: 0, y: 0, path: [], goal: null, state: 'up', wait: 0.5, rel: {}, partner: null, parents: [], children: [], child: false }, extra || {});
+    const first = FIRST[(id - 1) % FIRST.length] + (id > FIRST.length ? ' ' + Math.ceil(id / FIRST.length) : ''), family = FAMILY[(id * 7 + 3) % FAMILY.length];
+    return Object.assign({ id, first, family, name: first + ' ' + family, look: (id - 1) % LOOKS, bed: null, inn: null, friend: null, job: null, money: 0, x: 0, y: 0, path: [], goal: null, state: 'up', wait: 0.5, rel: {}, partner: null, parents: [], children: [], child: false }, extra || {});
   }
 
   // tiles "far off" that can be walked to from "from": about ARRIVE_STEPS steps away, or the farthest there are
@@ -242,6 +247,7 @@
     for (const [a, b] of cands) {
       if (a.partner != null || b.partner != null || rand(st) >= PARTNER_CHANCE) continue;
       a.partner = b.id; b.partner = a.id;
+      if (!a.children.length && b.children.length) rename(a, b.family); else if (!b.children.length || !a.children.length) rename(b, a.family); // (both have children: each keeps their name)
       moveTogether(st, rooms, a, b);
       say(a.name + ' and ' + b.name + ' are a couple now.');
     }
@@ -278,6 +284,7 @@
       const m2 = C.map(st, rooms), at = C.besideBed(st, rooms, m2, bed);
       const kid = person(st, { child: true, born: st.time, bed, x: at % st.w, y: Math.floor(at / st.w) });
       if (p2) kid.look = rand(st) < 0.5 ? p1.look : p2.look;
+      rename(kid, p1.family);
       for (const p of [p1, p2]) if (p) { kid.parents.push(p.id); p.children.push(kid.id); kid.rel[p.id] = Math.max(kid.rel[p.id] || 0, CHILD_START); p.rel[kid.id] = Math.max(p.rel[kid.id] || 0, CHILD_START); }
       st.book[kid.id] = kid.parents.slice();
       st.citizens.push(kid);

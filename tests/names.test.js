@@ -1,0 +1,22 @@
+// FAMILY NAMES: everybody has one; a couple shares one; a child gets the name of the parents.
+const assert = require('assert');
+const P = require('../js/population.js'), R = require('../js/rooms.js'), B = require('../js/builder.js');
+const W = 24, H = 14, at = (x, y) => y * W + x;
+const st = B.newState(W, H, 1), f = st.floors[0];
+const put = (x, y, c) => { f.cells[at(x, y)] = Object.assign({}, c); f.plan[at(x, y)] = Object.assign({}, c); };
+for (let x = 1; x <= 10; x++) for (let y = 1; y <= 7; y++) if (x === 1 || x === 10 || y === 1 || y === 7) put(x, y, { t: 'wall' });
+put(4, 7, { t: 'door' }); put(8, 5, { t: 'item', kind: 'house' }); for (const x of [2, 3, 4, 5]) put(x, 3, { t: 'item', kind: 'bed' });
+P.init(st); st.colony.started = true;
+const a = P.person(st, { x: 3, y: 4 }), b = P.person(st, { x: 4, y: 4 }); st.citizens.push(a, b);
+assert.ok(a.family && a.name === a.first + ' ' + a.family, 'a first name and a family name');
+const rooms = () => R.findRooms(f);
+a.bed = at(2, 3); b.bed = at(3, 3);
+a.rel[b.id] = b.rel[a.id] = 90;
+for (let k = 0; k < 60 && a.partner == null; k++) P.pairUp(st, rooms(), () => {});
+assert.strictEqual(a.partner, b.id, 'a couple');
+assert.strictEqual(a.family, b.family, 'one family name');
+assert.ok(b.name.endsWith(' ' + a.family) && a.name.startsWith(a.first), 'the names follow');
+for (let k = 0; k < 600 && !st.citizens.some((c) => c.child); k++) P.births(st, rooms(), () => {});
+const kid = st.citizens.find((c) => c.child);
+assert.ok(kid && kid.family === a.family && kid.name === kid.first + ' ' + a.family, 'the child has the family name');
+console.log('RESULT: PASS (family names)');
