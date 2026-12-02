@@ -358,7 +358,7 @@
     ctx.restore();
   }
   // who lives here, who visits and what they are doing
-  const WORDS = { working: 'working', asleep: 'asleep', camping: 'sleeping without a bed', walking: 'walking', up: 'up', 'cannot reach the bed': 'cannot reach the bed' };
+  const WORDS = { eating: 'eating a meal', working: 'working', asleep: 'asleep', camping: 'sleeping without a bed', walking: 'walking', up: 'up', 'cannot reach the bed': 'cannot reach the bed' };
   const doing = (c) => c.name + (c.child ? ' (child)' : '') + ' ' + (c.bed == null && !Citizens.sleeping(c) ? 'has no home' : WORDS[c.state]);
   function residentsLine() {
     const list = st.citizens || [], guests = st.guests || [];
@@ -612,6 +612,7 @@
       const lines = [(c.guest ? (c.visitor ? 'A visitor at the tavern' : 'An overnight guest') : c.child ? 'A child' : 'A resident') + ', ' + (c.phase === 'leaving' ? 'leaving' : WORDS[c.state]) + '.'];
       if (!c.guest) lines.push(c.friend != null ? "Sleeps in a friend's bed tonight." : c.bed == null ? 'Has no home.' : 'Has a bed.');
       if (!c.guest && !c.child) lines.push((c.job != null && Citizens.JOBS[(fl().cells[c.job] || {}).kind] ? 'Works as ' + Citizens.JOBS[fl().cells[c.job].kind].name + ' (' + Citizens.JOBS[fl().cells[c.job].kind].from + ':00-' + Citizens.JOBS[fl().cells[c.job].kind].to + ':00).' : 'Has no job.') + ' Purse ' + (c.money || 0) + '.');
+      if (!c.guest && !c.child) { const f = Citizens.fedOf(c); lines.push(f <= 0 ? 'Is too hungry to work.' : f < Citizens.HUNGRY_AT ? 'Is hungry.' : f < 70 ? 'Is getting hungry.' : 'Is well fed.'); }
       if (c.partner != null) lines.push('Partner of ' + nameOf(c.partner) + '.');
       if (c.parents && c.parents.length) lines.push('Child of ' + c.parents.map(nameOf).join(' and ') + '.');
       const friends = Object.entries(c.rel || {}).filter(([id, v]) => v >= 50 && +id !== c.partner && st.citizens.some((o) => o.id === +id)).sort((a, b) => b[1] - a[1]).slice(0, 5);

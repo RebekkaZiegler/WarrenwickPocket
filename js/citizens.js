@@ -16,6 +16,10 @@
   // shift the worker stands beside the block; the colony pays a wage at the end of the day (population.js), which goes into the purse of the worker.
   const JOBS = { tavernbar: { name: 'innkeeper', from: 10, to: 21 }, townhall: { name: 'town clerk', from: 7, to: 17 } };
   const WAGE = 2;                    // money per hour of work (only while he is "working" at his block: whoever is not at work earns nothing)
+  // HUNGER (first step): an adult loses 5 of 100 "fed" for every hour awake (population.js). Below HUNGRY_AT he walks to a tavern that is
+  // OPEN (its innkeeper is on shift) and buys a meal from his own purse; the money goes to the colony. At 0 he is too hungry to work.
+  const MEAL_PRICE = 4, HUNGRY_AT = 40;
+  const fedOf = (c) => c.fed == null ? 80 : c.fed;
   const HOUSE_MAX = 8;               // a house has at most this many residents (and never more than it has beds)
   const SPEED = 2.5;                 // tiles per second
   const NAMES = ['Ada', 'Bram', 'Cleo', 'Doran', 'Elin', 'Fenn', 'Greta', 'Holt', 'Isa', 'Joris', 'Kaja', 'Lorin', 'Mira', 'Nils', 'Odile', 'Piet', 'Runa', 'Silas', 'Tove', 'Wim'];
@@ -172,9 +176,26 @@
     for (const c of adults) { if (c.job != null && valid.has(c.job) && !taken.has(c.job)) taken.add(c.job); else c.job = null; }
     for (const c of adults) if (c.job == null) { const k = blocks.find((b) => !taken.has(b)); if (k != null) { c.job = k; taken.add(k); } }
   }
+  // a tile in the room of an open tavern where one can eat, or null (not hungry, no money, no open tavern)
+  function mealSpot(st, rooms, m, c, hour) {
+    if (c.child || c.guest || c.phase === 'leaving' || asleepTime(hour) || fedOf(c) >= HUNGRY_AT || (c.money || 0) < MEAL_PRICE) return null;
+    const fl = st.floors[0], w = st.w, j = JOBS.tavernbar; if (hour < j.from || hour >= j.to) return null;
+    const staffed = new Set(st.citizens.filter((o) => o.job != null && !o.child).map((o) => o.job));
+    let best = null, bestD = Infinity;
+    for (const bar of jobBlocks(st, rooms)) {
+      if (!staffed.has(bar) || fl.cells[bar].kind !== 'tavernbar') continue;
+      const r = m.roomAt.get(bar), bx = bar % w, by = Math.floor(bar / w);
+      for (const [x, y] of rooms[r].cells) {
+        const k = y * w + x, d = Math.max(Math.abs(x - bx), Math.abs(y - by));
+        if (d > 0 && d < bestD && Wd.standable(st, k) && mayEnter(st, rooms, m, c, k)) { best = k; bestD = d; }
+      }
+    }
+    return best;
+  }
+  function eatMeal(st, c) { c.fed = 100; c.money -= MEAL_PRICE; st.colony.money += MEAL_PRICE; st.colony.meals = (st.colony.meals || 0) + 1; c.state = 'eating'; c.goal = null; c.path = []; c.wait = 2; }
   // where the worker stands during the shift (beside the block, in its room), or null when it is not his time
   function shiftSpot(st, rooms, m, c, hour) {
-    if (c.job == null || c.child || c.guest || c.phase === 'leaving' || asleepTime(hour) || c.state === 'asleep') return null;
+    if (c.job == null || c.child || c.guest || c.phase === 'leaving' || asleepTime(hour) || c.state === 'asleep' || fedOf(c) <= 0) return null; // (too hungry to work)
     const cell = st.floors[0].cells[c.job], j = cell && JOBS[cell.kind]; if (!j || hour < j.from || hour >= j.to) return null;
     const r = m.roomAt.get(c.job), w = st.w, x = c.job % w, y = Math.floor(c.job / w);
     for (const [dx, dy] of [[0, 1], [1, 0], [-1, 0], [0, -1]]) { const k = (y + dy) * w + x + dx; if (m.roomAt.get(k) === r && Wd.standable(st, k)) return k; }
@@ -234,9 +255,12 @@
         if (c.x !== Math.round(c.x) || c.y !== Math.round(c.y)) p.unshift(here);
         c.path = p; c.state = 'walking';
       } else {
+        if (c.state === 'eating' && c.wait > 0) { c.wait -= dt; return; }
+        const meal = mealSpot(st, rooms, m, c, hour);
+        if (meal != null) { if (here === meal) { eatMeal(st, c); return; } c.goal = meal; return; }
         const sp = shiftSpot(st, rooms, m, c, hour);
         if (sp != null) { if (here === sp) { c.state = 'working'; c.x = Math.round(c.x); c.y = Math.round(c.y); return; } c.goal = sp; return; }
-        if (c.state === 'working') { c.state = 'up'; c.wait = 0.5; }
+        if (c.state === 'working' || c.state === 'eating') { c.state = 'up'; c.wait = 0.5; }
         c.wait -= dt;
         if (c.wait > 0) return;
         const home = anchor(st, rooms, c), far = (k) => home == null ? 0 : Math.max(Math.abs(k % w - home % w), Math.abs(Math.floor(k / w) - Math.floor(home / w)));
@@ -290,6 +314,6 @@
     st.guests = st.guests.filter((g) => !g.gone);
   }
 
-  const api = { JOBS, WAGE, assignJobs, FRIEND_MIN, FAR_HOME, assignFriends, HOUSE_MAX, houseInfo, SLEEP_FROM, SLEEP_TO, NAMES, people, asleepTime, sleeping: (c) => c.state === 'asleep' || c.state === 'camping', beds, bedKinds, assign, assignInns, bedOf, besideBed, random, update, mayEnter, map, reach, passable };
+  const api = { MEAL_PRICE, HUNGRY_AT, fedOf, JOBS, WAGE, assignJobs, FRIEND_MIN, FAR_HOME, assignFriends, HOUSE_MAX, houseInfo, SLEEP_FROM, SLEEP_TO, NAMES, people, asleepTime, sleeping: (c) => c.state === 'asleep' || c.state === 'camping', beds, bedKinds, assign, assignInns, bedOf, besideBed, random, update, mayEnter, map, reach, passable };
   if (typeof module !== 'undefined') module.exports = api; else root.Citizens = api;
 })(typeof window !== 'undefined' ? window : globalThis);
