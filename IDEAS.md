@@ -34,4 +34,5 @@ Erst gründlich durchdenken, nicht in einem Zug bauen.
 - **Bürger zahlen selbst:** Was Bewohner kaufen, bezahlen sie aus ihrem eigenen Geld bzw. dem Haushaltsgeld.
 - **Wer bezahlt das Bauen:** Das Bauen kommt aus den Stadtfunds, zumindest Upgrades der Stufe 1. Mehr als Basic-Möbel kommen wohl aus den Hausfunds. Offen: wo genau die Grenze liegt (heute bezahlt das Bauen niemand, der builder nutzt nur Material).
 - **Jährliche Steuerrückzahlung:** Nur wenn der Spieler es will und die Kolonie gut gewirtschaftet hat. Offen, wie weit das Spiel ins Management gehen soll.
+- **Essen aus Truhen:** Heute ist das Essen aus einer Truhe gratis und jede Truhe offen für alle. Offen: Wem gehört der Vorrat (Haus oder Stadt), und was kostet ein Essen aus dem Stadtlager?
 - **Offen:** Wie hoch Löhne, Preise und Baukosten im Verhältnis stehen, damit weder die Stadtkasse noch die Haushalte leerlaufen oder überquellen.

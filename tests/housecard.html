@@ -25,6 +25,10 @@ f.onload = () => setTimeout(async () => { const out = []; try {
   // the builder takes the bed (he is first in line), so he lives there
   st.builder.sleeps = true; g.refresh(); w.Citizens.assign(st, g.rooms); g.refresh(); tap(5, 4);
   out.push('builderLives=' + /House of your builder/.test(card()) + ' ' + (card().match(/Lives here[^.]*\./) || [''])[0]);
+  // a chest says what it holds; a farm in the open and a kitchen show their job
+  w.Stock.put(st, at(5, 2), 'grain', 3); g.refresh(); tap(5, 2); out.push('chestCard=' + card().includes('Holds grain 3 (3 of 20)'));
+  put(8, 8, { t: 'item', kind: 'farm' }); g.refresh(); tap(8, 8); out.push('farmCard=' + card().includes('Farmer (7:00-17:00): nobody yet') + ' farmNeedsNothingElse=' + /Waits for an adult|Stores in the nearest chest/.test(card()));
+  put(4, 2, { t: 'item', kind: 'kitchen' }); g.refresh(); tap(4, 2); out.push('kitchenCard=' + card().includes('Cook (9:00-19:00)') + ' needsStove=' + /Needs a stove in the same room/.test(card()));
   // take the block away: the bed says so
   fl.cells[at(5, 4)] = null; fl.plan[at(5, 4)] = null; g.refresh(); tap(1, 2); out.push('noBlockHint=' + /House block/.test(card()));
   document.getElementById('out').textContent = 'HOUSECARD ' + out.join(' ');

@@ -1,0 +1,46 @@
+// STOCK (pure logic): goods lie in CHESTS. st.stock = { chestTile: { grain: n, meals: n } }. A chest holds CAP goods in all. Producers and eaters use
+// the NEAREST chest within RANGE tiles (goods carried over that short way are not walked yet: they are put in and taken out on the spot).
+(function (root) {
+  const CAP = 20, RANGE = 30;
+  const lists = new WeakMap(); // rooms (they are found anew whenever something is built) -> the built chests
+
+  function chests(st, rooms) {
+    if (lists.has(rooms)) return lists.get(rooms);
+    const fl = st.floors[0], out = [];
+    for (const key of Object.keys(fl.cells)) { const i = +key, c = fl.cells[i]; if (c && c.t === 'item' && c.kind === 'chest' && fl.plan[i]) out.push(i); }
+    lists.set(rooms, out);
+    return out;
+  }
+  const contents = (st, i) => (st.stock && st.stock[i]) || {};
+  const total = (st, i) => Object.values(contents(st, i)).reduce((n, v) => n + v, 0);
+  const dist = (st, a, b) => Math.max(Math.abs(a % st.w - b % st.w), Math.abs(Math.floor(a / st.w) - Math.floor(b / st.w)));
+
+  // the nearest chest within range for which ok(chest) holds
+  function nearest(st, rooms, from, ok, range) {
+    let best = null, bestD = (range == null ? RANGE : range) + 1;
+    for (const k of chests(st, rooms)) { const d = dist(st, from, k); if (d < bestD && ok(k)) { best = k; bestD = d; } }
+    return best;
+  }
+  function put(st, chest, good, n) { // as many as fit; returns how many went in
+    const add = Math.max(0, Math.min(n, CAP - total(st, chest)));
+    if (add) { st.stock = st.stock || {}; const s = st.stock[chest] = st.stock[chest] || {}; s[good] = (s[good] || 0) + add; }
+    return add;
+  }
+  function remove(st, chest, good, n) { // as many as there are; returns how many came out
+    const s = contents(st, chest), got = Math.min(n, s[good] || 0);
+    if (got) { s[good] -= got; if (!s[good]) delete s[good]; }
+    return got;
+  }
+  function deposit(st, rooms, from, good, n) { // into the nearest chest with room; returns { n, chest }
+    const chest = nearest(st, rooms, from, (k) => total(st, k) < CAP);
+    return chest == null ? { n: 0, chest: null } : { n: put(st, chest, good, n), chest };
+  }
+  function take(st, rooms, from, good, n) { // out of the nearest chest that has some; returns { n, chest }
+    const chest = nearest(st, rooms, from, (k) => (contents(st, k)[good] || 0) > 0);
+    return chest == null ? { n: 0, chest: null } : { n: remove(st, chest, good, n), chest };
+  }
+  const text = (st, tiles) => { const sum = {}; for (const k of tiles) for (const [g, n] of Object.entries(contents(st, k))) sum[g] = (sum[g] || 0) + n; return Object.entries(sum).map(([g, n]) => g + ' ' + n).join(', '); };
+
+  const api = { CAP, RANGE, chests, contents, total, nearest, put, remove, deposit, take, text, dist };
+  if (typeof module !== 'undefined') module.exports = api; else root.Stock = api;
+})(typeof window !== 'undefined' ? window : globalThis);

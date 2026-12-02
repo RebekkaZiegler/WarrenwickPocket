@@ -7,7 +7,7 @@
   // the build menu: HOUSE (walls, windows, doors) and FURNITURE with its groups; Delete, Demolish and Zone are always there
   const HOUSE = [['wall', 'Wall'], ['window', 'Window'], ['door', 'Door'], ['bridge', 'Bridge']];
   const FURNITURE_MENU = [
-    ['Blocks', [['house', 'House'], ['townhall', 'Town Hall'], ['tavernbar', 'Tavern bar']]],
+    ['Blocks', [['house', 'House'], ['farm', 'Farm'], ['kitchen', 'Kitchen'], ['townhall', 'Town Hall'], ['tavernbar', 'Tavern bar']]],
     ['Bed & Bath', [['bed', 'Bed'], ['nightstand', 'Nightstand'], ['wardrobe', 'Wardrobe'], ['tub', 'Bathtub']]],
     ['Seating', [['table', 'Table'], ['chair', 'Chair'], ['stool', 'Stool'], ['bench', 'Bench'], ['armchair', 'Armchair']]],
     ['Kitchen', [['stove', 'Stove'], ['counter', 'Counter'], ['sink', 'Sink'], ['barrel', 'Barrel']]],
@@ -18,6 +18,8 @@
   // what every block needs (shown under the build menu while the Blocks group is open)
   const BLOCK_RULES = [
     ['House', 'makes the rooms joined by doors a home. Needs a closed room with a door. One per house. Residents = beds in the house, at most ' + Citizens.HOUSE_MAX + '. Chests in the house add storage.'],
+    ['Farm', 'stands in the open, not in a room. A farmer works there 7-17 and grows grain into the nearest chest (within 30 tiles).'],
+    ['Kitchen', 'needs a closed room with a door and a stove in the same room. A cook works there 9-19: grain from a chest becomes meals in a chest.'],
     ['Town Hall', 'needs a closed room with a door. 3 settlers come with it, more can be invited here. Whoever has no bed sleeps on its floor.'],
     ['Tavern bar', 'needs a closed room with a door. Beds in a public room of the same building are guest beds.'],
   ];
@@ -635,8 +637,15 @@
         title = !names.length ? 'Empty house' : fams.size === 1 && !h.residents.includes(st.builder) ? 'House ' + [...fams][0] : 'House of ' + names[0] + (names.length > 1 ? ' and ' + (names.length - 1) + (names.length > 2 ? ' others' : ' other') : '');
         lines.push(names.length ? 'Lives here (' + names.length + ' of ' + Math.min(h.beds, Citizens.HOUSE_MAX) + ' beds): ' + names.join(', ') + '.' : 'Nobody lives here yet.');
         lines.push('Beds: ' + h.beds + (h.beds > Citizens.HOUSE_MAX ? ' (only ' + Citizens.HOUSE_MAX + ' count: a house has at most ' + Citizens.HOUSE_MAX + ' residents)' : '') + '. Rooms: ' + h.kinds.join(', ') + '.');
-        lines.push('Chests: ' + h.chests + '. Household money: ' + h.money + '.');
+        lines.push('Chests: ' + h.chests + (h.stock ? ' (' + h.stock + ')' : '') + '. Household money: ' + h.money + '.');
       }
+    }
+    if (c && c.kind === 'chest') lines.push('Holds ' + (Stock.text(st, [i]) || 'nothing') + ' (' + Stock.total(st, i) + ' of ' + Stock.CAP + ').');
+    if (c && p && Citizens.JOBS[c.kind]) {
+      const j = Citizens.JOBS[c.kind], worker = people().find((q) => q.job === i), r0 = roomOf(x, y);
+      lines.push(capital(j.name) + ' (' + j.from + ':00-' + j.to + ':00): ' + (worker ? worker.name : 'nobody yet') + '.');
+      if (!worker) lines.push(j.outdoor ? (r0 ? 'A farm has to stand in the open, not in a room.' : 'Waits for an adult without a job.') : !r0 || r0.needsDoor ? 'Needs a closed room with a door.' : j.needs && !r0.items[j.needs] ? 'Needs a ' + j.needs + ' in the same room.' : 'Waits for an adult without a job.');
+      if (c.kind === 'farm' || c.kind === 'kitchen') lines.push(Stock.nearest(st, rooms, i, () => true) == null ? 'No chest within ' + Stock.RANGE + ' tiles: nothing is stored.' : 'Stores in the nearest chest.');
     }
     if (!thing) { const t = st.land.tree[i]; if (t) lines.push((st.chop[i] ? 'Marked for felling. ' : '') + 'Gives ' + World.WOOD[t] + ' wood (use Demolish to fell it).'); }
     const rm = roomOf(x, y); if (rm) lines.push(roomText(rm)); else if (!thing) lines.push('In the ' + World.BIOMES[st.land.biome[i]] + '.');

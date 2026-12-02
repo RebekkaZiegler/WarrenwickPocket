@@ -7,7 +7,7 @@
 // nightstand wardrobe tub stool bench armchair counter sink barrel chest candle fireplace vase clock builder.
 (function (root) {
   const theme = { name: 'default', sprites: {} };
-  const IDS = ['floor', 'grass', 'wall', 'wall_low', 'window', 'window_low', 'door', 'bed', 'chair', 'table', 'stove', 'bookshelf', 'plant', 'rug', 'lamp', 'house', 'townhall', 'tavernbar', 'nightstand', 'wardrobe', 'tub', 'stool', 'bench', 'armchair', 'counter', 'sink', 'barrel', 'chest', 'candle', 'fireplace', 'vase', 'clock', 'builder'];
+  const IDS = ['floor', 'grass', 'wall', 'wall_low', 'window', 'window_low', 'door', 'bed', 'chair', 'table', 'stove', 'bookshelf', 'plant', 'rug', 'lamp', 'house', 'farm', 'kitchen', 'townhall', 'tavernbar', 'nightstand', 'wardrobe', 'tub', 'stool', 'bench', 'armchair', 'counter', 'sink', 'barrel', 'chest', 'candle', 'fireplace', 'vase', 'clock', 'builder'];
   const TILE = 16;           // pixels of the default art per tile
   const WALL_PX = 14;        // a tall wall is this many pixels higher than its tile
   const LOW_PX = 4;          // the low (cutaway) wall
@@ -318,6 +318,17 @@
   };
   // the two work blocks: the desk of the Town Hall (map, papers, a banner) and the bar of a tavern (counter with a tap and mugs)
   Object.assign(MORE, {
+    farm: () => outline(mk(16, 26, (r) => { // a plot of wheat with a scarecrow
+      r(0, 17, 16, 8, '#6a4624'); r(0, 17, 16, 1, '#8a5e30'); for (const y of [19, 22]) r(0, y, 16, 1, '#4a301a');
+      for (let x = 1; x < 16; x += 3) { r(x, 12, 1, 9, '#c9a24a'); r(x - 1, 10, 3, 3, '#e8c25a'); r(x, 9, 1, 2, '#f2d878'); }
+      r(7, 2, 2, 17, WOOD.d); r(3, 7, 10, 2, WOOD.m); r(6, 0, 4, 4, '#e8c8a0'); r(5, 0, 6, 1, '#b8502e'); r(7, 1, 1, 1, '#23140e'); r(9, 1, 1, 1, '#23140e'); r(2, 8, 2, 4, '#4f86d6'); r(12, 8, 2, 4, '#4f86d6');
+    }), OL),
+    kitchen: () => outline(mk(16, 24, (r) => { // a cook's table with a pot on the fire, a loaf and a ladle
+      r(1, 13, 14, 3, WOOD.l); r(1, 13, 14, 1, WOOD.h); r(2, 16, 12, 7, WOOD.m); r(2, 16, 1, 7, WOOD.l); r(13, 16, 1, 7, WOOD.d); r(2, 22, 12, 1, WOOD.d);
+      r(3, 6, 7, 7, '#3c4048'); r(2, 7, 9, 2, '#5c6068'); r(3, 6, 7, 1, '#8a8f98'); r(4, 8, 5, 1, '#c97a3a'); r(5, 3, 1, 3, '#e8e4dc'); r(8, 2, 1, 4, '#e8e4dc'); // pot and steam
+      r(11, 9, 4, 4, '#d99a4a'); r(11, 9, 4, 1, '#f0c070'); r(12, 10, 2, 1, '#b87a2e');                                                                         // a loaf
+      r(1, 10, 1, 3, WOOD.d); r(0, 9, 3, 1, WOOD.d);                                                                                                          // ladle
+    }), OL),
     house: () => outline(mk(16, 26, (r) => { // a signpost with a little house on its plaque
       r(7, 9, 2, 15, WOOD.d); r(7, 9, 1, 15, WOOD.m); r(4, 23, 8, 2, WOOD.d); r(4, 23, 8, 1, WOOD.m);
       r(1, 1, 14, 10, WOOD.m); r(1, 1, 14, 1, WOOD.h); r(1, 10, 14, 1, WOOD.d); r(2, 2, 1, 7, WOOD.l);

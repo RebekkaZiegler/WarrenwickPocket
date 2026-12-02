@@ -15,7 +15,7 @@ f.onload = () => setTimeout(() => { try {
   d(0, 9, { t: 'door' }); d(4, 6, { t: 'door' }); d(-3, 5, { t: 'door' }); d(7, 9, { t: 'door' });
   for (const x of [-1, 2, 6, 9]) d(x, 2, { t: 'window' });
   d(-2, 4, it('bed')); d(-1, 3, it('nightstand')); d(0, 3, it('wardrobe')); d(3, 3, it('fireplace')); d(1, 6, it('table')); d(0, 6, it('chair')); d(2, 6, it('chair')); d(1, 7, it('rug')); d(-2, 8, it('plant')); d(3, 8, it('chest'));
-  d(5, 3, it('stove')); d(6, 3, it('counter')); d(7, 3, it('sink')); d(8, 3, it('barrel')); d(10, 3, it('bookshelf')); d(7, 6, it('townhall')); d(10, 5, it('armchair')); d(9, 6, it('lamp')); d(6, 8, it('bench')); d(10, 8, it('vase')); d(5, 8, it('clock')); d(9, 8, it('tavernbar'));
+  d(5, 3, it('stove')); d(6, 3, it('counter')); d(7, 3, it('sink')); d(8, 3, it('barrel')); d(10, 3, it('bookshelf')); d(7, 6, it('townhall')); d(10, 5, it('armchair')); d(9, 6, it('lamp')); d(6, 8, it('bench')); d(10, 8, it('vase')); d(14, 6, it('farm')); d(10, 6, it('kitchen')); d(15, 6, it('farm')); d(5, 8, it('clock')); d(9, 8, it('tavernbar'));
   B.build(st); for (let i = 0; i < 60 && B.pending(st).length; i++) g.advance(20);
   g.lookAt(sx + 4, sy + 7); g.live(2);
   st.builder.x = sx + 3; st.builder.y = sy + 11;
