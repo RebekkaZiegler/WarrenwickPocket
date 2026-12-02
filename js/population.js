@@ -298,11 +298,12 @@
   }
 
   // -------------------------------------------------------------- wages (household money comes from a job)
-  const WAGE_HOUR = 21, MONEY_FOR_CHILD = 100; // a household with this much money has no worries about a child
+  const MONEY_FOR_CHILD = 100; // a household with this much money has no worries about a child
+  // every full hour the colony pays those who ARE WORKING right now (the wage is for work done, not for a job)
   function payWages(st, say) {
     const col = init(st);
     for (const c of st.citizens) {
-      if (c.job == null || c.child) continue;
+      if (c.job == null || c.child || c.state !== 'working') continue;
       if (col.money < C.WAGE) { say(c.name + ' got no wage today: the colony has no money.'); continue; }
       col.money -= C.WAGE; col.wages = (col.wages || 0) + C.WAGE; c.money = (c.money || 0) + C.WAGE;
     }
@@ -313,7 +314,7 @@
   function everyHour(st, rooms, h, say) {
     growUp(st, say);
     friendships(st, rooms);
-    if (h === WAGE_HOUR) payWages(st, say);
+    payWages(st, say);
     if (h === BIRTH_HOUR) births(st, rooms, say);
     if (h === PLAN_HOUR) planGuests(st, rooms);
     if (h === MOVE_OUT_HOUR) moveOut(st, rooms, say);
@@ -340,6 +341,6 @@
   // the clock was set by hand (slider): the colony's time follows to the same time of day, without hours passing
   function setClock(st, hour) { init(st); st.time = Math.floor(st.time / 24) * 24 + hour; }
 
-  const api = { payWages, householdMoney, MONEY_FOR_CHILD, WAGE_HOUR, birthChance, houseHappiness, START_MONEY, PRICE_BASE, GROUP, DELAY_HOURS, START_SETTLERS, ROOM_PRICE, CHILD_HOURS, PARTNER_AT, init, person, townHall, taverns, price, onTheWay, whyNotInvite, invite, whyNotRecruit, recruit, freeHomeBeds, freeRooms, homeless, newGuest, related, friendships, pairUp, births, growUp, moveOut, guestHour, planGuests, everyHour, update, setClock };
+  const api = { payWages, householdMoney, MONEY_FOR_CHILD, birthChance, houseHappiness, START_MONEY, PRICE_BASE, GROUP, DELAY_HOURS, START_SETTLERS, ROOM_PRICE, CHILD_HOURS, PARTNER_AT, init, person, townHall, taverns, price, onTheWay, whyNotInvite, invite, whyNotRecruit, recruit, freeHomeBeds, freeRooms, homeless, newGuest, related, friendships, pairUp, births, growUp, moveOut, guestHour, planGuests, everyHour, update, setClock };
   if (typeof module !== 'undefined') module.exports = api; else root.Population = api;
 })(typeof window !== 'undefined' ? window : globalThis);

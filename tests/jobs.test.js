@@ -38,10 +38,11 @@ const run = (st, rooms, from, hours) => { let hour = from; for (let n = 0; n < h
   const { st, a, b, rooms } = world('townhall');
   C.update(st, rooms(), 0.05, 12);
   const w = [a, b].find((c) => c.job != null), start = st.colony.money;
-  P.payWages(st, () => {});
-  assert.strictEqual(w.money, C.WAGE); assert.strictEqual(st.colony.money, start - C.WAGE);
+  P.payWages(st, () => {}); assert.strictEqual(w.money, 0, 'not at work (' + w.state + '): no wage');
+  w.state = 'working'; P.payWages(st, () => {});
+  assert.strictEqual(w.money, C.WAGE); assert.strictEqual(st.colony.money, start - C.WAGE, 'one hour of work, one hour of wage');
   const other = [a, b].find((c) => c !== w); assert.strictEqual(other.money, 0, 'only the worker is paid');
-  st.colony.money = 5; const said = []; P.payWages(st, (t) => said.push(t));
+  st.colony.money = 1; const said = []; P.payWages(st, (t) => said.push(t));
   assert.strictEqual(w.money, C.WAGE, 'nothing without money'); assert.ok(said.length === 1 && /no wage/.test(said[0]));
   const info = C.houseInfo(st, rooms(), at(7, 5));
   assert.strictEqual(info.money, C.WAGE, 'the house card adds up the purses of the house');

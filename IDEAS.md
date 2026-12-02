@@ -30,7 +30,7 @@
 Erst gründlich durchdenken, nicht in einem Zug bauen.
 
 - **Lohn:** Vorerst für alle gleich (20 pro Tag, Platzhalter). Pro Beruf verschieden kommt erst mit dem Balancing.
-- **Lohn nur für Arbeit:** Verdient wird nur so viel, wie gearbeitet wird. Wer untätig herumsteht, bekommt weniger oder gar nichts. Heute wird noch pauschal um 21 Uhr gezahlt.
+- **Lohn nur für Arbeit:** Verdient wird nur so viel, wie gearbeitet wird. Heute zählt jede Stunde am Block als Arbeit (2 pro Stunde, Platzhalter); wer nicht am Arbeitsplatz ist, bekommt nichts. Offen: wer am Block untätig herumsteht, weil es nichts zu tun gibt (keine Gäste), soll weniger oder nichts bekommen - dafür braucht es echte Arbeit am Block.
 - **Bürger zahlen selbst:** Was Bewohner kaufen, bezahlen sie aus ihrem eigenen Geld bzw. dem Haushaltsgeld.
 - **Wer bezahlt das Bauen:** Das Bauen kommt aus den Stadtfunds, zumindest Upgrades der Stufe 1. Mehr als Basic-Möbel kommen wohl aus den Hausfunds. Offen: wo genau die Grenze liegt (heute bezahlt das Bauen niemand, der builder nutzt nur Material).
 - **Jährliche Steuerrückzahlung:** Nur wenn der Spieler es will und die Kolonie gut gewirtschaftet hat. Offen, wie weit das Spiel ins Management gehen soll.

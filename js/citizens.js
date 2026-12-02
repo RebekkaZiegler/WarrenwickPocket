@@ -15,7 +15,7 @@
   // JOBS: a work block in a closed room with a door has one place for a worker. An adult without a job takes a free one; during the
   // shift the worker stands beside the block; the colony pays a wage at the end of the day (population.js), which goes into the purse of the worker.
   const JOBS = { tavernbar: { name: 'innkeeper', from: 10, to: 21 }, townhall: { name: 'town clerk', from: 7, to: 17 } };
-  const WAGE = 20;
+  const WAGE = 2;                    // money per hour of work (only while he is "working" at his block: whoever is not at work earns nothing)
   const HOUSE_MAX = 8;               // a house has at most this many residents (and never more than it has beds)
   const SPEED = 2.5;                 // tiles per second
   const NAMES = ['Ada', 'Bram', 'Cleo', 'Doran', 'Elin', 'Fenn', 'Greta', 'Holt', 'Isa', 'Joris', 'Kaja', 'Lorin', 'Mira', 'Nils', 'Odile', 'Piet', 'Runa', 'Silas', 'Tove', 'Wim'];
