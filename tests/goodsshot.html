@@ -1,0 +1,12 @@
+<!DOCTYPE html><html><body style="margin:0"><iframe id="f" style="width:390px;height:760px;border:0"></iframe>
+<script>
+// a picture: the needs numbers at the left, the card of a tree, the Craft group (open with #craft)
+const KEY = 'warrenwick-pocket-v7'; localStorage.removeItem(KEY);
+const f = document.getElementById('f');
+f.onload = () => setTimeout(() => { const w = f.contentWindow, g = w.__game, B = w.Builder, st = g.st, W = w.World.W, doc = w.document;
+  g.setPlaying(false); g.setHour(12); const SX = w.World.START.x, SY = w.World.START.y; g.lookAt(SX, SY); g.advance(0);
+  for (let k = 0; k < 4; k++) B.draw(st, 0, SX + k, SY + 1, { t: 'wall' }); B.draw(st, 0, SX + 5, SY + 1, { t: 'door' }); B.draw(st, 0, SX + 2, SY + 3, { t: 'item', kind: 'sawmill' }); B.draw(st, 0, SX + 3, SY + 3, { t: 'item', kind: 'bed' }); B.build(st); g.advance(2);
+  if (location.hash === '#craft') { doc.querySelectorAll('.tabbtn')[1].click(); [...doc.querySelectorAll('.groupbtn')].find((b) => b.textContent === 'Craft').click(); }
+  doc.title = 'done'; }, 600);
+f.src = '../index.html';
+</script></body></html>

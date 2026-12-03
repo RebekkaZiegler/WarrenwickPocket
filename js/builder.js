@@ -22,7 +22,10 @@
     counter: { wood: 2, stone: 1 }, sink: { wood: 2, stone: 1, iron: 1 }, barrel: { wood: 2, iron: 1 }, chest: { wood: 2, iron: 1 },
     house: { wood: 3 }, farm: { wood: 3 }, kitchen: { wood: 3, iron: 1 }, townhall: { wood: 5 }, tavernbar: { wood: 4, iron: 1 },
     candle: { wax: 1, iron: 1 }, fireplace: { stone: 4 }, vase: { clay: 2 }, clock: { wood: 3, iron: 1, glass: 1 },
+    sawmill: { log: 4 }, glassblower: { wood: 3, stone: 2 }, smeltery: { stone: 6 }, weaver: { wood: 4 }, // (the work blocks where the player crafts; the sawmill is built of logs, so the first planks can be made)
   };
+  // GOODS: "wood" is planks. Trees give LOGS; they go to the player's bag (st.me.inv), the sawmill turns them into planks. With st.strict the builder
+  // only builds what he has the materials for (the game sets it; plain logic tests build for free): they come from the player (js/goods.js).
   const materialsOf = (c) => MATERIALS[c.t === 'item' ? c.kind : c.t] || {};
   const copy = (c) => c ? { t: c.t, kind: c.kind } : null;
 
@@ -160,8 +163,8 @@
     return -1;
   }
   function fell(st, i) {
-    const inv = st.builder.inv || (st.builder.inv = {}), wood = Wd.WOOD[Wd.treeAt(st, i)];
-    if (wood) inv.wood = (inv.wood || 0) + wood;
+    const me = st.me || (st.me = { inv: {} }), logs = Wd.WOOD[Wd.treeAt(st, i)];
+    if (logs) { me.inv = me.inv || {}; me.inv.log = (me.inv.log || 0) + logs; }
     Wd.treeAt(st, i); st.land.tree[i] = 0; st.felled[i] = 1; delete st.chop[i];
     st.events.push({ f: 0, i, cell: null, felled: true });
   }
@@ -247,7 +250,30 @@
   }
 
   // the jobs he could do now: a moved thing is set down only after it was taken away at its old place
-  const open = (st) => pending(st).filter((p) => { const fl = st.floors[p.f], wait = (fl.after || {})[p.i]; return wait == null || !fl.cells[wait]; });
+  const waitsFor = (st, p) => { const fl = st.floors[p.f], wait = (fl.after || {})[p.i]; return wait != null && fl.cells[wait]; };
+  const open = (st) => pending(st).filter((p) => !waitsFor(st, p));
+
+  // does he carry what this job costs? (only a job that BUILDS costs something; tearing down and felling are free)
+  function affordable(st, job) {
+    if (!st.strict || job.chop) return true;
+    const p = st.floors[job.f].plan[job.i];
+    if (!p) return true;
+    const inv = st.builder.inv || {};
+    return Object.entries(materialsOf(p)).every(([m, n]) => (inv[m] || 0) >= n);
+  }
+  // what the open building jobs lack (good -> how many): costs, less what he carries and what the tearing down in the queue gives back
+  function lacking(st) {
+    const need = {}, inv = st.builder.inv || {};
+    for (const job of pending(st)) {
+      if (job.chop) continue;
+      const fl = st.floors[job.f], p = fl.plan[job.i], c = fl.cells[job.i];
+      if (p) for (const [m, n] of Object.entries(materialsOf(p))) need[m] = (need[m] || 0) + n;
+      if (c) for (const [m, n] of Object.entries(materialsOf(c))) need[m] = (need[m] || 0) - n;
+    }
+    const out = {};
+    for (const [m, n] of Object.entries(need)) { const short = n - (inv[m] || 0); if (short > 0) out[m] = short; }
+    return out;
+  }
 
   // the next job: the one with the shortest WAY. {job, f, spot, path} or null if none can be reached
   function plan(st, jobs, here) {
@@ -319,7 +345,8 @@
   // the builder works dt seconds; returns the job he is on (or null). st.stuck = how many jobs are left that he cannot get to
   function step(st, dt) {
     const b = st.builder, w = st.w;
-    const jobs = open(st);
+    const all = open(st), jobs = st.strict ? all.filter((j) => affordable(st, j)) : all;
+    st.unaffordable = all.length - jobs.length; // (jobs that wait for material)
     if (!jobs.length) { b.timer = 0; b.aim = null; b.path = []; st.work = null; st.stuck = 0; return null; }
     const here = Math.round(b.y) * w + Math.round(b.x);
     if (Wd.blocked(st, here, null, b.f)) { const k = stepOut(st, b.f, here); b.x = k % w; b.y = Math.floor(k / w); b.aim = null; b.path = []; return null; }
@@ -394,6 +421,6 @@
     delete s.packed; s.events = []; s.work = null; s.builder.aim = null; s.builder.path = [];
     return s;
   }
-  const api = { FELL_TIME, pack, unpack, MATERIALS, movable, canMove, move, drafts, build, demolish, footprint, occupant, canPlace, newState, draw, pending, step, workTime, BUILD_TIME, FURNITURE_TIME };
+  const api = { FELL_TIME, fell, lacking, affordable, materialsOf, pack, unpack, MATERIALS, movable, canMove, move, drafts, build, demolish, footprint, occupant, canPlace, newState, draw, pending, step, workTime, BUILD_TIME, FURNITURE_TIME };
   if (typeof module !== 'undefined') module.exports = api; else root.Builder = api;
 })(typeof window !== 'undefined' ? window : globalThis);

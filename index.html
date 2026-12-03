@@ -16,6 +16,7 @@
   #info { font-size: 12px; white-space: pre-line; height: 3.1em; flex: none; overflow-y: auto; padding: 0 8px 4px; color: #cfe3d0; touch-action: pan-y; }
   #view { flex: 1; min-height: 0; position: relative; display: flex; }
   #c { flex: 1; width: 100%; min-height: 0; touch-action: none; }
+  #needs { position: absolute; left: 6px; top: 6px; z-index: 3; display: flex; flex-direction: column; gap: 4px; } #needs button { display: flex; align-items: center; gap: 4px; padding: 1px 7px 1px 3px; font-size: 14px; } #needs canvas { image-rendering: pixelated; }
   #nav { position: absolute; right: 6px; top: 6px; display: flex; flex-direction: column; gap: 5px; } #nav button { width: 46px; padding: 6px 0; opacity: 0.88; font-size: 12.5px; } #nav button.on { opacity: 1; }
   #mapbox { position: absolute; left: 6px; right: 6px; top: 84px; z-index: 6; background: #24342a; border: 2px solid #cfe3d0; border-radius: 10px; padding: 8px; font-size: 12px; color: #cfe3d0; } #mapbox[hidden] { display: none; }
   #mapbox canvas { width: 100%; display: block; image-rendering: pixelated; touch-action: none; margin: 6px 0; }
@@ -61,7 +62,7 @@
   <div id="info"></div>
   <div id="panel" hidden></div>
   <div id="mapbox" hidden><div class="phead"><b>World map</b><button id="mapclose">Close</button></div><canvas id="mapc" width="512" height="384"></canvas><div>Tap a place to look there. White: what you see. Red: buildings. Yellow: your builder.</div></div>
-  <div id="view"><canvas id="c"></canvas><div id="nav"></div><div id="card" hidden></div></div>
+  <div id="view"><canvas id="c"></canvas><div id="needs"></div><div id="nav"></div><div id="card" hidden></div></div>
   <div id="tools"><div id="tabs"></div><div id="groups"></div><div id="items"></div><p id="blockinfo" hidden></p></div>
   <div id="orders"><button id="build">Build</button><button id="hall" disabled>Town Hall</button><span id="inv"></span></div>
 </div>
@@ -70,6 +71,7 @@
 <script src="js/rooms.js"></script>
 <script src="js/art.js"></script>
 <script src="js/builder.js"></script>
+<script src="js/goods.js"></script>
 <script src="js/stock.js"></script>
   <script src="js/citizens.js"></script>
 <script src="js/population.js"></script>

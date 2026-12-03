@@ -14,6 +14,7 @@
     ['Storage', [['bookshelf', 'Books'], ['chest', 'Chest']]],
     ['Light', [['lamp', 'Lamp'], ['candle', 'Candle'], ['fireplace', 'Fireplace']]],
     ['Decor', [['plant', 'Plant'], ['rug', 'Rug'], ['vase', 'Flowers'], ['clock', 'Clock']]],
+    ['Craft', [['sawmill', 'Sawmill'], ['glassblower', 'Glass'], ['smeltery', 'Smeltery'], ['weaver', 'Weaver']]],
   ];
   // what every block needs (shown under the build menu while the Blocks group is open)
   const BLOCK_RULES = [
@@ -23,6 +24,15 @@
     ['Town Hall', 'needs a closed room with a door. 3 settlers come with it, more can be invited here. Whoever has no bed sleeps on its floor.'],
     ['Tavern bar', 'needs a closed room with a door. Beds in a public room of the same building are guest beds.'],
   ];
+  // the crafting blocks: select a built one to craft at it (from your bag)
+  const CRAFT_RULES = [
+    ['Sawmill', 'built of 4 logs. Select it: 1 log makes 4 planks.'],
+    ['Glass', 'the glassblower: 1 sand makes 1 glass.'],
+    ['Smeltery', '1 iron ore makes 1 iron.'],
+    ['Weaver', '3 flax make 1 cloth.'],
+    ['Where from', 'select a tree (logs), mountain (stone), mountain peak (ore), sand, soil (clay) or grass (flax) and press the button. What the builder lacks shows as a number at the left: select it and press Add.'],
+  ];
+  const GROUP_INFO = { Blocks: BLOCK_RULES, Craft: CRAFT_RULES };
   const TOOLS = [
     ...HOUSE.map(([id, label]) => ({ id, label, cell: { t: id }, menu: 'house' })),
     ...FURNITURE_MENU.flatMap(([group, list]) => list.map(([id, label]) => ({ id, label, cell: { t: 'item', kind: id }, menu: group }))),
@@ -48,15 +58,17 @@
   const ctx = canvas.getContext('2d');
   let cs = 20, ox = 0, oy = 0, cw = 0, ch = 0, clock = 0;
 
+  // the builder builds only with materials (they come from the bag, or are added for free in creative mode, which is on until switched off)
+  function setup(s) { s.strict = true; if (s.creative === undefined) s.creative = true; s.mined = s.mined || {}; Goods.me(s); return s; }
   function freshGame() {
     const s = Builder.newState(W, H, 1); World.attach(s);
     s.builder.x = World.START.x - 5; s.builder.y = World.START.y - 6;
-    return s;
+    return setup(s);
   }
   function load() {
     try {
       const s = JSON.parse(localStorage.getItem(SAVE) || 'null');
-      if (s && s.w === W && s.h === H && s.floors.length === 1) { Builder.unpack(s); s.builder.inv = s.builder.inv || {}; return World.attach(s); }
+      if (s && s.w === W && s.h === H && s.floors.length === 1) { Builder.unpack(s); s.builder.inv = s.builder.inv || {}; return setup(World.attach(s)); }
     } catch (e) { /* no save */ }
     return null;
   }
@@ -543,12 +555,12 @@
     const lines = rooms.length > 3 ? [rooms.length + ' rooms. Click into one to see it.'] : rooms.map((rm) => rm.kind + (rm.zone === 'private' ? ' [private: residents only]' : rm.guestOk ? ' [public: guests welcome]' : ' [public, but guests cannot get in]') + (rm.needsDoor ? ' (needs a door)' : '') + ': doors ' + rm.doors + ', windows ' + rm.windows + ', decoration ' + rm.deco + (rm.lit ? ', lit at night' : ', dark at night') + ' = happiness ' + rm.happiness);
     const pend = Builder.pending(st).length, drawn = Builder.drafts(st).length;
     const bb = document.getElementById('build'); bb.textContent = 'Build' + (drawn ? ' (' + drawn + ')' : ''); bb.disabled = !drawn;
-    const inv = Object.entries(st.builder.inv || {}).map(([m, n]) => n + ' ' + m).join(', ');
+    const inv = Goods.list(st.builder.inv || {});
     document.getElementById('inv').textContent = 'Builder carries: ' + (inv || 'nothing');
     document.getElementById('hall').disabled = !Population.townHall(st, rooms);
     residentsText = residentsLine();
-    renderPanel(); renderCard();
-    document.getElementById('info').textContent = (clock < hintUntil ? hint + ' ' : '') + (residentsText ? residentsText + '\n' : '') + (pend ? (st.builder.resting ? 'The builder is resting for the night: ' + pend + (pend === 1 ? ' job waits' : ' jobs wait') + ' until 06:00. ' : st.stuck ? 'The builder cannot get to ' + st.stuck + (st.stuck === 1 ? ' job' : ' jobs') + ': is a door or a bridge missing? ' : 'Builder: ' + pend + ' jobs to go. ') : '') + (lines.length ? lines.join('\n') : (drawn ? 'This is only a draft - press Build.' : 'Choose Wall, draw walls around a space and press Build: a closed space is a room.'));
+    renderPanel(); renderCard(); renderNeeds();
+    document.getElementById('info').textContent = (clock < hintUntil ? hint + ' ' : '') + (residentsText ? residentsText + '\n' : '') + (pend ? (st.builder.resting ? 'The builder is resting for the night: ' + pend + (pend === 1 ? ' job waits' : ' jobs wait') + ' until 06:00. ' : st.stuck ? 'The builder cannot get to ' + st.stuck + (st.stuck === 1 ? ' job' : ' jobs') + ': is a door or a bridge missing? ' : st.unaffordable ? 'The builder waits for material (' + st.unaffordable + ' of ' + pend + ' jobs): select the numbers at the left and add it. ' : 'Builder: ' + pend + ' jobs to go. ') : '') + (lines.length ? lines.join('\n') : (drawn ? 'This is only a draft - press Build.' : 'Choose Wall, draw walls around a space and press Build: a closed space is a room.'));
   }
 
   // ------------------------------------------------------------------ input: draw with finger or mouse
@@ -604,8 +616,18 @@
   const roomText = (rm) => 'Room: ' + rm.kind + ' (' + (rm.zone === 'private' ? 'private: residents only' : rm.guestOk ? 'public: guests welcome' : 'public, but guests cannot get in') + ')' + (rm.needsDoor ? ', needs a door' : '') + '. Doors ' + rm.doors + ', windows ' + rm.windows + ', decoration ' + rm.deco + ', ' + (rm.lit ? 'lit at night' : 'dark at night') + ', happiness ' + rm.happiness + '.';
   function cardData() { // {title, lines}; null = nothing is selected (any more)
     if (!picked) return null;
+    if (picked.need) { // what the open orders lack of one good
+      const g = picked.need, short = Goods.needs(st)[g] || 0, have = Goods.have(st, g), low = Goods.name(g).toLowerCase();
+      if (!short) return null;
+      const carries = Goods.list(st.builder.inv || {});
+      return { title: Goods.name(g) + ' needed: ' + short, lines: ['The builder lacks ' + short + ' ' + low + ' for the orders (he carries ' + (carries || 'nothing') + ').', st.creative ? 'Creative mode: it is simply added.' : 'In your bag: ' + have + '.' + (have ? '' : ' ' + Goods.SOURCE[g]) ], buttons: [{ label: 'Add ' + (st.creative ? short : Math.min(short, have)), act: 'give', arg: g, off: !st.creative && !have }] };
+    }
+    if (picked.bag) {
+      const inv = Goods.list(Goods.me(st).inv);
+      return { title: 'Your bag', lines: [inv ? 'You carry: ' + inv + '.' : 'Empty. Select a tree, a mountain, sand, soil or grass and collect something.', st.creative ? 'Creative mode is on: what the builder lacks is simply added, your bag is not touched.' : 'Creative mode is off: what the builder lacks is taken from your bag.'], buttons: [{ label: 'Creative: ' + (st.creative ? 'on - switch off' : 'off - switch on'), act: 'creative' }] };
+    }
     if (picked.builder) {
-      const w = st.work, jobs = Builder.pending(st).length, inv = Object.entries(st.builder.inv || {}).map(([m, n]) => n + ' ' + m).join(', ');
+      const w = st.work, jobs = Builder.pending(st).length, inv = Goods.list(st.builder.inv || {});
       const b = st.builder, night = b.state === 'asleep' ? 'Asleep in bed.' : b.state === 'camping' ? 'Sleeping without a bed.' : 'Going to bed.';
       return { title: 'Your builder', lines: [b.bed != null ? 'Has a bed.' : 'Has no bed of their own: build one more bed in a house (a House block and a room with a door).', b.resting ? night : !jobs ? 'Nothing to do.' : st.stuck ? 'Cannot get to ' + st.stuck + ' of the jobs: is a door or a bridge missing?' : w ? (w.fell ? 'Felling a tree.' : w.erase ? 'Tearing something down.' : 'Building.') : 'On the way to the next job.', 'Jobs left: ' + jobs + '.', 'Carries: ' + (inv || 'nothing') + '.'] };
     }
@@ -626,7 +648,7 @@
     const thing = c || p; let title = thing ? labelOf(thing.kind || thing.t) : capital(World.describe(st, i));
     if (c && !p) lines.push('Marked: the builder will tear it down.');
     else if (thing && !c) lines.push(f.ordered[i] ? 'Ordered: the builder will build it.' : 'Only drawn: press Build.');
-    if (thing) lines.push('Material: ' + Object.entries(Builder.MATERIALS[thing.kind || thing.t] || {}).map(([m, n]) => n + ' ' + m).join(', ') + '.');
+    if (thing) lines.push('Material: ' + Goods.list(Builder.MATERIALS[thing.kind || thing.t] || {}) + '.');
     if (c && c.kind === 'bed') { const who = [st.builder, ...people()].find((o) => Citizens.bedOf(o) === i); lines.push(who ? 'Bed of ' + (who === st.builder ? 'your builder' : who.name) + '.' : 'Nobody sleeps in it yet.'); if (c && p) { const k = Citizens.bedKinds(st, rooms); if (!k.home.includes(i) && !k.inn.includes(i)) lines.push('Nobody can live here yet: the house needs a House block (and a room with a door). A house has at most ' + Citizens.HOUSE_MAX + ' residents.'); } }
     if (c && c.kind === 'house' && p) {
       const h = Citizens.houseInfo(st, rooms, i), names = (h ? h.residents : []).map((o) => o === st.builder ? 'your builder' : o.name);
@@ -648,10 +670,20 @@
       if (!worker) lines.push(j.outdoor ? (r0 ? 'A farm has to stand in the open, not in a room.' : 'Waits for an adult without a job.') : !r0 || r0.needsDoor ? 'Needs a closed room with a door.' : j.needs && !r0.items[j.needs] ? 'Needs a ' + j.needs + ' in the same room.' : 'Waits for an adult without a job.');
       if (c.kind === 'farm' || c.kind === 'kitchen') lines.push(Stock.nearest(st, rooms, i, () => true) == null ? 'No chest within ' + Stock.RANGE + ' tiles: nothing is stored.' : 'Stores in the nearest chest.');
     }
-    if (!thing) { const t = st.land.tree[i]; if (t) lines.push((st.chop[i] ? 'Marked for felling. ' : '') + 'Gives ' + World.WOOD[t] + ' wood (use Demolish to fell it).'); }
+    const buttons = [], h = !thing ? Goods.harvestInfo(st, i) : null;
+    if (!thing && st.land.tree[i]) lines.push((st.chop[i] ? 'Marked for felling. ' : '') + 'Fell it yourself (button), or mark it with Demolish for the builder.');
+    if (h && h.why) lines.push(h.why);
+    else if (h) { lines.push('Gives ' + h.n + ' ' + Goods.name(h.good).toLowerCase() + (DIGS_LEFT(h, i) || '') + '.'); buttons.push({ label: h.verb + ': ' + h.n + ' ' + Goods.name(h.good).toLowerCase(), act: 'collect' }); }
+    const station = c && !p ? null : c && Goods.STATIONS[c.kind];
+    if (station) for (const r of station.recipes) {
+      const n = Goods.canCraft(st, c.kind, r.id);
+      lines.push(Goods.list(r.from) + ' -> ' + Goods.list(r.to) + '. In your bag: ' + Goods.list(Object.fromEntries(Object.keys(r.from).map((g) => [g, Goods.have(st, g)]))) + '.');
+      buttons.push({ label: 'Craft 1', act: 'craft', arg: { s: c.kind, id: r.id, n: 1 }, off: n < 1 }, { label: 'Craft all' + (n ? ' (' + n + ')' : ''), act: 'craft', arg: { s: c.kind, id: r.id, n: 'all' }, off: n < 1 });
+    }
     const rm = roomOf(x, y); if (rm) lines.push(roomText(rm)); else if (!thing) lines.push('In the ' + World.BIOMES[st.land.biome[i]] + '.');
-    return { title, lines };
+    return { title, lines, buttons };
   }
+  const DIGS_LEFT = (h, i) => h.verb === 'Mine' ? ' (' + (3 - ((st.mined && st.mined[i]) || 0) - 1) + ' more after that)' : '';
   const capital = (t) => t.charAt(0).toUpperCase() + t.slice(1);
   let cardText = '';
   function renderCard() {
@@ -662,9 +694,32 @@
     cardText = text; box.textContent = '';
     const head = el(box, 'div', null, 'phead'); el(head, 'b', d.title); el(head, 'button', 'Close').onclick = unpick;
     for (const line of d.lines) el(box, 'p', line);
+    if (d.buttons && d.buttons.length) { const row = el(box, 'div', null, 'cardbtns'); for (const b of d.buttons) { const bt = el(row, 'button', b.label); bt.disabled = !!b.off; bt.style.margin = '3px 5px 2px 0'; bt.onclick = () => cardAct(b.act, b.arg); } }
+  }
+  function cardAct(act, arg) { // the buttons of a card
+    const low = (g) => Goods.name(g).toLowerCase();
+    if (act === 'give') { const n = Goods.give(st, arg); showHint(n ? 'Handed ' + n + ' ' + low(arg) + ' to the builder.' : 'Nothing to hand over.'); }
+    else if (act === 'collect' && picked && picked.tile != null) { const r = Goods.harvest(st, picked.tile); showHint(r.why || 'You collect ' + r.n + ' ' + low(r.good) + '.'); }
+    else if (act === 'craft') { const made = Goods.craft(st, arg.s, arg.id, arg.n), r = Goods.STATIONS[arg.s].recipes.find((q) => q.id === arg.id); showHint(made ? 'Made ' + Goods.list(Object.fromEntries(Object.entries(r.to).map(([g, k]) => [g, k * made]))) + '.' : 'You lack the goods.'); }
+    else if (act === 'creative') { st.creative = !st.creative; showHint('Creative mode ' + (st.creative ? 'on: what the builder lacks is simply added.' : 'off: what the builder lacks is taken from your bag.')); }
+    cardText = ''; refresh();
+  }
+  // the numbers at the left: what the builder lacks, one little picture with its number per good
+  let needsText = '';
+  function renderNeeds() {
+    const box = document.getElementById('needs'), n = Goods.needs(st), text = JSON.stringify(n) + (picked && picked.need);
+    if (text === needsText) return;
+    needsText = text; box.textContent = '';
+    for (const [g, k] of Object.entries(n)) {
+      const b = el(box, 'button', null, picked && picked.need === g ? 'on' : ''); b.title = Goods.name(g) + ': the builder lacks ' + k;
+      const pic = Art.sprite('g_' + g, { t: 0 }), c = document.createElement('canvas'); c.width = 36; c.height = 36;
+      if (pic) { const gx = c.getContext('2d'); gx.imageSmoothingEnabled = false; gx.drawImage(pic, 18 - pic.width, 18 - pic.height, pic.width * 2, pic.height * 2); }
+      b.appendChild(c); el(b, 'span', k);
+      b.onclick = () => { picked = { need: g }; cardText = ''; renderCard(); needsText = ''; renderNeeds(); };
+    }
   }
   function drawPicked() { // a gold frame round what is selected
-    if (!picked) return;
+    if (!picked || picked.need || picked.bag) return;
     let x, y;
     if (picked.tile != null) { x = picked.tile % W; y = Math.floor(picked.tile / W); } else { const o = picked.builder ? st.builder : people().find((q) => q.id === picked.person); if (!o) return; x = o.x; y = o.y; }
     const px = Math.round(ox + x * cs), py = Math.round(oy + y * cs), bed = picked.tile != null && isBedCell(fl().cells[picked.tile] || fl().plan[picked.tile]), top = bed ? py - cs : py, h = bed ? 2 * cs : cs;
@@ -739,8 +794,8 @@
     document.querySelectorAll('.groupbtn').forEach((b) => b.classList.toggle('open', b.textContent === group));
     document.getElementById('groups').style.visibility = tab === 'house' ? 'hidden' : 'visible'; // (keeps its height: the map does not move)
     document.querySelectorAll('#items .toolbtn').forEach((b) => { b.style.display = b.dataset.menu === (tab === 'house' ? 'house' : group) ? '' : 'none'; });
-    const info = document.getElementById('blockinfo'); info.hidden = !(tab === 'furniture' && group === 'Blocks');
-    if (!info.hidden && !info.firstChild) for (const [name, text] of BLOCK_RULES) { const line = document.createElement('div'); const b = document.createElement('b'); b.textContent = name + ': '; line.appendChild(b); line.appendChild(document.createTextNode(text)); info.appendChild(line); }
+    const rules = tab === 'furniture' ? GROUP_INFO[group] : null, info = document.getElementById('blockinfo'); info.hidden = !rules;
+    if (rules && info.dataset.g !== group) { info.textContent = ''; info.dataset.g = group; for (const [name, text] of rules) { const line = document.createElement('div'); const b = document.createElement('b'); b.textContent = name + ': '; line.appendChild(b); line.appendChild(document.createTextNode(text)); info.appendChild(line); } }
   }
   function icon(id) { // the picture of the thing on its button
     const c = document.createElement('canvas'); c.width = 34; c.height = 30;
@@ -765,6 +820,7 @@
     button(nav, '+', 'navbtn', () => zoom(1)).title = 'zoom in';
     button(nav, '−', 'navbtn', () => zoom(-1)).title = 'zoom out';
     button(nav, 'Map', 'navbtn', () => openMap(document.getElementById('mapbox').hidden));
+    button(nav, 'Bag', 'navbtn', () => { picked = { bag: true }; cardText = ''; renderCard(); });
     button(nav, 'Home', 'navbtn', () => { const h = homeSpot(); lookAt(h[0], h[1]); });
     document.getElementById('mapclose').onclick = () => openMap(false);
     const mc = document.getElementById('mapc');
@@ -852,12 +908,12 @@
     if (playing) setHour(hour + dt / HOUR_SECONDS);
     liveOn(dt, playing ? dt / HOUR_SECONDS : 0); // (moving the slider does not count as time passing)
     if ((saveIn -= dt) <= 0) { saveIn = 5; save(); }
-    const was = Builder.pending(st).length, stuck = st.stuck || 0;
+    const was = Builder.pending(st).length, stuck = st.stuck || 0, waiting = st.unaffordable || 0;
     if (!st.builder.resting) Builder.step(st, dt); // (at night he sleeps)
     for (const e of st.events) if (e.cell && e.cell.t === 'item') pops[e.i] = clock;
     const changed = st.events.length > 0;
     st.events.length = 0;
-    if (changed || Builder.pending(st).length !== was || (st.stuck || 0) !== stuck) refresh();
+    if (changed || Builder.pending(st).length !== was || (st.stuck || 0) !== stuck || (st.unaffordable || 0) !== waiting) refresh();
     render();
     requestAnimationFrame(frame);
   }
@@ -868,6 +924,6 @@
   const themeName = new URLSearchParams(location.search).get('theme');
   if (themeName) Art.loadTheme('themes/' + themeName + '/theme.json').catch(() => { /* no such theme: default look */ });
   requestAnimationFrame(frame);
-  window.__game = { info: updateInfo, cam, lookAt, zoom, openMap, get rooms() { return rooms; }, setPlaying, live(hours) { for (let n = 0; n < Math.round(hours * HOUR_SECONDS / 0.05); n++) { setHour(hour + 0.05 / HOUR_SECONDS); liveOn(0.05, 0.05 / HOUR_SECONDS); } refresh(); render(); }, seeThrough, rugShift, geometry() { return { cs, ox, oy }; }, get st() { return st; }, setMode(m) { jumpTo(PRESET[m]); }, setHour: jumpTo, get hour() { return hour; }, shadeOf, isSide, darkness, sunBeam, setTool(id) { choose(TOOLS.find((t) => t.id === id)); }, get tool() { return tool.id; }, get picked() { return picked; }, refresh, get clock() { return clock; }, advance(sec) { const n = Math.ceil(sec / 0.05); for (let i = 0; i < n; i++) { Builder.step(st, 0.05); clock += 0.05; for (const e of st.events) if (e.cell && e.cell.t === 'item') pops[e.i] = clock; st.events.length = 0; } refresh(); render(); } };
+  window.__game = { Goods, cardAct, info: updateInfo, cam, lookAt, zoom, openMap, get rooms() { return rooms; }, setPlaying, live(hours) { for (let n = 0; n < Math.round(hours * HOUR_SECONDS / 0.05); n++) { setHour(hour + 0.05 / HOUR_SECONDS); liveOn(0.05, 0.05 / HOUR_SECONDS); } refresh(); render(); }, seeThrough, rugShift, geometry() { return { cs, ox, oy }; }, get st() { return st; }, setMode(m) { jumpTo(PRESET[m]); }, setHour: jumpTo, get hour() { return hour; }, shadeOf, isSide, darkness, sunBeam, setTool(id) { choose(TOOLS.find((t) => t.id === id)); }, get tool() { return tool.id; }, get picked() { return picked; }, refresh, get clock() { return clock; }, advance(sec) { const n = Math.ceil(sec / 0.05); for (let i = 0; i < n; i++) { Builder.step(st, 0.05); clock += 0.05; for (const e of st.events) if (e.cell && e.cell.t === 'item') pops[e.i] = clock; st.events.length = 0; } refresh(); render(); } };
   if ('serviceWorker' in navigator) navigator.serviceWorker.register('sw.js').catch(() => {});
 })();

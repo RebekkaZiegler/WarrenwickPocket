@@ -19,7 +19,7 @@ f.onload = () => setTimeout(() => { try {
     const d = (x, y, c) => B.draw(st, 0, x + sx, y + sy, c);
     for (let x = 2; x <= 9; x++) for (let y = 4; y <= 10; y++) if (x === 2 || x === 9 || y === 4 || y === 10) d(x, y, { t: 'wall' });
     d(5, 10, { t: 'door' }); d(4, 4, { t: 'window' }); d(7, 4, { t: 'window' }); d(3, 6, { t: 'item', kind: 'bed' }); d(6, 7, { t: 'item', kind: 'table' }); d(5, 7, { t: 'item', kind: 'chair' }); d(8, 6, { t: 'item', kind: 'townhall' });
-    B.build(st); g.advance(200); out.push('left=' + B.pending(st).length);
+    g.st.strict = false; B.build(st); g.advance(200); out.push('left=' + B.pending(st).length);
     g.lookAt(Wd.START.x, Wd.START.y); g.zoom(-1); g.live(1); g.setHour(12);
   } else if (hash === 'river') {
     // a straight crossing: land, river tiles in a row (west to east), land
@@ -30,7 +30,7 @@ f.onload = () => setTimeout(() => { try {
     const [x, y] = spot; let n = 1; while (wet(x + n, y)) n++;
     let drawn = 0; for (let k = 1; k < n; k++) if (B.draw(st, 0, x + k, y, { t: 'bridge' })) drawn++;
     const me = { id: 99, guest: false, bed: null }, m = w.Citizens.map(st, g.rooms), way = () => { const prev = w.Citizens.reach(st, g.rooms, m, me, y * W + x, y * W + x + n, 12); let len = 0; for (let k = y * W + x + n; prev.has(k) && prev.get(k) !== -1; k = prev.get(k)) len++; return prev.has(y * W + x + n) ? len : -1; };
-    const banks = [Wd.treeAt(st, y * W + x), Wd.treeAt(st, y * W + x + n)]; out.push('treesOnBanks=' + banks.join('/')); const wayBefore = way(); st.builder.x = x - 1; st.builder.y = y; B.build(st); g.advance(30);
+    const banks = [Wd.treeAt(st, y * W + x), Wd.treeAt(st, y * W + x + n)]; out.push('treesOnBanks=' + banks.join('/')); const wayBefore = way(); st.builder.x = x - 1; st.builder.y = y; g.st.strict = false; B.build(st); g.advance(30);
     out.push('bridgeTiles=' + drawn + ' left=' + B.pending(st).length + ' wayBefore=' + wayBefore + ' wayAfter=' + way() + ' width=' + (n - 1));
     g.lookAt(x + 2, y);
   } else if (hash === 'desert') { const p = find((i) => Wd.treeAt(st, i) === Wd.PALM && Wd.biomeAt(st, i) === Wd.DESERT, site(Wd.DESERT)); g.lookAt(p[0], p[1]); g.zoom(-1); }

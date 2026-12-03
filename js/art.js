@@ -7,7 +7,7 @@
 // nightstand wardrobe tub stool bench armchair counter sink barrel chest candle fireplace vase clock builder.
 (function (root) {
   const theme = { name: 'default', sprites: {} };
-  const IDS = ['floor', 'grass', 'wall', 'wall_low', 'window', 'window_low', 'door', 'bed', 'chair', 'table', 'stove', 'bookshelf', 'plant', 'rug', 'lamp', 'house', 'farm', 'kitchen', 'townhall', 'tavernbar', 'nightstand', 'wardrobe', 'tub', 'stool', 'bench', 'armchair', 'counter', 'sink', 'barrel', 'chest', 'candle', 'fireplace', 'vase', 'clock', 'builder'];
+  const IDS = ['floor', 'grass', 'wall', 'wall_low', 'window', 'window_low', 'door', 'bed', 'chair', 'table', 'stove', 'bookshelf', 'plant', 'rug', 'lamp', 'house', 'farm', 'kitchen', 'townhall', 'tavernbar', 'nightstand', 'wardrobe', 'tub', 'stool', 'bench', 'armchair', 'counter', 'sink', 'barrel', 'chest', 'candle', 'fireplace', 'vase', 'clock', 'builder', 'sawmill', 'glassblower', 'smeltery', 'weaver'];
   const TILE = 16;           // pixels of the default art per tile
   const WALL_PX = 14;        // a tall wall is this many pixels higher than its tile
   const LOW_PX = 4;          // the low (cutaway) wall
@@ -344,6 +344,39 @@
       r(0, 9, 16, 4, WOOD.h); r(0, 12, 16, 1, WOOD.d); r(1, 13, 14, 8, WOOD.m); for (let x = 4; x < 15; x += 4) r(x, 13, 1, 8, WOOD.d); r(1, 18, 14, 1, '#c9a24a');
       r(2, 5, 3, 4, '#d99a4a'); r(2, 4, 3, 1, '#fff6e0'); r(5, 6, 1, 2, '#d99a4a'); r(8, 2, 2, 7, '#c9a24a'); r(6, 2, 4, 2, '#f2d878'); r(11, 6, 3, 3, '#d99a4a'); r(11, 5, 3, 1, '#fff6e0'); // mugs and the tap
     }), OL),
+  });
+  // the crafting blocks (the player crafts at them) and the little pictures of the goods (g_<good>: bag, needs, cards)
+  Object.assign(MORE, {
+    sawmill: () => outline(mk(16, 22, (r) => { // a log on a trestle with a big saw, planks beside it
+      r(1, 15, 2, 6, WOOD.d); r(13, 15, 2, 6, WOOD.d); r(1, 14, 14, 2, WOOD.l); r(1, 14, 14, 1, WOOD.h);
+      r(2, 8, 12, 6, WOOD.m); r(2, 8, 12, 1, WOOD.h); r(2, 13, 12, 1, WOOD.d); r(2, 9, 2, 4, '#c9935a'); r(3, 10, 1, 2, WOOD.d);
+      r(5, 1, 1, 7, '#8f5626'); r(10, 1, 1, 7, '#8f5626'); r(5, 1, 6, 1, '#8f5626'); r(6, 3, 4, 5, '#b9bfc8'); r(6, 3, 4, 1, '#e8ecf0'); for (let x = 6; x < 10; x += 1) r(x, 8, 1, 1, x % 2 ? '#6f7680' : '#b9bfc8');
+    }), OL),
+    glassblower: () => outline(mk(16, 24, (r) => { // a small furnace with a glowing mouth, a blowpipe and a glass bottle
+      r(1, 9, 14, 14, STONE.m); r(1, 9, 14, 2, STONE.h); r(1, 21, 14, 2, STONE.d); for (let y = 12; y < 22; y += 4) r(1, y, 14, 1, STONE.d);
+      r(4, 13, 8, 7, '#2a1c14'); r(5, 15, 6, 5, '#ff8a2a'); r(6, 16, 4, 3, '#ffd060'); r(3, 7, 10, 2, STONE.l);
+      r(6, 0, 4, 2, STONE.d); r(7, 2, 2, 5, STONE.d); r(11, 2, 1, 5, '#7a4a26'); r(10, 1, 3, 3, '#9fd8e8'); r(10, 1, 1, 1, '#e8fbff');
+    }), OL),
+    smeltery: () => outline(mk(16, 26, (r) => { // a tall furnace with a chimney, a fire and iron ingots in front
+      r(3, 0, 5, 7, STONE.d); r(3, 0, 5, 1, STONE.m); r(1, 6, 14, 16, STONE.m); r(1, 6, 14, 2, STONE.h); for (let y = 10; y < 22; y += 4) r(1, y, 14, 1, STONE.d);
+      r(4, 11, 8, 8, '#241410'); r(5, 13, 6, 6, '#ff6a1a'); r(6, 14, 4, 4, '#ffb040'); r(7, 15, 2, 2, '#fff0a0'); r(0, 22, 16, 3, STONE.l); r(0, 22, 16, 1, STONE.h);
+      r(1, 21, 5, 2, '#aeb6c2'); r(1, 21, 5, 1, '#e8ecf2'); r(8, 21, 5, 2, '#9aa2b0'); r(8, 21, 5, 1, '#d4dae4');
+    }), OL),
+    weaver: () => outline(mk(16, 24, (r) => { // a loom: frame, taut threads and a strip of cloth
+      r(1, 1, 2, 22, WOOD.d); r(13, 1, 2, 22, WOOD.d); r(1, 1, 14, 2, WOOD.m); r(1, 1, 14, 1, WOOD.h); r(1, 20, 14, 3, WOOD.m); r(1, 22, 14, 1, WOOD.d);
+      for (let x = 4; x < 13; x += 2) r(x, 3, 1, 12, '#efe6d0'); r(3, 15, 10, 4, '#b8502e'); r(3, 15, 10, 1, '#e08a6a'); for (let x = 3; x < 13; x += 3) r(x, 16, 1, 3, '#8c3a22'); r(3, 12, 10, 1, '#c9a24a');
+    }), OL),
+    g_log: () => outline(mk(16, 16, (r) => { r(3, 5, 11, 7, WOOD.m); r(3, 5, 11, 1, WOOD.h); r(3, 11, 11, 1, WOOD.d); r(1, 4, 4, 9, WOOD.l); r(2, 5, 2, 7, '#d9a868'); r(2, 7, 2, 3, WOOD.m); r(6, 7, 6, 1, WOOD.d); }), OL),
+    g_wood: () => outline(mk(16, 16, (r) => { for (const [y, c] of [[2, WOOD.h], [6, WOOD.l], [10, '#a8672d']]) { r(1, y, 14, 3, c); r(1, y + 2, 14, 1, WOOD.d); r(1, y, 14, 1, shade(c, 0.2)); r(4, y + 1, 3, 1, WOOD.m); r(10, y + 1, 2, 1, WOOD.m); } }), OL),
+    g_stone: () => outline(mk(16, 16, (r) => { r(3, 6, 10, 7, STONE.m); r(4, 4, 7, 3, STONE.m); r(4, 4, 7, 1, STONE.h); r(3, 6, 3, 5, STONE.l); r(10, 8, 3, 5, STONE.d); r(7, 8, 2, 1, STONE.d); }), OL),
+    g_sand: () => outline(mk(16, 16, (r) => { r(2, 10, 12, 3, '#d9b26e'); r(4, 7, 8, 4, '#e0bd7c'); r(6, 5, 4, 3, '#e8c98a'); r(6, 5, 2, 1, '#f4dca0'); r(3, 12, 10, 1, '#c39a58'); r(9, 9, 2, 1, '#c39a58'); }), OL),
+    g_glass: () => outline(mk(16, 16, (r) => { r(3, 2, 10, 12, '#9fd8e8'); r(4, 3, 8, 10, '#c8eef6'); r(4, 3, 2, 8, '#ffffff'); r(8, 5, 1, 1, '#ffffff'); r(3, 13, 10, 1, '#6aaecb'); }), OL),
+    g_ore: () => outline(mk(16, 16, (r) => { r(3, 5, 10, 8, '#5a5650'); r(4, 4, 7, 2, '#6f6a62'); r(3, 5, 3, 5, '#78726a'); r(10, 8, 3, 5, '#403c38'); for (const [x, y] of [[6, 7], [9, 6], [7, 10], [11, 10]]) r(x, y, 2, 2, '#d8843a'); }), OL),
+    g_iron: () => outline(mk(16, 16, (r) => { r(2, 7, 12, 6, '#aeb6c2'); r(4, 5, 8, 3, '#c9d0da'); r(4, 5, 8, 1, '#eef1f5'); r(2, 12, 12, 1, '#7a8290'); r(11, 8, 3, 4, '#8f98a6'); }), OL),
+    g_flax: () => outline(mk(16, 16, (r) => { for (const x of [4, 7, 10]) r(x, 5, 1, 9, '#5aa03c'); for (const [x, y] of [[3, 3], [6, 2], [9, 3]]) { r(x, y, 3, 3, '#6aa8f0'); r(x + 1, y + 1, 1, 1, '#f4f0e4'); } r(3, 13, 9, 1, '#3c7a28'); }), OL),
+    g_cloth: () => outline(mk(16, 16, (r) => { r(2, 4, 12, 4, '#e8e0cc'); r(2, 4, 12, 1, '#fff'); r(2, 8, 12, 4, '#cfc6ae'); r(3, 12, 11, 1, '#a89e86'); r(11, 5, 2, 6, '#b8502e'); }), OL),
+    g_clay: () => outline(mk(16, 16, (r) => { r(3, 7, 10, 6, '#b8683a'); r(5, 5, 6, 3, '#c97a48'); r(5, 5, 6, 1, '#e09a68'); r(3, 12, 10, 1, '#8a4a28'); r(9, 8, 3, 3, '#a05a30'); }), OL),
+    g_wax: () => outline(mk(16, 16, (r) => { r(3, 6, 10, 7, '#e8c25a'); r(3, 6, 10, 2, '#f6dc86'); r(3, 12, 10, 1, '#b8923a'); r(6, 8, 1, 3, '#d8aa44'); r(9, 8, 1, 3, '#d8aa44'); }), OL),
   });
   const ANIMATED = { candle: 6, fireplace: 6, clock: 1.2 }; // frames per second of the two-frame pictures
 

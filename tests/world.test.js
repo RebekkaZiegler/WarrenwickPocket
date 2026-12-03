@@ -140,7 +140,8 @@ const work = (st) => { let n = 0; while (B.pending(st).length && n++ < 20000) B.
   assert.ok(st.land.tree[q(10, 8)] === 0 && st.land.tree[q(12, 7)] === 0, 'both trees are felled (also the one under the head of the bed)');
   assert.ok(st.felled[q(10, 8)] && st.felled[q(12, 7)]);
   assert.ok(st.floors[0].cells[q(10, 8)].t === 'wall' && st.floors[0].cells[q(12, 8)].kind === 'bed' && st.floors[0].cells[q(5, 5)].t === 'bridge');
-  assert.strictEqual(st.builder.inv.wood, 4 + 4 - 3, 'oak 4 + spruce 4, the bed takes 3 of it');
+  assert.strictEqual(st.me.inv.log, 4 + 4, 'oak 4 + spruce 4: felled trees give LOGS, they go to the bag');
+  assert.ok(!st.builder.inv.log, 'the builder carries no logs');
 }
 // ---- Demolish on a tree fells it (second tap takes the mark back); Delete does nothing to nature
 {
@@ -151,7 +152,7 @@ const work = (st) => { let n = 0; while (B.pending(st).length && n++ < 20000) B.
   assert.strictEqual(B.demolish(st, 0, 8, 8, true), 'cancelled');
   assert.strictEqual(B.pending(st).length, 0);
   B.demolish(st, 0, 8, 8, true); work(st);
-  assert.ok(st.land.tree[q(8, 8)] === 0 && st.builder.inv.wood === 3 && !st.chop[q(8, 8)]);
+  assert.ok(st.land.tree[q(8, 8)] === 0 && st.me.inv.log === 3 && !st.chop[q(8, 8)]);
   assert.strictEqual(B.demolish(st, 0, 8, 8, true), null);
 }
 // ================ walking: no way through trees, rock or water; a bridge and ice carry

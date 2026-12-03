@@ -19,7 +19,7 @@ f.onload = () => setTimeout(() => { try {
   box(0, 8, 5, 13); d(2, 8, { t: 'door' }); d(1, 10, it('townhall'));
   box(6, 8, 11, 13); d(8, 8, { t: 'door' }); [7, 8, 9, 10].forEach((x) => d(x, 11, it('bed'))); d(10, 12, it('house'));
   box(9, 1, 11, 6); d(10, 6, { t: 'door' }); d(10, 3, it('bed')); d(4, 11, it('bed')); d(3, 11, it('bed')); d(4, 12, it('house'));
-  B.build(g.st); g.advance(300);
+  g.st.strict = false; B.build(g.st); g.advance(300);
   out.push('leftToBuild=' + B.pending(g.st).length);
   // the guest room is a bedroom (private): switch it to public with the Zone tool, by a real click
   [...doc.querySelectorAll('.toolbtn')].find((b) => b.textContent === 'Zone').click();

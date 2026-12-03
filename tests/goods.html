@@ -1,0 +1,54 @@
+<!DOCTYPE html><html><body style="margin:0"><iframe id="f" style="width:390px;height:760px;border:0"></iframe><pre id="out" style="white-space:pre-wrap">waiting</pre>
+<script>
+// the real game in the browser, by clicks: what the builder lacks shows as a number at the left; select it and press Add (creative: free);
+// a tree is felled from its card into the bag; with creative OFF the material comes from the bag; the sawmill makes planks from logs.
+const KEY = 'warrenwick-pocket-v7', before = localStorage.getItem(KEY); localStorage.removeItem(KEY);
+const f = document.getElementById('f');
+f.onload = () => setTimeout(() => { try {
+  const w = f.contentWindow, doc = w.document, g = w.__game, B = w.Builder, Wd = w.World, st = g.st, out = []; window.__out = out;
+  const SX = Wd.START.x, SY = Wd.START.y, W = Wd.W;
+  g.setPlaying(false); g.setHour(12); g.lookAt(SX, SY); g.advance(0);
+  const cv = doc.getElementById('c'), q = cv.getBoundingClientRect();
+  const tap = (x, y) => { g.advance(0); const m = g.geometry(), px = q.left + m.ox + (x + 0.5) * m.cs, py = q.top + m.oy + (y + 0.5) * m.cs; for (const t of ['pointerdown', 'pointerup']) cv.dispatchEvent(new w.PointerEvent(t, { clientX: px, clientY: py, pointerId: 1, bubbles: true })); };
+  const press = (text, where) => { const b = [...doc.querySelectorAll((where || '#card') + ' button')].find((x) => x.textContent.startsWith(text)); if (b && !b.disabled) { b.click(); return true; } return false; };
+  const chips = () => [...doc.querySelectorAll('#needs button')].map((b) => b.textContent.trim());
+  const free = (x, y) => { const i = y * W + x; return Wd.buildable(st, i) && !Wd.treeAt(st, i) && st.land.ground[i] === Wd.GRASS; };
+  // a free 4x4 patch near the start
+  let bx = SX, by = SY; search: for (let dy = -12; dy < 12; dy++) for (let dx = -12; dx < 12; dx++) { let ok = true; for (let a = 0; a < 5 && ok; a++) for (let b = 0; b < 3; b++) if (!free(SX + dx + a, SY + dy + b)) ok = false; if (ok) { bx = SX + dx; by = SY + dy; break search; } }
+  g.lookAt(bx, by); g.advance(0);
+  // 1. creative (the start): a door is drawn and ordered, the builder lacks 3 planks
+  B.draw(st, 0, bx, by, { t: 'door' }); B.build(st); g.advance(3);
+  out.push('chips=' + chips().join('|') + ' leftBuilt=' + (B.pending(st).length));
+  doc.querySelector('#needs button').click();
+  out.push('card=' + doc.getElementById('card').textContent.replace(/\s+/g, ' ').slice(0, 90));
+  out.push('add=' + press('Add 3'));
+  g.advance(20);
+  out.push('doorBuilt=' + !!st.floors[0].cells[by * W + bx] + ' chipsAfter=' + chips().length + ' bagUntouched=' + JSON.stringify(st.me.inv));
+  // 2. a tree: select it, press Fell, the logs are in the bag
+  let tx = -1, ty = -1; for (let dy = -20; dy < 20 && tx < 0; dy++) for (let dx = -20; dx < 20; dx++) if (Wd.treeAt(st, (SY + dy) * W + SX + dx) && !st.floors[0].cells[(SY + dy) * W + SX + dx]) { tx = SX + dx; ty = SY + dy; break; }
+  g.lookAt(tx, ty); g.advance(0); tap(tx, ty);
+  out.push('treeCard=' + doc.getElementById('card').textContent.replace(/\s+/g, ' ').slice(0, 100));
+  out.push('fell=' + press('Fell'));
+  out.push('logs=' + (st.me.inv.log || 0) + ' treeGone=' + !Wd.treeAt(st, ty * W + tx));
+  // 3. creative OFF (Bag card): a sawmill needs 4 logs, they are taken from the bag
+  press('Bag', '#nav'); out.push('bag=' + doc.getElementById('card').textContent.replace(/\s+/g, ' ').slice(0, 100)); out.push('off=' + press('Creative'));
+  g.lookAt(bx, by); st.me.inv.log = 5;
+  B.draw(st, 0, bx + 2, by, { t: 'item', kind: 'sawmill' }); B.build(st); g.advance(3);
+  out.push('chips2=' + chips().join('|') + ' noCreative=' + !st.creative);
+  doc.querySelector('#needs button').click(); out.push('add4=' + press('Add 4'));
+  g.advance(20);
+  out.push('sawmillBuilt=' + !!st.floors[0].cells[by * W + bx + 2] + ' bagLogs=' + st.me.inv.log);
+  // 4. select the sawmill and craft planks
+  tap(bx + 2, by);
+  out.push('sawCard=' + doc.getElementById('card').textContent.replace(/\s+/g, ' ').slice(0, 130));
+  out.push('craft=' + press('Craft all') + ' planks=' + st.me.inv.wood + ' logsLeft=' + (st.me.inv.log || 0));
+  // 5. the Craft group is in the menu and the menu fits the phone width
+  doc.querySelectorAll('.tabbtn')[1].click(); const gb = [...doc.querySelectorAll('.groupbtn')].find((b) => b.textContent === 'Craft'); gb.click();
+  const row = doc.getElementById('groups').getBoundingClientRect();
+  out.push('craftGroup=' + !!gb + ' groupsFit=' + (row.right <= w.innerWidth + 1) + ' itemsShown=' + [...doc.querySelectorAll('#items .toolbtn')].filter((b) => b.style.display !== 'none').map((b) => b.textContent).join('|') + ' info=' + doc.getElementById('blockinfo').hidden);
+  const saved = JSON.parse(w.localStorage.getItem(KEY)); out.push('saved=' + JSON.stringify(saved.me) + ' creative=' + saved.creative);
+  document.getElementById('out').textContent = 'GOODS ' + out.join(' ');
+  if (before === null) localStorage.removeItem(KEY); else localStorage.setItem(KEY, before);
+} catch (e) { document.getElementById('out').textContent = 'SO FAR ' + (window.__out || []).join(' ') + ' ERROR ' + e.message + ' ' + String(e.stack).slice(0, 400); } }, 500);
+f.src = '../index.html';
+</script></body></html>
