@@ -28,9 +28,9 @@
   const CRAFT_RULES = [
     ['Sawmill', 'built of 4 logs. Select it: 1 log makes 4 planks.'],
     ['Glass', 'the glassblower: 1 sand makes 1 glass.'],
-    ['Smeltery', '1 iron ore makes 1 iron.'],
+    ['Smeltery', '1 iron ore makes 1 iron, 1 gold ore makes 1 gold. Glass and the smeltery burn coal: 1 coal heats 8 items.'],
     ['Weaver', '3 flax make 1 cloth.'],
-    ['Smith', 'the blacksmith: wooden axe or pickaxe 5 planks, stone one 3 stone + 2 planks, iron one 3 iron + 2 planks. The lumberjack needs an axe in a store, the miner a pickaxe (ore only with a stone or iron one). Tools wear out with every use; stone lasts longer and works 1.5 x as fast, iron even longer and 2 x as fast. The toolsmith keeps 2 of each in stock.'],
+    ['Smith', 'the blacksmith: wooden axe or pickaxe 5 planks, stone one 3 stone + 2 planks, iron / gold one 3 iron / gold + 2 planks, diamond one 3 diamonds + 2 planks. The lumberjack needs an axe in a store, the miner a pickaxe: every pickaxe brings only what the one below it can: wooden = stone, coal, salt; stone also iron ore; iron also gold ore; gold also diamonds. Tools wear out with every use; the better the tool the longer it lasts and the faster it works (stone x1.5, iron x2, gold x2.5, diamond x3). The toolsmith keeps 2 of each in stock.'],
     ['Workers', 'a crafting block in a closed room with a door gets a worker (7-17) who crafts from the workplace store beside it into a store; the lumberjack (in the open) fells the nearest tree within 25 tiles, the logs go into a store and a sapling grows into a tree again in a day; the miner brings stone and now and then ore. All need a store (a chest outside any home) within 30 tiles. The builder fetches what he lacks from the stores by himself.'],
     ['Where from', 'select a tree (logs), mountain (stone), mountain peak (ore), sand, soil (clay) or grass (flax) and press the button. What the builder lacks shows as a number at the left: select it and press Add.'],
   ];

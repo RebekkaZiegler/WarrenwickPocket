@@ -41,7 +41,7 @@ const say = (w) => K.contents(w.st, w.shop);
 // ---- the other workshops: same worker, other recipes (the weaver needs 3 flax and is slower)
 for (const [kind, from, to] of [['glassblower', { sand: 4 }, { glass: 2 }], ['smeltery', { ore: 3 }, { iron: 2 }], ['weaver', { flax: 6 }, { cloth: 1 }]]) {
   const w = world(false); w.f.cells[at(2, 3)] = { t: 'item', kind }; w.f.plan[at(2, 3)] = { t: 'item', kind };
-  const rooms = w.rooms(); worker(w, at(2, 3)); for (const [g, n] of Object.entries(from)) K.put(w.st, w.shop, g, n);
+  const rooms = w.rooms(); worker(w, at(2, 3)); for (const [g, n] of Object.entries(from)) K.put(w.st, w.shop, g, n); if (kind !== 'weaver') K.put(w.st, w.shop, 'coal', 1);
   P.produce(w.st, rooms);
   for (const [g, n] of Object.entries(to)) assert.strictEqual(say(w)[g], n, kind + ' made ' + n + ' ' + g + ' in an hour');
 }
@@ -72,8 +72,8 @@ for (const [kind, from, to] of [['glassblower', { sand: 4 }, { glass: 2 }], ['sm
   const w = world(true), rooms = w.rooms(); worker(w, at(20, 8));
   for (let h = 0; h < 3; h++) P.produce(w.st, rooms); assert.deepStrictEqual(K.contents(w.st, w.open), {}, 'no pickaxe: nothing');
   K.put(w.st, w.open, 'pickaxe', 1); for (let h = 0; h < 3; h++) P.produce(w.st, rooms);
-  assert.deepStrictEqual(K.contents(w.st, w.open), { pickaxe: 1, stone: 6 }, 'a wooden pickaxe brings stone, never ore');
-  K.remove(w.st, w.open, 'stone', 6); K.put(w.st, w.open, 'pickaxe_stone', 1); for (let h = 0; h < 3; h++) P.produce(w.st, rooms);
+  assert.deepStrictEqual(K.contents(w.st, w.open), { pickaxe: 1, stone: 6, coal: 1 }, 'a wooden pickaxe brings stone and coal (and salt now and then), never ore');
+  K.remove(w.st, w.open, 'stone', 6); K.remove(w.st, w.open, 'coal', 1); K.put(w.st, w.open, 'pickaxe_stone', 1); for (let h = 0; h < 3; h++) P.produce(w.st, rooms);
   assert.strictEqual(K.contents(w.st, w.open).ore, 1, 'a stone pickaxe also gets ore'); assert.strictEqual(K.contents(w.st, w.open).stone, 9, 'and works 1.5 times as fast: 3 stone an hour');
 }
 // ---- tools wear out with every use; better tools last longer and work faster
@@ -103,6 +103,26 @@ for (const [kind, from, to] of [['glassblower', { sand: 4 }, { glass: 2 }], ['sm
   const mi = world(true), cmi = worker(mi, at(20, 8)); K.put(mi.st, mi.open, 'pickaxe_iron', 1);
   for (let h = 0; h < 3; h++) P.produce(mi.st, mi.rooms());
   assert.strictEqual(K.contents(mi.st, mi.open).stone, 12); assert.strictEqual(K.contents(mi.st, mi.open).ore, 2);
+  // every step opens the next mineral: wooden = stone, coal, salt; stone = iron ore; iron = gold ore; gold = diamonds
+  const brings = (pickaxe, hours) => { const m = world(true), got = new Set(); worker(m, at(20, 8)); K.put(m.st, m.open, pickaxe, 1); for (let h = 0; h < hours; h++) { P.produce(m.st, m.rooms()); for (const [g, n] of Object.entries(K.contents(m.st, m.open))) if (g !== pickaxe) { got.add(g); K.remove(m.st, m.open, g, n); } } got.delete('stone'); got.delete('coal'); return [...got].sort(); };
+  assert.deepStrictEqual(brings('pickaxe', 6), ['salt'], 'wooden: salt (stone and coal not counted)');
+  assert.deepStrictEqual(brings('pickaxe_stone', 6), ['ore', 'salt'], 'stone: also iron ore');
+  assert.deepStrictEqual(brings('pickaxe_iron', 6), ['goldore', 'ore', 'salt'], 'iron: also gold ore, but no diamonds');
+  assert.deepStrictEqual(brings('pickaxe_gold', 6), ['diamond', 'goldore', 'ore', 'salt'], 'gold: also diamonds');
+  assert.deepStrictEqual(brings('pickaxe_diamond', 6), ['diamond', 'goldore', 'ore', 'salt']);
+  assert.ok(G.MINERALS.find((q) => q.good === 'ore').tier === 1 && G.MINERALS.find((q) => q.good === 'goldore').tier === 2 && G.MINERALS.find((q) => q.good === 'diamond').tier === 3 && G.MINERALS.filter((q) => q.tier === 0).map((q) => q.good).join() === 'stone,coal,salt');
+  assert.ok(G.TOOLS.pickaxe_gold.uses > G.TOOLS.pickaxe_iron.uses && G.TOOLS.pickaxe_diamond.uses > G.TOOLS.pickaxe_gold.uses && G.TOOLS.pickaxe_diamond.speed > G.TOOLS.pickaxe_gold.speed && G.TOOLS.pickaxe_gold.speed > G.TOOLS.pickaxe_iron.speed);
+}
+// ---- fuel: glass and the smeltery burn coal, 1 coal heats 8 items; no coal, nothing made; the smeltery also smelts gold ore
+{
+  const w = world(false); w.f.cells[at(2, 3)] = { t: 'item', kind: 'smeltery' }; w.f.plan[at(2, 3)] = { t: 'item', kind: 'smeltery' };
+  const rooms = w.rooms(), c = worker(w, at(2, 3)); K.put(w.st, w.shop, 'ore', 12);
+  P.produce(w.st, rooms); assert.deepStrictEqual(say(w), { ore: 12 }, 'no coal: nothing is smelted');
+  K.put(w.st, w.shop, 'coal', 1);
+  for (let h = 0; h < 4; h++) P.produce(w.st, rooms); // 2 an hour: the 1 coal heats 8, the 5th item has no fire
+  assert.deepStrictEqual(say(w), { ore: 4, iron: 8 }, 'one coal = 8 items');
+  K.put(w.st, w.shop, 'coal', 1); K.put(w.st, w.shop, 'goldore', 2); K.remove(w.st, w.shop, 'ore', 4);
+  P.produce(w.st, rooms); assert.deepStrictEqual(say(w), { iron: 8, gold: 2 }, 'gold ore is smelted too');
 }
 // ---- the toolsmith: makes the tools the stores lack (2 of each at most), the lumberjack and miner chips ask for an axe / pickaxe
 {

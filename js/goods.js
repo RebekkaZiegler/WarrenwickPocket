@@ -11,9 +11,9 @@
   const C = typeof module !== 'undefined' ? require('./citizens.js') : root.Citizens;
   const B = typeof module !== 'undefined' ? require('./builder.js') : root.Builder;
 
-  const NAMES = { log: 'Logs', wood: 'Planks', stone: 'Stone', sand: 'Sand', glass: 'Glass', ore: 'Iron ore', iron: 'Iron', flax: 'Flax', cloth: 'Cloth', clay: 'Clay', wax: 'Wax', grain: 'Grain', meals: 'Meals', axe: 'Wooden axe', axe_stone: 'Stone axe', axe_iron: 'Iron axe', pickaxe: 'Wooden pickaxe', pickaxe_stone: 'Stone pickaxe', pickaxe_iron: 'Iron pickaxe' };
+  const NAMES = { log: 'Logs', wood: 'Planks', stone: 'Stone', sand: 'Sand', glass: 'Glass', ore: 'Iron ore', iron: 'Iron', flax: 'Flax', cloth: 'Cloth', clay: 'Clay', wax: 'Wax', coal: 'Coal', salt: 'Salt', goldore: 'Gold ore', gold: 'Gold', diamond: 'Diamond', grain: 'Grain', meals: 'Meals', axe: 'Wooden axe', axe_stone: 'Stone axe', axe_iron: 'Iron axe', axe_gold: 'Gold axe', axe_diamond: 'Diamond axe', pickaxe_gold: 'Gold pickaxe', pickaxe_diamond: 'Diamond pickaxe', pickaxe: 'Wooden pickaxe', pickaxe_stone: 'Stone pickaxe', pickaxe_iron: 'Iron pickaxe' };
   // where a good comes from (shown on the cards)
-  const SOURCE = { log: 'Fell trees: select a tree and press Fell.', wood: 'Craft planks from logs at a Sawmill.', stone: 'Mine mountains: select a mountain tile.', sand: 'Dig sand: select a sand tile.', glass: 'Craft glass from sand at a Glassblower.', ore: 'Mine a mountain peak.', iron: 'Smelt iron ore at a Smeltery.', flax: 'Cut grass: select a grass tile.', cloth: 'Weave flax into cloth at a Weaver.', clay: 'Dig soil: select a soil tile.', wax: 'Not to be had yet (it comes with the beekeeper).', grain: 'Nothing in the bag yet makes grain: the farm grows it into its chest.', meals: 'Nothing in the bag yet makes meals: the kitchen cooks them from grain.', axe: 'Craft it at a Blacksmith (5 planks).', axe_stone: 'Craft it at a Blacksmith (3 stone, 2 planks).', axe_iron: 'Craft it at a Blacksmith (3 iron, 2 planks).', pickaxe: 'Craft it at a Blacksmith (5 planks).', pickaxe_stone: 'Craft it at a Blacksmith (3 stone, 2 planks).', pickaxe_iron: 'Craft it at a Blacksmith (3 iron, 2 planks).' };
+  const SOURCE = { log: 'Fell trees: select a tree and press Fell.', wood: 'Craft planks from logs at a Sawmill.', stone: 'Mine mountains: select a mountain tile.', sand: 'Dig sand: select a sand tile.', glass: 'Craft glass from sand at a Glassblower.', ore: 'Mine a mountain peak.', iron: 'Smelt iron ore at a Smeltery.', flax: 'Cut grass: select a grass tile.', cloth: 'Weave flax into cloth at a Weaver.', clay: 'Dig soil: select a soil tile.', wax: 'Not to be had yet (it comes with the beekeeper).', coal: 'A miner brings it (any pickaxe): fuel for glass and iron.', salt: 'A miner brings it (any pickaxe).', goldore: 'Mine it with an iron pickaxe or better (a miner brings it).', gold: 'Smelt gold ore at a Smeltery.', diamond: 'Mine it with a gold pickaxe or better (a miner brings it).', axe_gold: 'Craft it at a Blacksmith (3 gold, 2 planks).', axe_diamond: 'Craft it at a Blacksmith (3 diamonds, 2 planks).', pickaxe_gold: 'Craft it at a Blacksmith (3 gold, 2 planks).', pickaxe_diamond: 'Craft it at a Blacksmith (3 diamonds, 2 planks).', grain: 'Nothing in the bag yet makes grain: the farm grows it into its chest.', meals: 'Nothing in the bag yet makes meals: the kitchen cooks them from grain.', axe: 'Craft it at a Blacksmith (5 planks).', axe_stone: 'Craft it at a Blacksmith (3 stone, 2 planks).', axe_iron: 'Craft it at a Blacksmith (3 iron, 2 planks).', pickaxe: 'Craft it at a Blacksmith (5 planks).', pickaxe_stone: 'Craft it at a Blacksmith (3 stone, 2 planks).', pickaxe_iron: 'Craft it at a Blacksmith (3 iron, 2 planks).' };
   const name = (g) => NAMES[g] || g;
   const list = (o) => Object.entries(o).map(([g, n]) => n + ' ' + (g === 'log' && n === 1 ? 'log' : name(g).toLowerCase())).join(', ');
 
@@ -50,8 +50,8 @@
   const STATIONS = {
     sawmill: { name: 'Sawmill', recipes: [{ id: 'planks', from: { log: 1 }, to: { wood: 4 } }] },
     glassblower: { name: 'Glassblower', recipes: [{ id: 'glass', from: { sand: 1 }, to: { glass: 1 } }] },
-    smeltery: { name: 'Smeltery', recipes: [{ id: 'iron', from: { ore: 1 }, to: { iron: 1 } }] },
-    blacksmith: { name: 'Blacksmith', recipes: [{ id: 'axe', from: { wood: 5 }, to: { axe: 1 } }, { id: 'axe_stone', from: { stone: 3, wood: 2 }, to: { axe_stone: 1 } }, { id: 'axe_iron', from: { iron: 3, wood: 2 }, to: { axe_iron: 1 } }, { id: 'pickaxe', from: { wood: 5 }, to: { pickaxe: 1 } }, { id: 'pickaxe_stone', from: { stone: 3, wood: 2 }, to: { pickaxe_stone: 1 } }, { id: 'pickaxe_iron', from: { iron: 3, wood: 2 }, to: { pickaxe_iron: 1 } }] },
+    smeltery: { name: 'Smeltery', recipes: [{ id: 'iron', from: { ore: 1 }, to: { iron: 1 } }, { id: 'gold', from: { goldore: 1 }, to: { gold: 1 } }] },
+    blacksmith: { name: 'Blacksmith', recipes: [{ id: 'axe', from: { wood: 5 }, to: { axe: 1 } }, { id: 'axe_stone', from: { stone: 3, wood: 2 }, to: { axe_stone: 1 } }, { id: 'axe_iron', from: { iron: 3, wood: 2 }, to: { axe_iron: 1 } }, { id: 'axe_gold', from: { gold: 3, wood: 2 }, to: { axe_gold: 1 } }, { id: 'axe_diamond', from: { diamond: 3, wood: 2 }, to: { axe_diamond: 1 } }, { id: 'pickaxe', from: { wood: 5 }, to: { pickaxe: 1 } }, { id: 'pickaxe_stone', from: { stone: 3, wood: 2 }, to: { pickaxe_stone: 1 } }, { id: 'pickaxe_iron', from: { iron: 3, wood: 2 }, to: { pickaxe_iron: 1 } }, { id: 'pickaxe_gold', from: { gold: 3, wood: 2 }, to: { pickaxe_gold: 1 } }, { id: 'pickaxe_diamond', from: { diamond: 3, wood: 2 }, to: { pickaxe_diamond: 1 } }] },
     weaver: { name: 'Weaver', recipes: [{ id: 'cloth', from: { flax: 3 }, to: { cloth: 1 } }] },
   };
   // how many times could this recipe be done with the bag?
@@ -148,11 +148,12 @@
   // ------------------------------------------------------------------ the workers (called every hour for whoever is working at a block)
   // crafting blocks: the worker turns goods of a workplace store into the product, into a workplace store (nothing if there is no input or no room)
   const RATE = { sawmill: 2, glassblower: 2, smeltery: 2, weaver: 1, blacksmith: 1 };
+  const FUEL = { glassblower: 8, smeltery: 8 }; // items one coal heats (Warrenwick: 1 coal smelts 8 items); without coal nothing is made
   const TOOL_STOCK = 2; // the toolsmith makes a tool only while the stores hold fewer than this many of it (and it is not made for nothing)
   // TOOLS wear out with every use (one use = a tree felled / an hour of mining); a better tool lasts longer AND works faster (placeholders)
   const TOOLS = {
-    axe: { kind: 'axe', tier: 0, speed: 1, uses: 8 }, axe_stone: { kind: 'axe', tier: 1, speed: 1.5, uses: 20 }, axe_iron: { kind: 'axe', tier: 2, speed: 2, uses: 50 },
-    pickaxe: { kind: 'pick', tier: 0, speed: 1, uses: 8 }, pickaxe_stone: { kind: 'pick', tier: 1, speed: 1.5, uses: 20 }, pickaxe_iron: { kind: 'pick', tier: 2, speed: 2, uses: 50 },
+    axe: { kind: 'axe', tier: 0, speed: 1, uses: 8 }, axe_stone: { kind: 'axe', tier: 1, speed: 1.5, uses: 20 }, axe_iron: { kind: 'axe', tier: 2, speed: 2, uses: 50 }, axe_gold: { kind: 'axe', tier: 3, speed: 2.5, uses: 80 }, axe_diamond: { kind: 'axe', tier: 4, speed: 3, uses: 200 },
+    pickaxe: { kind: 'pick', tier: 0, speed: 1, uses: 8 }, pickaxe_stone: { kind: 'pick', tier: 1, speed: 1.5, uses: 20 }, pickaxe_iron: { kind: 'pick', tier: 2, speed: 2, uses: 50 }, pickaxe_gold: { kind: 'pick', tier: 3, speed: 2.5, uses: 80 }, pickaxe_diamond: { kind: 'pick', tier: 4, speed: 3, uses: 200 },
   };
   // the best tool of a kind in the stores: { good, chest, tool } or null (the nearest store that holds the best tier)
   function bestTool(st, rooms, kind, from) {
@@ -170,21 +171,27 @@
   const worn = (st, chest, good) => (st.wear && st.wear[chest + ':' + good]) || 0;
   const inStores = (st, rooms, g) => K.chests(st, rooms).reduce((n, k) => n + (isStore(st, rooms, k) ? (K.contents(st, k)[g] || 0) : 0), 0); // times the recipe per hour
   const space = (st, k) => K.CAP - K.total(st, k);
-  function workshop(st, rooms, kind, tile) {
+  function workshop(st, rooms, kind, tile, c) {
+    c = c || {};
     const public_ = (k) => C.chestKind(st, rooms, k).kind === 'public', all = STATIONS[kind].recipes;
     let made = 0;
     for (let t = 0; t < RATE[kind]; t++) {
       // (the toolsmith picks the first tool that the stores lack and that he can make from what is there; the others have one recipe)
       const can = (q) => Object.entries(q.from).every(([g, n]) => K.chests(st, rooms).some((k) => public_(k) && (K.contents(st, k)[g] || 0) >= n));
-      const r = kind === 'blacksmith' ? all.find((q) => inStores(st, rooms, Object.keys(q.to)[0]) < TOOL_STOCK && can(q)) : all[0];
+      const r = kind === 'blacksmith' ? all.find((q) => inStores(st, rooms, Object.keys(q.to)[0]) < TOOL_STOCK && can(q)) : all.find(can); // (a smeltery smelts what is there: iron ore first, then gold ore)
       if (!r) break;
+      if (FUEL[kind] && !(c.fuel > 0)) { // a coal for the next 8 items
+        const coal = K.nearest(st, rooms, tile, (k) => public_(k) && (K.contents(st, k).coal || 0) > 0);
+        if (coal == null) break;
+        K.remove(st, coal, 'coal', 1); c.fuel = FUEL[kind];
+      }
       const out = Object.entries(r.to)[0];
       const src = K.nearest(st, rooms, tile, (k) => public_(k) && Object.entries(r.from).every(([g, n]) => (K.contents(st, k)[g] || 0) >= n));
       if (src == null) break;
       for (const [g, n] of Object.entries(r.from)) K.remove(st, src, g, n);
       const dst = K.nearest(st, rooms, tile, (k) => public_(k) && space(st, k) >= out[1]);
       if (dst == null) { for (const [g, n] of Object.entries(r.from)) K.put(st, src, g, n); break; } // (no room for the product: the input stays)
-      K.put(st, dst, out[0], out[1]); made++;
+      K.put(st, dst, out[0], out[1]); made++; if (FUEL[kind]) c.fuel--;
     }
     return made;
   }
@@ -222,20 +229,23 @@
     }
     return got;
   }
-  // the miner brings stone every hour and iron ore every third hour (a statistical trip, as in Warrenwick: nobody digs a shaft here)
+  // the miner brings stone every hour, iron ore every third hour (stone pickaxe or better), gold ore every fourth and diamonds every sixth hour (iron pickaxe or better) (a statistical trip, as in Warrenwick: nobody digs a shaft here)
+  // what a pickaxe of each STEP can bring: a wooden one only stone and the minerals that are needed (coal, salt), a stone one also iron ore, an iron one also gold ore, a gold one also diamonds
+  const MINERALS = [{ good: 'stone', tier: 0, every: 1, n: 2 }, { good: 'coal', tier: 0, every: 3, n: 1 }, { good: 'salt', tier: 0, every: 5, n: 1 }, { good: 'ore', tier: 1, every: 3, n: 1 }, { good: 'goldore', tier: 2, every: 4, n: 1 }, { good: 'diamond', tier: 3, every: 6, n: 0.5 }];
   function mine(st, rooms, tile, c) {
     const pick = bestTool(st, rooms, 'pick', tile); if (!pick) return 0; // (no pickaxe in any store: he waits)
-    c.mineTick = (c.mineTick || 0) + 1; c.stoneAcc = (c.stoneAcc || 0) + 2 * pick.tool.speed;
-    const stone = Math.floor(c.stoneAcc); c.stoneAcc -= stone;
-    const goods = [['stone', stone]];
-    if (c.mineTick % 3 === 0 && pick.tool.tier >= 1) { c.oreAcc = (c.oreAcc || 0) + pick.tool.speed; const ore = Math.floor(c.oreAcc); c.oreAcc -= ore; goods.push(['ore', ore]); } // (ore needs a stone or an iron pickaxe, as in Warrenwick)
+    c.mineTick = (c.mineTick || 0) + 1; const acc = c.acc = c.acc || {}, goods = [];
+    for (const m of MINERALS) { // every step needs the one below it: wood -> stone (and coal, salt), stone -> iron, iron -> gold, gold -> diamonds
+      if (pick.tool.tier < m.tier || c.mineTick % m.every) continue;
+      acc[m.good] = (acc[m.good] || 0) + m.n * pick.tool.speed; const n = Math.floor(acc[m.good]); acc[m.good] -= n; goods.push([m.good, n]);
+    }
     wear(st, pick);
     let moved = 0;
     for (const [g, n] of goods) { if (!n) continue; const d = K.deposit(st, rooms, tile, g, n, (k) => C.chestKind(st, rooms, k).kind === 'public'); moved += d.n; }
     return moved;
   }
   function work(st, rooms, kind, c) {
-    if (STATIONS[kind]) return workshop(st, rooms, kind, c.job);
+    if (STATIONS[kind]) return workshop(st, rooms, kind, c.job, c);
     if (kind === 'lumberjack') return lumberjack(st, rooms, c.job, c);
     if (kind === 'miner') return mine(st, rooms, c.job, c);
     return 0;
@@ -250,6 +260,6 @@
     }
   }
 
-  const api = { TOOLS, bestTool, wear, worn, fetch, putAll, takeAll, isStore, work, workshop, lumberjack, mine, hourly, RATE, LUMBER_RANGE, SAPLING_HOURS, stockNeeds, giveChest, WANT_MEALS, WANT_GRAIN, NAMES, SOURCE, name, list, me, have, add, take, harvestInfo, harvest, STATIONS, canCraft, craft, needs, give };
+  const api = { MINERALS, FUEL, TOOLS, bestTool, wear, worn, fetch, putAll, takeAll, isStore, work, workshop, lumberjack, mine, hourly, RATE, LUMBER_RANGE, SAPLING_HOURS, stockNeeds, giveChest, WANT_MEALS, WANT_GRAIN, NAMES, SOURCE, name, list, me, have, add, take, harvestInfo, harvest, STATIONS, canCraft, craft, needs, give };
   if (typeof module !== 'undefined') module.exports = api; else root.Goods = api;
 })(typeof window !== 'undefined' ? window : globalThis);
