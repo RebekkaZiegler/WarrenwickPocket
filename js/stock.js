@@ -39,8 +39,11 @@
     const chest = nearest(st, rooms, from, (k) => (contents(st, k)[good] || 0) > 0);
     return chest == null ? { n: 0, chest: null } : { n: remove(st, chest, good, n), chest };
   }
+  // meals: fresh ones and CURED ones (salted: they keep) both feed; the fresh ones go first
+  const meals = (st, i) => { const s = contents(st, i); return (s.meals || 0) + (s.cured || 0); };
+  function takeMeal(st, chest) { for (const g of ['meals', 'cured']) if (remove(st, chest, g, 1)) return g; return null; }
   const text = (st, tiles) => { const sum = {}; for (const k of tiles) for (const [g, n] of Object.entries(contents(st, k))) sum[g] = (sum[g] || 0) + n; return Object.entries(sum).map(([g, n]) => g + ' ' + n).join(', '); };
 
-  const api = { CAP, RANGE, chests, contents, total, nearest, put, remove, deposit, take, text, dist };
+  const api = { meals, takeMeal, CAP, RANGE, chests, contents, total, nearest, put, remove, deposit, take, text, dist };
   if (typeof module !== 'undefined') module.exports = api; else root.Stock = api;
 })(typeof window !== 'undefined' ? window : globalThis);

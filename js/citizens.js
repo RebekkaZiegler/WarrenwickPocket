@@ -207,7 +207,7 @@
     if (c.child || c.guest || c.phase === 'leaving' || asleepTime(hour) || fedOf(c) >= HUNGRY_AT) return null;
     const w = st.w, from = Math.round(c.y) * w + Math.round(c.x), poor = (c.money || 0) < MEAL_PRICE || c.bed == null;
     const myHouse = c.bed != null && m.roomAt.has(c.bed) ? m.building[m.roomAt.get(c.bed)] : null;
-    const meals = (k) => (K.contents(st, k).meals || 0) > 0 && beside(st, rooms, m, c, k) != null;
+    const meals = (k) => K.meals(st, k) > 0 && beside(st, rooms, m, c, k) != null;
     const find = (wanted, pay) => {
       const chest = K.nearest(st, rooms, from, (k) => { if (!meals(k)) return false; const q = chestKind(st, rooms, k); return q.kind === wanted && (wanted !== 'home' || (myHouse != null && q.building === myHouse)); });
       if (chest == null) return null;
@@ -233,7 +233,7 @@
   }
   function eatMeal(st, c) {
     c.goal = null; c.path = [];
-    if (c.mealFrom != null && !K.remove(st, c.mealFrom, 'meals', 1)) { c.wait = 2; return; } // (somebody else was quicker)
+    if (c.mealFrom != null && !K.takeMeal(st, c.mealFrom)) { c.wait = 2; return; } // (somebody else was quicker)
     if (c.mealFrom == null || c.mealPay) { c.money -= MEAL_PRICE; st.colony.money += MEAL_PRICE; st.colony.meals = (st.colony.meals || 0) + 1; }
     c.fed = 100; c.state = 'eating'; c.wait = 2;
   }

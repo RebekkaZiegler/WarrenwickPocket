@@ -11,9 +11,9 @@
   const C = typeof module !== 'undefined' ? require('./citizens.js') : root.Citizens;
   const B = typeof module !== 'undefined' ? require('./builder.js') : root.Builder;
 
-  const NAMES = { log: 'Logs', wood: 'Planks', stone: 'Stone', sand: 'Sand', glass: 'Glass', ore: 'Iron ore', iron: 'Iron', flax: 'Flax', cloth: 'Cloth', clay: 'Clay', wax: 'Wax', coal: 'Coal', salt: 'Salt', goldore: 'Gold ore', gold: 'Gold', diamond: 'Diamond', grain: 'Grain', meals: 'Meals', axe: 'Wooden axe', axe_stone: 'Stone axe', axe_iron: 'Iron axe', axe_gold: 'Gold axe', axe_diamond: 'Diamond axe', pickaxe_gold: 'Gold pickaxe', pickaxe_diamond: 'Diamond pickaxe', pickaxe: 'Wooden pickaxe', pickaxe_stone: 'Stone pickaxe', pickaxe_iron: 'Iron pickaxe' };
+  const NAMES = { log: 'Logs', wood: 'Planks', stone: 'Stone', sand: 'Sand', glass: 'Glass', ore: 'Iron ore', iron: 'Iron', flax: 'Flax', cloth: 'Cloth', clay: 'Clay', wax: 'Wax', cured: 'Cured meals', coal: 'Coal', salt: 'Salt', goldore: 'Gold ore', gold: 'Gold', diamond: 'Diamond', grain: 'Grain', meals: 'Meals', axe: 'Wooden axe', axe_stone: 'Stone axe', axe_iron: 'Iron axe', axe_gold: 'Gold axe', axe_diamond: 'Diamond axe', pickaxe_gold: 'Gold pickaxe', pickaxe_diamond: 'Diamond pickaxe', pickaxe: 'Wooden pickaxe', pickaxe_stone: 'Stone pickaxe', pickaxe_iron: 'Iron pickaxe' };
   // where a good comes from (shown on the cards)
-  const SOURCE = { log: 'Fell trees: select a tree and press Fell.', wood: 'Craft planks from logs at a Sawmill.', stone: 'Mine mountains: select a mountain tile.', sand: 'Dig sand: select a sand tile.', glass: 'Craft glass from sand at a Glassblower.', ore: 'Mine a mountain peak.', iron: 'Smelt iron ore at a Smeltery.', flax: 'Cut grass: select a grass tile.', cloth: 'Weave flax into cloth at a Weaver.', clay: 'Dig soil: select a soil tile.', wax: 'Not to be had yet (it comes with the beekeeper).', coal: 'A miner brings it (any pickaxe): fuel for glass and iron.', salt: 'A miner brings it (any pickaxe).', goldore: 'Mine it with an iron pickaxe or better (a miner brings it).', gold: 'Smelt gold ore at a Smeltery.', diamond: 'Mine it with a gold pickaxe or better (a miner brings it).', axe_gold: 'Craft it at a Blacksmith (3 gold, 2 planks).', axe_diamond: 'Craft it at a Blacksmith (3 diamonds, 2 planks).', pickaxe_gold: 'Craft it at a Blacksmith (3 gold, 2 planks).', pickaxe_diamond: 'Craft it at a Blacksmith (3 diamonds, 2 planks).', grain: 'Nothing in the bag yet makes grain: the farm grows it into its chest.', meals: 'Nothing in the bag yet makes meals: the kitchen cooks them from grain.', axe: 'Craft it at a Blacksmith (5 planks).', axe_stone: 'Craft it at a Blacksmith (3 stone, 2 planks).', axe_iron: 'Craft it at a Blacksmith (3 iron, 2 planks).', pickaxe: 'Craft it at a Blacksmith (5 planks).', pickaxe_stone: 'Craft it at a Blacksmith (3 stone, 2 planks).', pickaxe_iron: 'Craft it at a Blacksmith (3 iron, 2 planks).' };
+  const SOURCE = { log: 'Fell trees: select a tree and press Fell.', wood: 'Craft planks from logs at a Sawmill.', stone: 'Mine mountains: select a mountain tile.', sand: 'Dig sand: select a sand tile.', glass: 'Craft glass from sand at a Glassblower.', ore: 'Mine a mountain peak.', iron: 'Smelt iron ore at a Smeltery.', flax: 'Cut grass: select a grass tile.', cloth: 'Weave flax into cloth at a Weaver.', clay: 'Dig soil: select a soil tile.', wax: 'Not to be had yet (it comes with the beekeeper).', cured: 'The cook salts meals (4 meals + 1 salt).', coal: 'A miner brings it (any pickaxe): fuel for glass and iron.', salt: 'A miner brings it (any pickaxe). Salt is for CURING food so that it keeps.', goldore: 'Mine it with an iron pickaxe or better (a miner brings it).', gold: 'Smelt gold ore at a Smeltery.', diamond: 'Mine it with a gold pickaxe or better (a miner brings it).', axe_gold: 'Craft it at a Blacksmith (3 gold, 2 planks).', axe_diamond: 'Craft it at a Blacksmith (3 diamonds, 2 planks).', pickaxe_gold: 'Craft it at a Blacksmith (3 gold, 2 planks).', pickaxe_diamond: 'Craft it at a Blacksmith (3 diamonds, 2 planks).', grain: 'Nothing in the bag yet makes grain: the farm grows it into its chest.', meals: 'Nothing in the bag yet makes meals: the kitchen cooks them from grain.', axe: 'Craft it at a Blacksmith (5 planks).', axe_stone: 'Craft it at a Blacksmith (3 stone, 2 planks).', axe_iron: 'Craft it at a Blacksmith (3 iron, 2 planks).', pickaxe: 'Craft it at a Blacksmith (5 planks).', pickaxe_stone: 'Craft it at a Blacksmith (3 stone, 2 planks).', pickaxe_iron: 'Craft it at a Blacksmith (3 iron, 2 planks).' };
   const name = (g) => NAMES[g] || g;
   const list = (o) => Object.entries(o).map(([g, n]) => n + ' ' + (g === 'log' && n === 1 ? 'log' : name(g).toLowerCase())).join(', ');
 
@@ -89,7 +89,7 @@
   const WANT_MEALS = 8, WANT_GRAIN = 8;
   function stockNeeds(st, rooms) { // [{ chest, good, n }]
     const out = [], fl = st.floors[0], seen = new Set();
-    for (const k of K.chests(st, rooms)) if (C.chestKind(st, rooms, k).kind === 'hall') { const n = Math.min(WANT_MEALS - (K.contents(st, k).meals || 0), K.CAP - K.total(st, k)); if (n > 0) out.push({ chest: k, good: 'meals', n }); }
+    for (const k of K.chests(st, rooms)) if (C.chestKind(st, rooms, k).kind === 'hall') { const n = Math.min(WANT_MEALS - K.meals(st, k), K.CAP - K.total(st, k)); if (n > 0) out.push({ chest: k, good: 'meals', n }); }
     for (const key of Object.keys(fl.cells)) {
       const i = +key, c = fl.cells[i]; if (!c || c.kind !== 'kitchen' || !fl.plan[i]) continue;
       const k = K.nearest(st, rooms, i, () => true); if (k == null || seen.has(k)) continue; seen.add(k);
@@ -250,8 +250,34 @@
     if (kind === 'miner') return mine(st, rooms, c.job, c);
     return 0;
   }
+  // FOOD SPOILS: every hour a part of what lies in the chests goes bad (a fraction carries over, nothing is lost by rounding); fresh meals fast, grain slowly,
+  // CURED meals (salted) hardly at all. Spoiled food is thrown away (st.spoiled counts it). Placeholders.
+  const ROT = { meals: 0.03, grain: 0.004, cured: 0.004 };
+  function spoil(st) {
+    const rot = st.rot = st.rot || {};
+    for (const key of Object.keys(st.stock || {})) {
+      const s = st.stock[key];
+      for (const g of Object.keys(ROT)) {
+        if (!s[g]) continue;
+        const k = key + ':' + g; rot[k] = (rot[k] || 0) + s[g] * ROT[g];
+        const gone = Math.min(s[g], Math.floor(rot[k])); if (gone) { rot[k] -= gone; s[g] -= gone; if (!s[g]) delete s[g]; st.spoiled = (st.spoiled || 0) + gone; }
+      }
+    }
+  }
+  // CURING (pökeln): once a store holds CURE_AT meals the cook salts a batch: 4 meals + 1 salt (from a store) become 4 cured meals. Salt is for this, not for every meal.
+  const CURE_AT = 6, CURE_BATCH = 4;
+  function cure(st, rooms, tile) {
+    const store = (k) => C.chestKind(st, rooms, k).kind === 'public';
+    const salt = K.nearest(st, rooms, tile, (k) => store(k) && (K.contents(st, k).salt || 0) >= 1);
+    const fresh = K.nearest(st, rooms, tile, (k) => store(k) && (K.contents(st, k).meals || 0) >= CURE_AT);
+    if (salt == null || fresh == null) return 0;
+    K.remove(st, salt, 'salt', 1); K.remove(st, fresh, 'meals', CURE_BATCH); K.put(st, fresh, 'cured', CURE_BATCH);
+    st.curedMade = (st.curedMade || 0) + CURE_BATCH;
+    return CURE_BATCH;
+  }
   // saplings grow: after SAPLING_HOURS a tree stands there again (not where something was built meanwhile)
   function hourly(st) {
+    spoil(st);
     for (const key of Object.keys(st.saplings || {})) {
       const i = +key, s = st.saplings[i];
       if (--s.left > 0) continue;
@@ -260,6 +286,6 @@
     }
   }
 
-  const api = { MINERALS, FUEL, TOOLS, bestTool, wear, worn, fetch, putAll, takeAll, isStore, work, workshop, lumberjack, mine, hourly, RATE, LUMBER_RANGE, SAPLING_HOURS, stockNeeds, giveChest, WANT_MEALS, WANT_GRAIN, NAMES, SOURCE, name, list, me, have, add, take, harvestInfo, harvest, STATIONS, canCraft, craft, needs, give };
+  const api = { spoil, cure, ROT, CURE_AT, MINERALS, FUEL, TOOLS, bestTool, wear, worn, fetch, putAll, takeAll, isStore, work, workshop, lumberjack, mine, hourly, RATE, LUMBER_RANGE, SAPLING_HOURS, stockNeeds, giveChest, WANT_MEALS, WANT_GRAIN, NAMES, SOURCE, name, list, me, have, add, take, harvestInfo, harvest, STATIONS, canCraft, craft, needs, give };
   if (typeof module !== 'undefined') module.exports = api; else root.Goods = api;
 })(typeof window !== 'undefined' ? window : globalThis);

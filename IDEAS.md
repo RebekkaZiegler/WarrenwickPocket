@@ -2,6 +2,13 @@
 
 **Reihenfolge:** Erst wird die Kolonie weitergebaut. Nichts auf dieser Seite wird angefangen, bevor es drankommt.
 
+## Rezepte, Salz und Haltbarmachen (Rebekka, 2026-12-04)
+
+- Nicht jedes Gericht braucht Salz (süße Gerichte zum Beispiel nicht). Salz ist vor allem fürs Pökeln da.
+- Lebensmittel sollen haltbar gemacht werden können. Im großen Spiel steht das nur als Idee in docs/IDEAS.md ("Food and spoilage": verderben, haltbar machen durch Mehl, Einlegen, Trocknen, Räuchern; Stufe 1: Räucherfleisch, Pökelfleisch). Gebaut ist dort nichts.
+- Hier schon da (erster Schritt): Essen verdirbt, ein Koch pökelt Mahlzeiten mit Salz vom Bergmann (siehe MECHANICS.md).
+- **Als Nächstes gemeinsam:** die Rezepte durchgehen (welches Gericht braucht Salz, welches nicht, wie lange hält was, Trocknen, Räuchern, Einlegen, Fleisch und Fisch) und dann die eine allgemeine Mahlzeit durch echte Gerichte ersetzen.
+
 ## Besondere Orte und Entdeckerreisen (Idee vom 2026-12-01)
 
 **Die Idee**

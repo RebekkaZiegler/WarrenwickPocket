@@ -334,6 +334,7 @@
         const got = { n: 0, chest: Stock.nearest(st, rooms, c.job, (k) => store(k) && (Stock.contents(st, k).grain || 0) > 0) };
         if (got.chest != null) got.n = Stock.remove(st, got.chest, 'grain', MEALS_PER_HOUR);
         if (got.n) { const put = Stock.deposit(st, rooms, c.job, 'meals', got.n, store); if (put.n < got.n) Stock.put(st, got.chest, 'grain', got.n - put.n); } // (no room for the meals: the grain stays)
+        G.cure(st, rooms, c.job); // (and salts what is too much to eat soon)
       }
     }
   }
@@ -346,11 +347,11 @@
     for (const c of st.citizens) { const h = buildingOf(m, c); if (h != null && !c.child) { if (!homes.has(h)) homes.set(h, []); homes.get(h).push(c); } }
     for (const [home, house] of homes) {
       const mine = Stock.chests(st, rooms).filter((k) => { const q = C.chestKind(st, rooms, k); return q.kind === 'home' && q.building === home; });
-      const meals = mine.reduce((n, k) => n + (Stock.contents(st, k).meals || 0), 0); if (meals < DONATE_FROM) continue;
+      const meals = mine.reduce((n, k) => n + Stock.meals(st, k), 0); if (meals < DONATE_FROM) continue;
       const chance = DONATE_CHANCE * houseHappiness(rooms, m, home) * Math.min(1, meals / DONATE_FULL);
       if (rand(st) >= chance) continue;
-      const to = hall.find((k) => Stock.total(st, k) < Stock.CAP), from = mine.find((k) => (Stock.contents(st, k).meals || 0) > 0); if (to == null || from == null) continue;
-      Stock.remove(st, from, 'meals', 1); Stock.put(st, to, 'meals', 1); st.colony.donated = (st.colony.donated || 0) + 1;
+      const to = hall.find((k) => Stock.total(st, k) < Stock.CAP), from = mine.find((k) => Stock.meals(st, k) > 0); if (to == null || from == null) continue;
+      Stock.put(st, to, Stock.takeMeal(st, from), 1); st.colony.donated = (st.colony.donated || 0) + 1;
       say(house[0].name + ' put a meal into the Town Hall chest for those in need.');
     }
   }
