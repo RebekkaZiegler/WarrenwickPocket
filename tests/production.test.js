@@ -74,16 +74,44 @@ for (const [kind, from, to] of [['glassblower', { sand: 4 }, { glass: 2 }], ['sm
   K.put(w.st, w.open, 'pickaxe', 1); for (let h = 0; h < 3; h++) P.produce(w.st, rooms);
   assert.deepStrictEqual(K.contents(w.st, w.open), { pickaxe: 1, stone: 6 }, 'a wooden pickaxe brings stone, never ore');
   K.remove(w.st, w.open, 'stone', 6); K.put(w.st, w.open, 'pickaxe_stone', 1); for (let h = 0; h < 3; h++) P.produce(w.st, rooms);
-  assert.strictEqual(K.contents(w.st, w.open).ore, 1, 'a stone pickaxe also gets ore'); assert.strictEqual(K.contents(w.st, w.open).stone, 6);
+  assert.strictEqual(K.contents(w.st, w.open).ore, 1, 'a stone pickaxe also gets ore'); assert.strictEqual(K.contents(w.st, w.open).stone, 9, 'and works 1.5 times as fast: 3 stone an hour');
+}
+// ---- tools wear out with every use; better tools last longer and work faster
+{
+  // the axe: a wooden one fells 1 tree an hour and breaks after 8 trees; a stone one 1.5 an hour (the half carries over), an iron one 2
+  const trees = (w, n) => { for (let k = 0; k < n; k++) w.st.land.tree[at(24 + k, 3)] = 1; };
+  const felled = (w, n) => { let c = 0; for (let k = 0; k < n; k++) if (!w.st.land.tree[at(24 + k, 3)]) c++; return c; };
+  const wood = world(true), cw = worker(wood, at(20, 3)); trees(wood, 12); K.put(wood.st, wood.open, 'axe', 1);
+  for (let h = 0; h < 8; h++) P.produce(wood.st, wood.rooms());
+  assert.strictEqual(felled(wood, 12), 8, '8 trees, 1 an hour'); assert.ok(!K.contents(wood.st, wood.open).axe, 'the wooden axe broke with its 8th use'); assert.strictEqual(wood.st.broken, 1);
+  P.produce(wood.st, wood.rooms()); assert.strictEqual(felled(wood, 12), 8, 'no axe left: he waits (the toolsmith has to make one)');
+  const st1 = world(true), c1 = worker(st1, at(20, 3)); trees(st1, 12); K.put(st1.st, st1.open, 'axe_stone', 1);
+  P.produce(st1.st, st1.rooms()); assert.strictEqual(felled(st1, 12), 1); P.produce(st1.st, st1.rooms()); assert.strictEqual(felled(st1, 12), 3, '1.5 an hour: 1, then 2');
+  assert.strictEqual(G.worn(st1.st, st1.open, 'axe_stone'), 3, 'three uses so far');
+  const ir = world(true), ci = worker(ir, at(20, 3)); trees(ir, 12); K.put(ir.st, ir.open, 'axe_iron', 1);
+  P.produce(ir.st, ir.rooms()); assert.strictEqual(felled(ir, 12), 2, 'an iron axe: 2 trees an hour');
+  assert.ok(G.TOOLS.axe_iron.uses > G.TOOLS.axe_stone.uses && G.TOOLS.axe_stone.uses > G.TOOLS.axe.uses, 'the better the tool, the longer it lasts');
+  assert.ok(G.TOOLS.pickaxe_iron.speed > G.TOOLS.pickaxe_stone.speed && G.TOOLS.pickaxe_stone.speed > G.TOOLS.pickaxe.speed, 'and the faster it works');
+  // the best tool of the stores is used; the worn one is the one that breaks
+  const both = world(true), cb = worker(both, at(20, 3)); trees(both, 4); K.put(both.st, both.open, 'axe', 1); K.put(both.st, both.open, 'axe_iron', 1);
+  P.produce(both.st, both.rooms()); P.produce(both.st, both.rooms());
+  assert.strictEqual(G.worn(both.st, both.open, 'axe_iron'), 4, 'the iron axe is used, not the wooden one'); assert.strictEqual(G.worn(both.st, both.open, 'axe'), 0);
+  // the miner: a wooden pickaxe breaks after 8 hours; an iron one brings 4 stone an hour and 2 ore every third hour
+  const mn = world(true), cm = worker(mn, at(20, 8)); K.put(mn.st, mn.open, 'pickaxe', 1);
+  for (let h = 0; h < 9; h++) { K.remove(mn.st, mn.open, 'stone', 99); P.produce(mn.st, mn.rooms()); }
+  assert.ok(!K.contents(mn.st, mn.open).pickaxe && !K.contents(mn.st, mn.open).stone, 'it broke after 8 hours, the 9th hour brought nothing'); assert.strictEqual(mn.st.broken, 1);
+  const mi = world(true), cmi = worker(mi, at(20, 8)); K.put(mi.st, mi.open, 'pickaxe_iron', 1);
+  for (let h = 0; h < 3; h++) P.produce(mi.st, mi.rooms());
+  assert.strictEqual(K.contents(mi.st, mi.open).stone, 12); assert.strictEqual(K.contents(mi.st, mi.open).ore, 2);
 }
 // ---- the toolsmith: makes the tools the stores lack (2 of each at most), the lumberjack and miner chips ask for an axe / pickaxe
 {
   const w = world(false); w.f.cells[at(2, 3)] = { t: 'item', kind: 'blacksmith' }; w.f.plan[at(2, 3)] = { t: 'item', kind: 'blacksmith' };
   const rooms = w.rooms(); worker(w, at(2, 3)); K.put(w.st, w.shop, 'wood', 15);
-  P.produce(w.st, rooms); assert.deepStrictEqual(say(w), { wood: 10, axe: 1 }, 'the first tool he makes: an axe');
+  P.produce(w.st, rooms); assert.deepStrictEqual(say(w), { wood: 10, axe: 1 }, 'the first tool he makes: a wooden axe');
   P.produce(w.st, rooms); P.produce(w.st, rooms); assert.deepStrictEqual(say(w), { axe: 2, pickaxe: 1 }, 'axe 2, then the wooden pickaxe (5 planks each)');
   K.put(w.st, w.shop, 'wood', 2); K.put(w.st, w.shop, 'stone', 3); P.produce(w.st, rooms);
-  assert.strictEqual(say(w).pickaxe_stone, 1, 'a stone pickaxe from 3 stone + 2 planks'); assert.strictEqual(K.total(w.st, w.shop) <= 20, true);
+  assert.strictEqual(say(w).axe_stone, 1, 'a stone axe from 3 stone + 2 planks (the axes come before the pickaxes)'); assert.strictEqual(K.total(w.st, w.shop) <= 20, true);
   assert.ok(G.canCraft(w.st, 'blacksmith', 'axe') === 0);
 }
 {

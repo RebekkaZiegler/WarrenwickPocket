@@ -30,7 +30,7 @@
     ['Glass', 'the glassblower: 1 sand makes 1 glass.'],
     ['Smeltery', '1 iron ore makes 1 iron.'],
     ['Weaver', '3 flax make 1 cloth.'],
-    ['Smith', 'the blacksmith: axe 5 planks, wooden pickaxe 5 planks, stone pickaxe 3 stone + 2 planks, iron pickaxe 3 iron + 2 planks. The lumberjack needs an axe in a store, the miner a pickaxe (ore only with a stone or iron one); the toolsmith keeps 2 of each tool in stock.'],
+    ['Smith', 'the blacksmith: wooden axe or pickaxe 5 planks, stone one 3 stone + 2 planks, iron one 3 iron + 2 planks. The lumberjack needs an axe in a store, the miner a pickaxe (ore only with a stone or iron one). Tools wear out with every use; stone lasts longer and works 1.5 x as fast, iron even longer and 2 x as fast. The toolsmith keeps 2 of each in stock.'],
     ['Workers', 'a crafting block in a closed room with a door gets a worker (7-17) who crafts from the workplace store beside it into a store; the lumberjack (in the open) fells the nearest tree within 25 tiles, the logs go into a store and a sapling grows into a tree again in a day; the miner brings stone and now and then ore. All need a store (a chest outside any home) within 30 tiles. The builder fetches what he lacks from the stores by himself.'],
     ['Where from', 'select a tree (logs), mountain (stone), mountain peak (ore), sand, soil (clay) or grass (flax) and press the button. What the builder lacks shows as a number at the left: select it and press Add.'],
   ];
@@ -685,9 +685,11 @@
     else if (h) { lines.push('Gives ' + h.n + ' ' + Goods.name(h.good).toLowerCase() + (DIGS_LEFT(h, i) || '') + '.'); buttons.push({ label: h.verb + ': ' + h.n + ' ' + Goods.name(h.good).toLowerCase(), act: 'collect' }); }
     if (c && c.kind === 'chest' && p && Goods.isStore(st, rooms, i)) buttons.push({ label: 'Put in what you carry', act: 'putall', off: !Object.keys(Goods.me(st).inv).length }, { label: 'Take everything', act: 'takeall', off: !Stock.total(st, i) });
     const station = c && !p ? null : c && Goods.STATIONS[c.kind];
+    if (station && c.kind === 'blacksmith') lines.push('Tools worn out so far: ' + (st.broken || 0) + '. Every use wears a tool (a tree felled, an hour of mining); a better tool lasts longer and works faster.');
     if (station) for (const r of station.recipes) {
       const n = Goods.canCraft(st, c.kind, r.id);
-      lines.push(Goods.list(r.from) + ' -> ' + Goods.list(r.to) + '. In your bag: ' + Goods.list(Object.fromEntries(Object.keys(r.from).map((g) => [g, Goods.have(st, g)]))) + '.');
+      const tool = Goods.TOOLS[Object.keys(r.to)[0]];
+      lines.push((tool ? Goods.name(Object.keys(r.to)[0]) + ' (lasts ' + tool.uses + ' uses, works x' + tool.speed + '): ' : '') + Goods.list(r.from) + ' -> ' + Goods.list(r.to) + '. In your bag: ' + Goods.list(Object.fromEntries(Object.keys(r.from).map((g) => [g, Goods.have(st, g)]))) + '.');
       buttons.push({ label: 'Craft 1', act: 'craft', arg: { s: c.kind, id: r.id, n: 1 }, off: n < 1 }, { label: 'Craft all' + (n ? ' (' + n + ')' : ''), act: 'craft', arg: { s: c.kind, id: r.id, n: 'all' }, off: n < 1 });
     }
     const rm = roomOf(x, y); if (rm) lines.push(roomText(rm)); else if (!thing) lines.push('In the ' + World.BIOMES[st.land.biome[i]] + '.');

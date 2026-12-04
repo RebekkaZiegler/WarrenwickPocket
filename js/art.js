@@ -384,6 +384,8 @@
       r(7, 6, 4, 2, '#ff8a2a'); r(8, 6, 2, 1, '#ffd060'); r(13, 2, 1, 7, WOOD.l); r(11, 1, 5, 2, '#8c919c'); r(11, 1, 5, 1, '#d4d8e0');
     }), OL),
     g_axe: () => outline(mk(16, 16, (r) => { r(7, 3, 2, 11, WOOD.l); r(7, 3, 1, 11, WOOD.h); r(2, 2, 6, 5, '#aeb6c2'); r(2, 2, 6, 1, '#e8ecf2'); r(2, 6, 3, 1, '#7a8290'); }), OL),
+    g_axe_stone: () => outline(mk(16, 16, (r) => { r(7, 3, 2, 11, WOOD.l); r(7, 3, 1, 11, WOOD.h); r(2, 2, 6, 5, STONE.m); r(2, 2, 6, 1, STONE.h); r(2, 6, 3, 1, STONE.d); }), OL),
+    g_axe_iron: () => outline(mk(16, 16, (r) => { r(7, 3, 2, 11, WOOD.l); r(7, 3, 1, 11, WOOD.h); r(2, 2, 6, 5, '#c9d0da'); r(2, 2, 6, 1, '#ffffff'); r(2, 6, 3, 1, '#8f98a6'); }), OL),
     g_pickaxe: () => outline(mk(16, 16, (r) => { r(7, 4, 2, 10, WOOD.l); r(2, 3, 12, 2, '#c9935a'); r(1, 4, 2, 2, '#c9935a'); r(13, 4, 2, 2, '#c9935a'); r(2, 3, 12, 1, '#e0b078'); }), OL),
     g_pickaxe_stone: () => outline(mk(16, 16, (r) => { r(7, 4, 2, 10, WOOD.l); r(2, 3, 12, 2, STONE.m); r(1, 4, 2, 2, STONE.m); r(13, 4, 2, 2, STONE.m); r(2, 3, 12, 1, STONE.h); }), OL),
     g_pickaxe_iron: () => outline(mk(16, 16, (r) => { r(7, 4, 2, 10, WOOD.l); r(2, 3, 12, 2, '#aeb6c2'); r(1, 4, 2, 2, '#aeb6c2'); r(13, 4, 2, 2, '#aeb6c2'); r(2, 3, 12, 1, '#eef1f5'); }), OL),
