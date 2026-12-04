@@ -11,9 +11,9 @@
   const C = typeof module !== 'undefined' ? require('./citizens.js') : root.Citizens;
   const B = typeof module !== 'undefined' ? require('./builder.js') : root.Builder;
 
-  const NAMES = { log: 'Logs', wood: 'Planks', stone: 'Stone', sand: 'Sand', glass: 'Glass', ore: 'Iron ore', iron: 'Iron', flax: 'Flax', cloth: 'Cloth', clay: 'Clay', wax: 'Wax', cured: 'Cured meals', coal: 'Coal', salt: 'Salt', goldore: 'Gold ore', gold: 'Gold', diamond: 'Diamond', grain: 'Grain', meals: 'Meals', axe: 'Wooden axe', axe_stone: 'Stone axe', axe_iron: 'Iron axe', axe_gold: 'Gold axe', axe_diamond: 'Diamond axe', pickaxe_gold: 'Gold pickaxe', pickaxe_diamond: 'Diamond pickaxe', pickaxe: 'Wooden pickaxe', pickaxe_stone: 'Stone pickaxe', pickaxe_iron: 'Iron pickaxe' };
+  const NAMES = { log: 'Logs', wood: 'Planks', stone: 'Stone', sand: 'Sand', glass: 'Glass', ore: 'Iron ore', iron: 'Iron', flax: 'Flax', cloth: 'Cloth', clay: 'Clay', wax: 'Wax', cured: 'Cured meals', smoked: 'Smoked meals', flour: 'Flour', coal: 'Coal', salt: 'Salt', goldore: 'Gold ore', gold: 'Gold', diamond: 'Diamond', grain: 'Grain', meals: 'Meals', axe: 'Wooden axe', axe_stone: 'Stone axe', axe_iron: 'Iron axe', axe_gold: 'Gold axe', axe_diamond: 'Diamond axe', pickaxe_gold: 'Gold pickaxe', pickaxe_diamond: 'Diamond pickaxe', pickaxe: 'Wooden pickaxe', pickaxe_stone: 'Stone pickaxe', pickaxe_iron: 'Iron pickaxe' };
   // where a good comes from (shown on the cards)
-  const SOURCE = { log: 'Fell trees: select a tree and press Fell.', wood: 'Craft planks from logs at a Sawmill.', stone: 'Mine mountains: select a mountain tile.', sand: 'Dig sand: select a sand tile.', glass: 'Craft glass from sand at a Glassblower.', ore: 'Mine a mountain peak.', iron: 'Smelt iron ore at a Smeltery.', flax: 'Cut grass: select a grass tile.', cloth: 'Weave flax into cloth at a Weaver.', clay: 'Dig soil: select a soil tile.', wax: 'Not to be had yet (it comes with the beekeeper).', cured: 'The cook salts meals (4 meals + 1 salt).', coal: 'A miner brings it (any pickaxe): fuel for glass and iron.', salt: 'A miner brings it (any pickaxe). Salt is for CURING food so that it keeps.', goldore: 'Mine it with an iron pickaxe or better (a miner brings it).', gold: 'Smelt gold ore at a Smeltery.', diamond: 'Mine it with a gold pickaxe or better (a miner brings it).', axe_gold: 'Craft it at a Blacksmith (3 gold, 2 planks).', axe_diamond: 'Craft it at a Blacksmith (3 diamonds, 2 planks).', pickaxe_gold: 'Craft it at a Blacksmith (3 gold, 2 planks).', pickaxe_diamond: 'Craft it at a Blacksmith (3 diamonds, 2 planks).', grain: 'Nothing in the bag yet makes grain: the farm grows it into its chest.', meals: 'Nothing in the bag yet makes meals: the kitchen cooks them from grain.', axe: 'Craft it at a Blacksmith (5 planks).', axe_stone: 'Craft it at a Blacksmith (3 stone, 2 planks).', axe_iron: 'Craft it at a Blacksmith (3 iron, 2 planks).', pickaxe: 'Craft it at a Blacksmith (5 planks).', pickaxe_stone: 'Craft it at a Blacksmith (3 stone, 2 planks).', pickaxe_iron: 'Craft it at a Blacksmith (3 iron, 2 planks).' };
+  const SOURCE = { log: 'Fell trees: select a tree and press Fell.', wood: 'Craft planks from logs at a Sawmill.', stone: 'Mine mountains: select a mountain tile.', sand: 'Dig sand: select a sand tile.', glass: 'Craft glass from sand at a Glassblower.', ore: 'Mine a mountain peak.', iron: 'Smelt iron ore at a Smeltery.', flax: 'Cut grass: select a grass tile.', cloth: 'Weave flax into cloth at a Weaver.', clay: 'Dig soil: select a soil tile.', wax: 'Not to be had yet (it comes with the beekeeper).', cured: 'The cook salts meals above 12 fresh ones (1 meal + 1 salt).', smoked: 'The cook smokes meals above 12 fresh ones over a fire (1 meal + 1 coal) when there is no salt: keeps like cured food.', flour: 'The cook grinds the grain above 24 into flour (1 : 1): it keeps 540 days and is cooked like grain when the grain is gone.', coal: 'A miner brings it (any pickaxe): fuel for glass and iron.', salt: 'A miner brings it (any pickaxe). Salt is for CURING food so that it keeps.', goldore: 'Mine it with an iron pickaxe or better (a miner brings it).', gold: 'Smelt gold ore at a Smeltery.', diamond: 'Mine it with a gold pickaxe or better (a miner brings it).', axe_gold: 'Craft it at a Blacksmith (3 gold, 2 planks).', axe_diamond: 'Craft it at a Blacksmith (3 diamonds, 2 planks).', pickaxe_gold: 'Craft it at a Blacksmith (3 gold, 2 planks).', pickaxe_diamond: 'Craft it at a Blacksmith (3 diamonds, 2 planks).', grain: 'Nothing in the bag yet makes grain: the farm grows it into its chest.', meals: 'Nothing in the bag yet makes meals: the kitchen cooks them from grain.', axe: 'Craft it at a Blacksmith (5 planks).', axe_stone: 'Craft it at a Blacksmith (3 stone, 2 planks).', axe_iron: 'Craft it at a Blacksmith (3 iron, 2 planks).', pickaxe: 'Craft it at a Blacksmith (5 planks).', pickaxe_stone: 'Craft it at a Blacksmith (3 stone, 2 planks).', pickaxe_iron: 'Craft it at a Blacksmith (3 iron, 2 planks).' };
   const name = (g) => NAMES[g] || g;
   const list = (o) => Object.entries(o).map(([g, n]) => n + ' ' + (g === 'log' && n === 1 ? 'log' : name(g).toLowerCase())).join(', ');
 
@@ -255,7 +255,7 @@
   // FOOD SPOILS - the numbers of Warrenwick (scripts/spoilage.gd, Rebekka 2026-11-23): every day at 06:00 a share of the food in every store is thrown away; raw food (grain) keeps 60 days, cooked
   // dishes (meals) 15 days, preserved food (cured) 540 days. A DAMP store (water within 3 tiles) loses its food twice as fast (pests x2 later, when Pocket has animals). A fraction carries over
   // (rot per good and chest), whole items go when it reaches 1. Salt keeps for ever. Spoiled food is thrown away (st.spoiled counts it).
-  const SHELF_DAYS = { grain: 60, meals: 15, cured: 540 }, DAMP_FACTOR = 2, DAMP_RADIUS = 3, SPOIL_HOUR = 6;
+  const SHELF_DAYS = { grain: 60, meals: 15, cured: 540, smoked: 540, flour: 540 }, DAMP_FACTOR = 2, DAMP_RADIUS = 3, SPOIL_HOUR = 6;
   const SHELF = {}, ROT = {}; for (const g of Object.keys(SHELF_DAYS)) { SHELF[g] = SHELF_DAYS[g] * 24; ROT[g] = 1 / SHELF_DAYS[g]; } // ROT: the part that goes bad per DAY
   function damp(st, i) {
     const x0 = i % st.w, y0 = Math.floor(i / st.w);
@@ -280,15 +280,49 @@
   // CURING (pökeln), as the cook does it in Warrenwick: one item + one salt = one cured item (BATCH_PER_HOUR 6 at full speed), and ONLY what lies above a reserve of fresh food (RESERVE_FRESH 12):
   // fresh food is used first. (In Warrenwick this is meat and fish; Pocket has no meat yet, so the cooked meal stands in for it.)
   const RESERVE_FRESH = 12, CURE_BATCH = 6;
-  function cure(st, rooms, tile) {
+  function cure(st, rooms, tile, budget) {
     const store = (k) => C.chestKind(st, rooms, k).kind === 'public';
     const salt = K.nearest(st, rooms, tile, (k) => store(k) && (K.contents(st, k).salt || 0) >= 1);
     const fresh = K.nearest(st, rooms, tile, (k) => store(k) && (K.contents(st, k).meals || 0) > RESERVE_FRESH);
     if (salt == null || fresh == null) return 0;
-    const n = Math.min(CURE_BATCH, (K.contents(st, fresh).meals || 0) - RESERVE_FRESH, K.contents(st, salt).salt || 0);
+    const n = Math.min(budget == null ? CURE_BATCH : budget, (K.contents(st, fresh).meals || 0) - RESERVE_FRESH, K.contents(st, salt).salt || 0);
     K.remove(st, salt, 'salt', n); K.remove(st, fresh, 'meals', n); K.put(st, fresh, 'cured', n);
     st.curedMade = (st.curedMade || 0) + n;
     return n;
+  }
+  // SMOKING (as the cook does it in Warrenwick: meat over a fire, FUEL instead of salt): 1 meal + 1 coal = 1 smoked meal, again only above the reserve; salt is used first (cure), so smoking is what is left
+  function smoke(st, rooms, tile, budget) {
+    const store = (k) => C.chestKind(st, rooms, k).kind === 'public';
+    const fuel = K.nearest(st, rooms, tile, (k) => store(k) && (K.contents(st, k).coal || 0) >= 1);
+    const fresh = K.nearest(st, rooms, tile, (k) => store(k) && (K.contents(st, k).meals || 0) > RESERVE_FRESH);
+    if (fuel == null || fresh == null) return 0;
+    const n = Math.min(budget == null ? CURE_BATCH : budget, (K.contents(st, fresh).meals || 0) - RESERVE_FRESH, K.contents(st, fuel).coal || 0);
+    if (n <= 0) return 0;
+    K.remove(st, fuel, 'coal', n); K.remove(st, fresh, 'meals', n); K.put(st, fresh, 'smoked', n);
+    st.smokedMade = (st.smokedMade || 0) + n;
+    return n;
+  }
+  // FLOUR (Warrenwick: the baker; Pocket has no baker yet, the cook grinds): grain above WHEAT_RESERVE 24 (over all stores, a chest holds only 20) becomes flour 1 : 1; flour keeps 540 days
+  const WHEAT_RESERVE = 24;
+  function flour(st, rooms, tile, budget) {
+    const store = (k) => C.chestKind(st, rooms, k).kind === 'public';
+    const chests = K.chests(st, rooms).filter(store);
+    const grain = (k) => K.contents(st, k).grain || 0, total = chests.reduce((n, k) => n + grain(k), 0);
+    const from = chests.filter((k) => grain(k) > 0).sort((a, b) => grain(b) - grain(a))[0];
+    if (from == null || total <= WHEAT_RESERVE) return 0;
+    const n = Math.min(budget == null ? CURE_BATCH : budget, total - WHEAT_RESERVE, grain(from), K.CAP - K.total(st, from) + grain(from));
+    if (n <= 0) return 0;
+    K.remove(st, from, 'grain', n); K.put(st, from, 'flour', n);
+    st.flourMade = (st.flourMade || 0) + n;
+    return n;
+  }
+  // ONE hour of preserving "by the way": at most CURE_BATCH items per hour (6 at full speed): salt first, then smoking, then flour
+  function preserve(st, rooms, tile) {
+    let left = CURE_BATCH;
+    left -= cure(st, rooms, tile, left);
+    if (left > 0) left -= smoke(st, rooms, tile, left);
+    if (left > 0) left -= flour(st, rooms, tile, left);
+    return CURE_BATCH - left;
   }
   // saplings grow: after SAPLING_HOURS a tree stands there again (not where something was built meanwhile)
   function hourly(st, hour) {
@@ -301,6 +335,6 @@
     }
   }
 
-  const api = { SHELF, SHELF_DAYS, RICH, spoil, damp, cure, ROT, RESERVE_FRESH, SPOIL_HOUR, MINERALS, FUEL, TOOLS, bestTool, wear, worn, fetch, putAll, takeAll, isStore, work, workshop, lumberjack, mine, hourly, RATE, LUMBER_RANGE, SAPLING_HOURS, stockNeeds, giveChest, WANT_MEALS, WANT_GRAIN, NAMES, SOURCE, name, list, me, have, add, take, harvestInfo, harvest, STATIONS, canCraft, craft, needs, give };
+  const api = { SHELF, SHELF_DAYS, RICH, spoil, damp, cure, smoke, flour, preserve, WHEAT_RESERVE, ROT, RESERVE_FRESH, SPOIL_HOUR, MINERALS, FUEL, TOOLS, bestTool, wear, worn, fetch, putAll, takeAll, isStore, work, workshop, lumberjack, mine, hourly, RATE, LUMBER_RANGE, SAPLING_HOURS, stockNeeds, giveChest, WANT_MEALS, WANT_GRAIN, NAMES, SOURCE, name, list, me, have, add, take, harvestInfo, harvest, STATIONS, canCraft, craft, needs, give };
   if (typeof module !== 'undefined') module.exports = api; else root.Goods = api;
 })(typeof window !== 'undefined' ? window : globalThis);

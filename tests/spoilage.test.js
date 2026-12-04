@@ -15,7 +15,7 @@ const hours = (w, n) => { for (let h = 0; h < n; h++) P.update(w.st, w.rooms(), 
 // ---- spoilage with the numbers of Warrenwick: ONCE a day at 06:00; grain (raw) 60 days, meals (dishes) 15 days, cured (preserved) 540 days; a fraction carries over; what is gone is counted
 {
   const w = world(); w.st.time = 0; w.st.stock = w.st.stock || {}; w.st.stock[w.shop] = { meals: 30, grain: 60, cured: 54 }; // (set directly: a chest holds only 20)
-  assert.deepStrictEqual(G.SHELF_DAYS, { grain: 60, meals: 15, cured: 540 });
+  assert.deepStrictEqual(G.SHELF_DAYS, { grain: 60, meals: 15, cured: 540, smoked: 540, flour: 540 });
   hours(w, 5); assert.strictEqual(K.contents(w.st, w.shop).meals, 30, 'nothing before 06:00');
   hours(w, 1); assert.strictEqual(K.contents(w.st, w.shop).meals, 28, 'at 06:00 the day counts: 30 / 15 = 2 meals');
   const s = K.contents(w.st, w.shop); assert.strictEqual(s.grain, 59, '60 / 60 = 1 grain'); assert.strictEqual(s.cured, 54 - 0, '54 / 540 = 0.1: a fraction, nothing yet');
@@ -55,4 +55,28 @@ const hours = (w, n) => { for (let h = 0; h < n; h++) P.update(w.st, w.rooms(), 
   const w = world(); K.put(w.st, w.shop, 'meals', 1); K.put(w.st, w.shop, 'cured', 1);
   assert.strictEqual(K.takeMeal(w.st, w.shop), 'meals'); assert.strictEqual(K.takeMeal(w.st, w.shop), 'cured'); assert.strictEqual(K.takeMeal(w.st, w.shop), null);
 }
-console.log('RESULT: PASS (spoilage, curing with salt)');
+// ---- SMOKING: without salt the cook smokes with coal (1 meal + 1 coal = 1 smoked), only above the reserve of 12; salt is used first
+{
+  const w = world(), tile = at(2, 3); K.put(w.st, w.shop, 'meals', 16); K.put(w.st, w.shop, 'coal', 3);
+  assert.strictEqual(G.smoke(w.st, w.rooms(), tile), 3, 'coal 3: three items'); assert.deepStrictEqual(K.contents(w.st, w.shop), { meals: 13, smoked: 3 });
+  assert.strictEqual(G.smoke(w.st, w.rooms(), tile), 0, 'no coal left');
+  const n = world(); K.put(n.st, n.shop, 'meals', 12); K.put(n.st, n.shop, 'coal', 2);
+  assert.strictEqual(G.smoke(n.st, n.rooms(), tile), 0, 'the reserve of 12 stays fresh');
+  const m = world(); K.put(m.st, m.shop, 'meals', 15); K.put(m.st, m.shop, 'salt', 1); K.put(m.st, m.shop, 'coal', 3);
+  assert.strictEqual(G.preserve(m.st, m.rooms(), tile), 3); assert.deepStrictEqual(K.contents(m.st, m.shop), { meals: 12, coal: 1, cured: 1, smoked: 2 }, 'salt first (1), then smoke (2)');
+  assert.strictEqual(K.meals(m.st, m.shop), 15, 'cured and smoked meals feed too'); K.remove(m.st, m.shop, 'meals', 12); K.remove(m.st, m.shop, 'cured', 1);
+  assert.strictEqual(K.takeMeal(m.st, m.shop), 'smoked');
+}
+// ---- FLOUR: grain above 24 (over all stores) is ground 1 : 1; flour keeps 540 days and is cooked when the grain is gone
+{
+  const w = world(), tile = at(2, 3); K.put(w.st, w.shop, 'grain', 20);
+  assert.strictEqual(G.flour(w.st, w.rooms(), tile), 0, '20 grain: below the reserve of 24');
+  const st = w.st; const shop2 = at(8, 5); w.f.cells[shop2] = { t: 'item', kind: 'chest' }; w.f.plan[shop2] = { t: 'item', kind: 'chest' }; st.stock[shop2] = { grain: 20 };
+  const rooms = w.rooms(), made = G.flour(st, rooms, tile);
+  assert.ok(made > 0 && made <= 6, 'above 24 over two chests: a few items'); const left = (K.contents(st, w.shop).grain || 0) + (K.contents(st, shop2).grain || 0);
+  assert.strictEqual(left, 40 - made); assert.ok(left >= G.WHEAT_RESERVE, 'the reserve stays');
+  const c = world(), cook = P.person(c.st, { x: 2, y: 4 }); cook.job = at(2, 3); cook.state = 'working'; c.st.citizens.push(cook); K.put(c.st, c.shop, 'flour', 5);
+  P.produce(c.st, c.rooms()); assert.deepStrictEqual(K.contents(c.st, c.shop), { flour: 3, meals: 2 }, 'no grain: the cook cooks flour');
+  assert.ok(G.ROT.flour === G.ROT.cured, 'flour keeps as long as preserved food');
+}
+console.log('RESULT: PASS (spoilage, curing with salt, smoking, flour)');

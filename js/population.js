@@ -332,9 +332,10 @@
       else if (kind !== 'kitchen') G.work(st, rooms, kind, c);
       else if (kind === 'kitchen') {
         const got = { n: 0, chest: Stock.nearest(st, rooms, c.job, (k) => store(k) && (Stock.contents(st, k).grain || 0) > 0) };
-        if (got.chest != null) got.n = Stock.remove(st, got.chest, 'grain', MEALS_PER_HOUR);
-        if (got.n) { const put = Stock.deposit(st, rooms, c.job, 'meals', got.n, store); if (put.n < got.n) Stock.put(st, got.chest, 'grain', got.n - put.n); } // (no room for the meals: the grain stays)
-        G.cure(st, rooms, c.job); // (and salts what is too much to eat soon)
+        if (got.chest == null) got.chest = Stock.nearest(st, rooms, c.job, (k) => store(k) && (Stock.contents(st, k).flour || 0) > 0), got.good = 'flour'; // (grain first, flour when the grain is gone)
+        if (got.chest != null) got.n = Stock.remove(st, got.chest, got.good || 'grain', MEALS_PER_HOUR);
+        if (got.n) { const put = Stock.deposit(st, rooms, c.job, 'meals', got.n, store); if (put.n < got.n) Stock.put(st, got.chest, got.good || 'grain', got.n - put.n); } // (no room for the meals: the grain stays)
+        G.preserve(st, rooms, c.job); // (and keeps what is too much to eat soon: salts, smokes, grinds)
       }
     }
   }
