@@ -55,6 +55,16 @@ f.onload = () => setTimeout(() => { try {
   const chip = [...doc.querySelectorAll('#needs button')].find((b) => b.title.startsWith('Meals')); chip.click();
   out.push('chestCard=' + doc.getElementById('card').textContent.replace(/\s+/g, ' ').slice(0, 110));
   out.push('addMeals=' + press('Add 8') + ' meals=' + JSON.stringify(st.stock[(py0 + 3) * W + px0 + 4]) + ' chipsLeft=' + chips().length);
+  // 7. the store: select the chest, put the bag into it, take it out; the builder fetches wood from it by himself
+  const chestAt = (py0 + 3) * W + px0 + 4; tap(px0 + 4, py0 + 3);
+  out.push('chestButtons=' + [...doc.querySelectorAll('#card button')].map((b) => b.textContent + (b.disabled ? '(off)' : '')).join('|'));
+  st.me.inv = { log: 2 }; g.refresh(); out.push('put=' + press('Put in what you carry') + ' inChest=' + JSON.stringify(st.stock[chestAt]) + ' bag=' + JSON.stringify(st.me.inv));
+  out.push('take=' + press('Take everything') + ' bag=' + JSON.stringify(st.me.inv));
+  press('Put in what you carry'); w.Stock.put(st, chestAt, 'wood', 5); g.refresh();
+  B.draw(st, 0, px0 + 8, py0 + 2, { t: 'door' }); B.build(st); g.advance(1);
+  st.builder.x = px0 + 2; st.builder.y = py0 + 7;
+  out.push('before=' + JSON.stringify(g.Goods.needs(st)) + ' fetched=' + g.Goods.fetch(st, g.rooms)); g.advance(20);
+  out.push('doorBuilt=' + !!st.floors[0].cells[(py0 + 2) * W + px0 + 8]);
   const saved = JSON.parse(w.localStorage.getItem(KEY)); out.push('saved=' + JSON.stringify(saved.me) + ' creative=' + saved.creative);
   document.getElementById('out').textContent = 'GOODS ' + out.join(' ');
   if (before === null) localStorage.removeItem(KEY); else localStorage.setItem(KEY, before);

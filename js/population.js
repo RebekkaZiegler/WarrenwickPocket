@@ -8,6 +8,7 @@
 (function (root) {
   const C = typeof module !== 'undefined' ? require('./citizens.js') : root.Citizens;
   const Stock = typeof module !== 'undefined' ? require('./stock.js') : root.Stock;
+  const G = typeof module !== 'undefined' ? require('./goods.js') : root.Goods;
   const Wd = typeof module !== 'undefined' ? require('./world.js') : root.World;
   const S = typeof module !== 'undefined' ? require('./search.js') : root.Search;
   const START_MONEY = 1000, PRICE_BASE = 200, PRICE_GROWTH = 1.5, GROUP = 2, DELAY_HOURS = 24, START_SETTLERS = 3;
@@ -328,6 +329,7 @@
       const cell = st.floors[0].cells[c.job], kind = cell && cell.kind;
       const store = (k) => C.chestKind(st, rooms, k).kind === 'public'; // (goods of the work go to a workplace store, never into somebody's home)
       if (kind === 'farm') Stock.deposit(st, rooms, c.job, 'grain', GRAIN_PER_HOUR, store);
+      else if (kind !== 'kitchen') G.work(st, rooms, kind, c);
       else if (kind === 'kitchen') {
         const got = { n: 0, chest: Stock.nearest(st, rooms, c.job, (k) => store(k) && (Stock.contents(st, k).grain || 0) > 0) };
         if (got.chest != null) got.n = Stock.remove(st, got.chest, 'grain', MEALS_PER_HOUR);
@@ -360,6 +362,7 @@
     friendships(st, rooms);
     if (h === DONATE_HOUR) donations(st, rooms, say);
     produce(st, rooms);
+    G.hourly(st);
     hunger(st);
     payWages(st, say);
     if (h === BIRTH_HOUR) births(st, rooms, say);

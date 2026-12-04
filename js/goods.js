@@ -107,6 +107,98 @@
     return put;
   }
 
-  const api = { stockNeeds, giveChest, WANT_MEALS, WANT_GRAIN, NAMES, SOURCE, name, list, me, have, add, take, harvestInfo, harvest, STATIONS, canCraft, craft, needs, give };
+  // ------------------------------------------------------------------ the stores: what the builder fetches, what the player puts in and takes out
+  // a store is a chest that is nobody's home: a workplace store or the Town Hall's chest
+  const isStore = (st, rooms, k) => { const q = C.chestKind(st, rooms, k).kind; return q === 'public' || q === 'hall'; };
+  const here = (st) => Math.round(st.builder.y) * st.w + Math.round(st.builder.x);
+  // the builder fetches the materials his orders lack from the stores within reach (the same as Add, but by itself). Returns how many.
+  function fetch(st, rooms) {
+    let got = 0;
+    for (const [g, short] of Object.entries(needs(st))) {
+      let left = short;
+      while (left > 0) {
+        const k = K.nearest(st, rooms, here(st), (c) => isStore(st, rooms, c) && (K.contents(st, c)[g] || 0) > 0);
+        if (k == null) break;
+        const n = K.remove(st, k, g, left); if (!n) break;
+        const inv = st.builder.inv || (st.builder.inv = {}); inv[g] = (inv[g] || 0) + n; left -= n; got += n;
+      }
+    }
+    return got;
+  }
+  // the player puts everything from the bag that fits into a store / takes everything out of it. Return how many goods moved.
+  function putAll(st, chest) {
+    let moved = 0;
+    for (const [g, n] of Object.entries({ ...me(st).inv })) { const put = K.put(st, chest, g, n); if (put) { take(st, g, put); moved += put; } }
+    return moved;
+  }
+  function takeAll(st, chest) {
+    let moved = 0;
+    for (const [g, n] of Object.entries({ ...K.contents(st, chest) })) { const got = K.remove(st, chest, g, n); if (got) { add(st, g, got); moved += got; } }
+    return moved;
+  }
+
+  // ------------------------------------------------------------------ the workers (called every hour for whoever is working at a block)
+  // crafting blocks: the worker turns goods of a workplace store into the product, into a workplace store (nothing if there is no input or no room)
+  const RATE = { sawmill: 2, glassblower: 2, smeltery: 2, weaver: 1 }; // times the recipe per hour
+  const space = (st, k) => K.CAP - K.total(st, k);
+  function workshop(st, rooms, kind, tile) {
+    const r = STATIONS[kind].recipes[0], public_ = (k) => C.chestKind(st, rooms, k).kind === 'public', out = Object.entries(r.to)[0];
+    let made = 0;
+    for (let t = 0; t < RATE[kind]; t++) {
+      const src = K.nearest(st, rooms, tile, (k) => public_(k) && Object.entries(r.from).every(([g, n]) => (K.contents(st, k)[g] || 0) >= n));
+      if (src == null) break;
+      for (const [g, n] of Object.entries(r.from)) K.remove(st, src, g, n);
+      const dst = K.nearest(st, rooms, tile, (k) => public_(k) && space(st, k) >= out[1]);
+      if (dst == null) { for (const [g, n] of Object.entries(r.from)) K.put(st, src, g, n); break; } // (no room for the product: the input stays)
+      K.put(st, dst, out[0], out[1]); made++;
+    }
+    return made;
+  }
+  // the lumberjack fells the nearest tree within LUMBER_RANGE, its logs go into a store, a sapling is planted on the stump (a tree again after SAPLING_HOURS)
+  const LUMBER_RANGE = 25, SAPLING_HOURS = 24;
+  function nearestTree(st, tile) {
+    const x0 = tile % st.w, y0 = Math.floor(tile / st.w);
+    for (let r = 1; r <= LUMBER_RANGE; r++) for (let dy = -r; dy <= r; dy++) for (let dx = -r; dx <= r; dx++) {
+      if (Math.max(Math.abs(dx), Math.abs(dy)) !== r) continue;
+      const x = x0 + dx, y = y0 + dy; if (x < 0 || y < 0 || x >= st.w || y >= st.h) continue;
+      const i = y * st.w + x; if (Wd.treeAt(st, i) && !st.floors[0].cells[i] && !st.floors[0].plan[i]) return i;
+    }
+    return -1;
+  }
+  function lumberjack(st, rooms, tile) {
+    const i = nearestTree(st, tile); if (i < 0) return 0;
+    const kind = Wd.treeAt(st, i), logs = Wd.WOOD[kind];
+    const dst = K.nearest(st, rooms, tile, (k) => C.chestKind(st, rooms, k).kind === 'public' && space(st, k) >= logs);
+    if (dst == null) return 0; // (no store with room: he does not fell)
+    st.land.tree[i] = 0; st.felled[i] = 1; delete st.chop[i]; st.events.push({ f: 0, i, cell: null, felled: true });
+    K.put(st, dst, 'log', logs);
+    (st.saplings = st.saplings || {})[i] = { kind, left: SAPLING_HOURS };
+    return logs;
+  }
+  // the miner brings stone every hour and iron ore every third hour (a statistical trip, as in Warrenwick: nobody digs a shaft here)
+  function mine(st, rooms, tile, c) {
+    c.mineTick = (c.mineTick || 0) + 1;
+    const goods = c.mineTick % 3 === 0 ? [['stone', 2], ['ore', 1]] : [['stone', 2]];
+    let moved = 0;
+    for (const [g, n] of goods) { const d = K.deposit(st, rooms, tile, g, n, (k) => C.chestKind(st, rooms, k).kind === 'public'); moved += d.n; }
+    return moved;
+  }
+  function work(st, rooms, kind, c) {
+    if (STATIONS[kind]) return workshop(st, rooms, kind, c.job);
+    if (kind === 'lumberjack') return lumberjack(st, rooms, c.job);
+    if (kind === 'miner') return mine(st, rooms, c.job, c);
+    return 0;
+  }
+  // saplings grow: after SAPLING_HOURS a tree stands there again (not where something was built meanwhile)
+  function hourly(st) {
+    for (const key of Object.keys(st.saplings || {})) {
+      const i = +key, s = st.saplings[i];
+      if (--s.left > 0) continue;
+      delete st.saplings[i];
+      if (!st.floors[0].cells[i] && !st.floors[0].plan[i] && !Wd.treeAt(st, i) && st.land.ground[i] === Wd.GRASS) st.land.tree[i] = s.kind;
+    }
+  }
+
+  const api = { fetch, putAll, takeAll, isStore, work, workshop, lumberjack, mine, hourly, RATE, LUMBER_RANGE, SAPLING_HOURS, stockNeeds, giveChest, WANT_MEALS, WANT_GRAIN, NAMES, SOURCE, name, list, me, have, add, take, harvestInfo, harvest, STATIONS, canCraft, craft, needs, give };
   if (typeof module !== 'undefined') module.exports = api; else root.Goods = api;
 })(typeof window !== 'undefined' ? window : globalThis);

@@ -7,7 +7,7 @@
 // nightstand wardrobe tub stool bench armchair counter sink barrel chest candle fireplace vase clock builder.
 (function (root) {
   const theme = { name: 'default', sprites: {} };
-  const IDS = ['floor', 'grass', 'wall', 'wall_low', 'window', 'window_low', 'door', 'bed', 'chair', 'table', 'stove', 'bookshelf', 'plant', 'rug', 'lamp', 'house', 'farm', 'kitchen', 'townhall', 'tavernbar', 'nightstand', 'wardrobe', 'tub', 'stool', 'bench', 'armchair', 'counter', 'sink', 'barrel', 'chest', 'candle', 'fireplace', 'vase', 'clock', 'builder', 'sawmill', 'glassblower', 'smeltery', 'weaver'];
+  const IDS = ['floor', 'grass', 'wall', 'wall_low', 'window', 'window_low', 'door', 'bed', 'chair', 'table', 'stove', 'bookshelf', 'plant', 'rug', 'lamp', 'house', 'farm', 'kitchen', 'townhall', 'tavernbar', 'nightstand', 'wardrobe', 'tub', 'stool', 'bench', 'armchair', 'counter', 'sink', 'barrel', 'chest', 'candle', 'fireplace', 'vase', 'clock', 'builder', 'sawmill', 'glassblower', 'smeltery', 'weaver', 'lumberjack', 'miner'];
   const TILE = 16;           // pixels of the default art per tile
   const WALL_PX = 14;        // a tall wall is this many pixels higher than its tile
   const LOW_PX = 4;          // the low (cutaway) wall
@@ -365,6 +365,19 @@
     weaver: () => outline(mk(16, 24, (r) => { // a loom: frame, taut threads and a strip of cloth
       r(1, 1, 2, 22, WOOD.d); r(13, 1, 2, 22, WOOD.d); r(1, 1, 14, 2, WOOD.m); r(1, 1, 14, 1, WOOD.h); r(1, 20, 14, 3, WOOD.m); r(1, 22, 14, 1, WOOD.d);
       for (let x = 4; x < 13; x += 2) r(x, 3, 1, 12, '#efe6d0'); r(3, 15, 10, 4, '#b8502e'); r(3, 15, 10, 1, '#e08a6a'); for (let x = 3; x < 13; x += 3) r(x, 16, 1, 3, '#8c3a22'); r(3, 12, 10, 1, '#c9a24a');
+    }), OL),
+    lumberjack: () => outline(mk(16, 22, (r) => { // a chopping block with an axe, a stack of logs and a young tree
+      r(0, 14, 16, 7, '#5a8a36'); r(0, 14, 16, 1, '#78b04a');
+      r(1, 12, 7, 8, WOOD.m); r(1, 12, 7, 2, '#d9a868'); r(2, 13, 5, 1, WOOD.d); r(1, 19, 7, 1, WOOD.d);
+      r(3, 4, 1, 9, WOOD.l); r(1, 3, 5, 3, '#aeb6c2'); r(1, 3, 5, 1, '#e8ecf2');
+      r(9, 15, 6, 4, WOOD.l); r(9, 15, 6, 1, WOOD.h); r(10, 17, 4, 1, WOOD.d); r(9, 19, 6, 1, WOOD.d);
+      r(12, 7, 1, 7, '#6a4222'); r(10, 5, 5, 3, '#3f8a3a'); r(11, 4, 3, 1, '#5ab04a'); r(10, 8, 3, 1, '#2f6a2c');
+    }), OL),
+    miner: () => outline(mk(16, 22, (r) => { // a mine mouth in a rock face, with a pickaxe and a cart of ore
+      r(0, 3, 16, 17, STONE.m); r(0, 3, 16, 2, STONE.h); for (const y of [8, 13, 18]) r(0, y, 16, 1, STONE.d);
+      r(4, 8, 8, 12, '#1c1410'); r(3, 9, 1, 11, WOOD.m); r(12, 9, 1, 11, WOOD.m); r(3, 7, 10, 2, WOOD.l); r(3, 7, 10, 1, WOOD.h);
+      r(5, 15, 6, 4, '#5a5650'); r(5, 15, 6, 1, '#78726a'); r(6, 13, 2, 2, '#d8843a'); r(0, 20, 16, 1, WOOD.d);
+      r(13, 11, 1, 8, WOOD.l); r(11, 10, 4, 1, '#8c919c'); r(11, 11, 1, 1, '#8c919c'); r(14, 11, 1, 1, '#8c919c');
     }), OL),
     g_log: () => outline(mk(16, 16, (r) => { r(3, 5, 11, 7, WOOD.m); r(3, 5, 11, 1, WOOD.h); r(3, 11, 11, 1, WOOD.d); r(1, 4, 4, 9, WOOD.l); r(2, 5, 2, 7, '#d9a868'); r(2, 7, 2, 3, WOOD.m); r(6, 7, 6, 1, WOOD.d); }), OL),
     g_wood: () => outline(mk(16, 16, (r) => { for (const [y, c] of [[2, WOOD.h], [6, WOOD.l], [10, '#a8672d']]) { r(1, y, 14, 3, c); r(1, y + 2, 14, 1, WOOD.d); r(1, y, 14, 1, shade(c, 0.2)); r(4, y + 1, 3, 1, WOOD.m); r(10, y + 1, 2, 1, WOOD.m); } }), OL),

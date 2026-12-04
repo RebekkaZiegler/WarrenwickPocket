@@ -8,13 +8,13 @@
   const HOUSE = [['wall', 'Wall'], ['window', 'Window'], ['door', 'Door'], ['bridge', 'Bridge']];
   const FURNITURE_MENU = [
     ['Blocks', [['house', 'House'], ['farm', 'Farm'], ['kitchen', 'Kitchen'], ['townhall', 'Town Hall'], ['tavernbar', 'Tavern bar']]],
-    ['Bed & Bath', [['bed', 'Bed'], ['nightstand', 'Nightstand'], ['wardrobe', 'Wardrobe'], ['tub', 'Bathtub']]],
+    ['Bed', [['bed', 'Bed'], ['nightstand', 'Nightstand'], ['wardrobe', 'Wardrobe'], ['tub', 'Bathtub']]],
     ['Seating', [['table', 'Table'], ['chair', 'Chair'], ['stool', 'Stool'], ['bench', 'Bench'], ['armchair', 'Armchair']]],
     ['Kitchen', [['stove', 'Stove'], ['counter', 'Counter'], ['sink', 'Sink'], ['barrel', 'Barrel']]],
     ['Storage', [['bookshelf', 'Books'], ['chest', 'Chest']]],
     ['Light', [['lamp', 'Lamp'], ['candle', 'Candle'], ['fireplace', 'Fireplace']]],
     ['Decor', [['plant', 'Plant'], ['rug', 'Rug'], ['vase', 'Flowers'], ['clock', 'Clock']]],
-    ['Craft', [['sawmill', 'Sawmill'], ['glassblower', 'Glass'], ['smeltery', 'Smeltery'], ['weaver', 'Weaver']]],
+    ['Craft', [['sawmill', 'Sawmill'], ['glassblower', 'Glass'], ['smeltery', 'Smeltery'], ['weaver', 'Weaver'], ['lumberjack', 'Lumberjack'], ['miner', 'Miner']]],
   ];
   // what every block needs (shown under the build menu while the Blocks group is open)
   const BLOCK_RULES = [
@@ -30,6 +30,7 @@
     ['Glass', 'the glassblower: 1 sand makes 1 glass.'],
     ['Smeltery', '1 iron ore makes 1 iron.'],
     ['Weaver', '3 flax make 1 cloth.'],
+    ['Workers', 'a crafting block in a closed room with a door gets a worker (7-17) who crafts from the workplace store beside it into a store; the lumberjack (in the open) fells the nearest tree within 25 tiles, the logs go into a store and a sapling grows into a tree again in a day; the miner brings stone and now and then ore. All need a store (a chest outside any home) within 30 tiles. The builder fetches what he lacks from the stores by himself.'],
     ['Where from', 'select a tree (logs), mountain (stone), mountain peak (ore), sand, soil (clay) or grass (flax) and press the button. What the builder lacks shows as a number at the left: select it and press Add.'],
   ];
   const GROUP_INFO = { Blocks: BLOCK_RULES, Craft: CRAFT_RULES };
@@ -268,6 +269,7 @@
     for (let y = vy0; y <= vy1; y++) for (let x = vx0; x <= vx1; x++) wallShadows(x, y);
     const busy = busyTiles();
     const w = st.work, b = st.builder;
+    for (const key of Object.keys(st.saplings || {})) { const i = +key, sx = i % W, sy = Math.floor(i / W); if (sx < vx0 || sx > vx1 || sy < vy0 || sy > vy1) continue; const gx = ox + sx * cs, gy = oy + sy * cs, u = cs / 16; ctx.fillStyle = '#2f6a2c'; ctx.fillRect(gx + 7 * u, gy + 8 * u, 2 * u, 5 * u); ctx.fillStyle = '#5ab04a'; ctx.fillRect(gx + 5 * u, gy + 6 * u, 3 * u, 2 * u); ctx.fillRect(gx + 8 * u, gy + 5 * u, 3 * u, 2 * u); }
     const night = darkness(hour) > 0.45;
     const lit = litTiles;
     // bridges lie flat on the water
@@ -673,13 +675,14 @@
     if (c && p && Citizens.JOBS[c.kind]) {
       const j = Citizens.JOBS[c.kind], worker = people().find((q) => q.job === i), r0 = roomOf(x, y);
       lines.push(capital(j.name) + ' (' + j.from + ':00-' + j.to + ':00): ' + (worker ? worker.name : 'nobody yet') + '.');
-      if (!worker) lines.push(j.outdoor ? (r0 ? 'A farm has to stand in the open, not in a room.' : 'Waits for an adult without a job.') : !r0 || r0.needsDoor ? 'Needs a closed room with a door.' : j.needs && !r0.items[j.needs] ? 'Needs a ' + j.needs + ' in the same room.' : 'Waits for an adult without a job.');
-      if (c.kind === 'farm' || c.kind === 'kitchen') lines.push(Stock.nearest(st, rooms, i, () => true) == null ? 'No chest within ' + Stock.RANGE + ' tiles: nothing is stored.' : 'Stores in the nearest chest.');
+      if (!worker) lines.push(j.outdoor ? (r0 ? 'This block has to stand in the open, not in a room.' : 'Waits for an adult without a job.') : !r0 || r0.needsDoor ? 'Needs a closed room with a door.' : j.needs && !r0.items[j.needs] ? 'Needs a ' + j.needs + ' in the same room.' : 'Waits for an adult without a job.');
+      if (['farm', 'kitchen', 'lumberjack', 'miner', ...Object.keys(Goods.STATIONS)].includes(c.kind)) lines.push(Stock.nearest(st, rooms, i, () => true) == null ? 'No chest within ' + Stock.RANGE + ' tiles: nothing is stored.' : 'Stores in the nearest chest.');
     }
     const buttons = [], h = !thing ? Goods.harvestInfo(st, i) : null;
     if (!thing && st.land.tree[i]) lines.push((st.chop[i] ? 'Marked for felling. ' : '') + 'Fell it yourself (button), or mark it with Demolish for the builder.');
     if (h && h.why) lines.push(h.why);
     else if (h) { lines.push('Gives ' + h.n + ' ' + Goods.name(h.good).toLowerCase() + (DIGS_LEFT(h, i) || '') + '.'); buttons.push({ label: h.verb + ': ' + h.n + ' ' + Goods.name(h.good).toLowerCase(), act: 'collect' }); }
+    if (c && c.kind === 'chest' && p && Goods.isStore(st, rooms, i)) buttons.push({ label: 'Put in what you carry', act: 'putall', off: !Object.keys(Goods.me(st).inv).length }, { label: 'Take everything', act: 'takeall', off: !Stock.total(st, i) });
     const station = c && !p ? null : c && Goods.STATIONS[c.kind];
     if (station) for (const r of station.recipes) {
       const n = Goods.canCraft(st, c.kind, r.id);
@@ -706,6 +709,8 @@
     const low = (g) => Goods.name(g).toLowerCase();
     if (act === 'give') { const n = Goods.give(st, arg); showHint(n ? 'Handed ' + n + ' ' + low(arg) + ' to the builder.' : 'Nothing to hand over.'); }
     else if (act === 'givechest' && picked) { const n = Goods.giveChest(st, rooms, picked.chest, arg); showHint(n ? 'Put ' + n + ' ' + low(arg) + ' into the chest.' : 'Nothing to add.'); }
+    else if (act === 'putall' && picked && picked.tile != null) { const n = Goods.putAll(st, picked.tile); showHint(n ? 'You put ' + n + ' goods into the store.' : 'Nothing fits.'); }
+    else if (act === 'takeall' && picked && picked.tile != null) { const n = Goods.takeAll(st, picked.tile); showHint(n ? 'You take ' + n + ' goods into your bag.' : 'The store is empty.'); }
     else if (act === 'collect' && picked && picked.tile != null) { const r = Goods.harvest(st, picked.tile); showHint(r.why || 'You collect ' + r.n + ' ' + low(r.good) + '.'); }
     else if (act === 'craft') { const made = Goods.craft(st, arg.s, arg.id, arg.n), r = Goods.STATIONS[arg.s].recipes.find((q) => q.id === arg.id); showHint(made ? 'Made ' + Goods.list(Object.fromEntries(Object.entries(r.to).map(([g, k]) => [g, k * made]))) + '.' : 'You lack the goods.'); }
     else if (act === 'creative') { st.creative = !st.creative; showHint('Creative mode ' + (st.creative ? 'on: what the builder lacks is simply added.' : 'off: what the builder lacks is taken from your bag.')); }
@@ -915,13 +920,14 @@
     else { renderPanel(); renderCard(); }
   }
   function jumpTo(h) { setHour(h); Population.setClock(st, hour); st.hour = hour; } // set by hand: no hours pass
-  let last = performance.now();
+  let last = performance.now(), fetchIn = 0;
   function frame(now) {
     const dt = Math.min(0.1, (now - last) / 1000); last = now; clock += dt;
     const before = hour;
     if (playing) setHour(hour + dt / HOUR_SECONDS);
     liveOn(dt, playing ? dt / HOUR_SECONDS : 0); // (moving the slider does not count as time passing)
     if ((saveIn -= dt) <= 0) { saveIn = 5; save(); }
+    if (st.unaffordable && (fetchIn -= dt) <= 0) { fetchIn = 1; if (Goods.fetch(st, rooms)) refresh(); }
     const was = Builder.pending(st).length, stuck = st.stuck || 0, waiting = st.unaffordable || 0;
     if (!st.builder.resting) Builder.step(st, dt); // (at night he sleeps)
     for (const e of st.events) if (e.cell && e.cell.t === 'item') pops[e.i] = clock;
