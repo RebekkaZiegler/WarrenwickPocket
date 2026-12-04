@@ -150,11 +150,11 @@
   const RATE = { sawmill: 2, glassblower: 2, smeltery: 2, weaver: 1, blacksmith: 1 };
   const FUEL = { glassblower: 8, smeltery: 8 }; // items one coal heats (Warrenwick: 1 coal smelts 8 items); without coal nothing is made
   const TOOL_STOCK = 2; // the toolsmith makes a tool only while the stores hold fewer than this many of it (and it is not made for nothing)
-  // TOOLS wear out with every use (one use = a tree felled / an hour of mining); a better tool lasts longer AND works faster (placeholders)
-  const TOOLS = {
-    axe: { kind: 'axe', tier: 0, speed: 1, uses: 8 }, axe_stone: { kind: 'axe', tier: 1, speed: 1.5, uses: 20 }, axe_iron: { kind: 'axe', tier: 2, speed: 2, uses: 50 }, axe_gold: { kind: 'axe', tier: 3, speed: 2.5, uses: 80 }, axe_diamond: { kind: 'axe', tier: 4, speed: 3, uses: 200 },
-    pickaxe: { kind: 'pick', tier: 0, speed: 1, uses: 8 }, pickaxe_stone: { kind: 'pick', tier: 1, speed: 1.5, uses: 20 }, pickaxe_iron: { kind: 'pick', tier: 2, speed: 2, uses: 50 }, pickaxe_gold: { kind: 'pick', tier: 3, speed: 2.5, uses: 80 }, pickaxe_diamond: { kind: 'pick', tier: 4, speed: 3, uses: 200 },
-  };
+  // numbers of Warrenwick (woodcutting.gd / mining.gd): +15 % speed per tier; an axe breaks with 2 % per felled tree (50 trees on average), a pickaxe with 15 % per trip of
+  // a day (7 days = 70 hours of work). Here a tool WEARS: it breaks after that many uses; a better tier lasts longer (x2, x4, x6, x10: placeholders, Warrenwick has no
+  // durability by tier). One use = a tree felled / an hour of mining. The tiers: wood, stone, iron, gold, diamond.
+  const TIERS = ['', '_stone', '_iron', '_gold', '_diamond'], LAST = [1, 2, 4, 6, 10], TOOLS = {};
+  TIERS.forEach((t, tier) => { TOOLS['axe' + t] = { kind: 'axe', tier, speed: 1 + 0.15 * tier, uses: 50 * LAST[tier] }; TOOLS['pickaxe' + t] = { kind: 'pick', tier, speed: 1 + 0.15 * tier, uses: 70 * LAST[tier] }; });
   // the best tool of a kind in the stores: { good, chest, tool } or null (the nearest store that holds the best tier)
   function bestTool(st, rooms, kind, from) {
     const goods = Object.keys(TOOLS).filter((g) => TOOLS[g].kind === kind).sort((a, b) => TOOLS[b].tier - TOOLS[a].tier);
@@ -196,7 +196,7 @@
     return made;
   }
   // the lumberjack fells the nearest tree within LUMBER_RANGE, its logs go into a store, a sapling is planted on the stump (a tree again after SAPLING_HOURS)
-  const LUMBER_RANGE = 25, SAPLING_HOURS = 24;
+  const LUMBER_RANGE = 30, SAPLING_HOURS = 24;
   function nearestTree(st, tile) {
     const x0 = tile % st.w, y0 = Math.floor(tile / st.w);
     for (let r = 1; r <= LUMBER_RANGE; r++) for (let dy = -r; dy <= r; dy++) for (let dx = -r; dx <= r; dx++) {
@@ -229,15 +229,17 @@
     }
     return got;
   }
-  // the miner brings stone every hour, iron ore every third hour (stone pickaxe or better), gold ore every fourth and diamonds every sixth hour (iron pickaxe or better) (a statistical trip, as in Warrenwick: nobody digs a shaft here)
+  // the miner brings what his pickaxe step allows, at the hourly rates of MINERALS
   // what a pickaxe of each STEP can bring: a wooden one only stone and the minerals that are needed (coal, salt), a stone one also iron ore, an iron one also gold ore, a gold one also diamonds
-  const MINERALS = [{ good: 'stone', tier: 0, every: 1, n: 2 }, { good: 'coal', tier: 0, every: 3, n: 1 }, { good: 'salt', tier: 0, every: 5, n: 1 }, { good: 'ore', tier: 1, every: 3, n: 1 }, { good: 'goldore', tier: 2, every: 4, n: 1 }, { good: 'diamond', tier: 3, every: 6, n: 0.5 }];
+  const MINERALS = [{ good: 'stone', tier: 0, n: 2.4 }, { good: 'coal', tier: 0, n: 0.4 }, { good: 'salt', tier: 0, n: 0.3 }, { good: 'ore', tier: 1, n: 0.3 }, { good: 'goldore', tier: 2, n: 0.1 }, { good: 'diamond', tier: 3, n: 0.05 }]; // an hour's expected yield (Warrenwick: per day 24 stone, 4 coal, 3 salt, 3 iron, 1 gold, 0.5 diamonds)
+  const RICH = { 4: 2, 3: 1.6, 1: 1.6 }, RICH_GOODS = ['goldore', 'diamond']; // snow, tundra and desert are rich in gold and diamonds (biome index -> factor)
   function mine(st, rooms, tile, c) {
     const pick = bestTool(st, rooms, 'pick', tile); if (!pick) return 0; // (no pickaxe in any store: he waits)
     c.mineTick = (c.mineTick || 0) + 1; const acc = c.acc = c.acc || {}, goods = [];
     for (const m of MINERALS) { // every step needs the one below it: wood -> stone (and coal, salt), stone -> iron, iron -> gold, gold -> diamonds
-      if (pick.tool.tier < m.tier || c.mineTick % m.every) continue;
-      acc[m.good] = (acc[m.good] || 0) + m.n * pick.tool.speed; const n = Math.floor(acc[m.good]); acc[m.good] -= n; goods.push([m.good, n]);
+      if (pick.tool.tier < m.tier) continue;
+      const rich = RICH_GOODS.includes(m.good) ? (RICH[st.land.biome[tile]] || 1) : 1;
+      acc[m.good] = (acc[m.good] || 0) + m.n * pick.tool.speed * rich; const n = Math.floor(acc[m.good] + 1e-9); acc[m.good] -= n; goods.push([m.good, n]);
     }
     wear(st, pick);
     let moved = 0;
@@ -286,6 +288,6 @@
     }
   }
 
-  const api = { spoil, cure, ROT, CURE_AT, MINERALS, FUEL, TOOLS, bestTool, wear, worn, fetch, putAll, takeAll, isStore, work, workshop, lumberjack, mine, hourly, RATE, LUMBER_RANGE, SAPLING_HOURS, stockNeeds, giveChest, WANT_MEALS, WANT_GRAIN, NAMES, SOURCE, name, list, me, have, add, take, harvestInfo, harvest, STATIONS, canCraft, craft, needs, give };
+  const api = { RICH, spoil, cure, ROT, CURE_AT, MINERALS, FUEL, TOOLS, bestTool, wear, worn, fetch, putAll, takeAll, isStore, work, workshop, lumberjack, mine, hourly, RATE, LUMBER_RANGE, SAPLING_HOURS, stockNeeds, giveChest, WANT_MEALS, WANT_GRAIN, NAMES, SOURCE, name, list, me, have, add, take, harvestInfo, harvest, STATIONS, canCraft, craft, needs, give };
   if (typeof module !== 'undefined') module.exports = api; else root.Goods = api;
 })(typeof window !== 'undefined' ? window : globalThis);
