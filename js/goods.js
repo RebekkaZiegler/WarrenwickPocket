@@ -252,35 +252,47 @@
     if (kind === 'miner') return mine(st, rooms, c.job, c);
     return 0;
   }
-  // FOOD SPOILS: every hour a part of what lies in the chests goes bad (a fraction carries over, nothing is lost by rounding); fresh meals in about 3 days, grain in about 60,
-  // CURED meals (salted) in about 30 days. Spoiled food is thrown away (st.spoiled counts it). Placeholders.
-  const SHELF = { meals: 3 * 24, grain: 60 * 24, cured: 30 * 24 }, ROT = {}; // shelf life in game hours: Warrenwick has NO numbers (IDEAS: "wither at a realistic rate"), these are my estimates: a cooked meal 3 days, dry grain 60 days, cured meals 30 days
-  for (const g of Object.keys(SHELF)) ROT[g] = 1 / SHELF[g]; // the part that goes bad every hour
-  function spoil(st) {
+  // FOOD SPOILS - the numbers of Warrenwick (scripts/spoilage.gd, Rebekka 2026-11-23): every day at 06:00 a share of the food in every store is thrown away; raw food (grain) keeps 60 days, cooked
+  // dishes (meals) 15 days, preserved food (cured) 540 days. A DAMP store (water within 3 tiles) loses its food twice as fast (pests x2 later, when Pocket has animals). A fraction carries over
+  // (rot per good and chest), whole items go when it reaches 1. Salt keeps for ever. Spoiled food is thrown away (st.spoiled counts it).
+  const SHELF_DAYS = { grain: 60, meals: 15, cured: 540 }, DAMP_FACTOR = 2, DAMP_RADIUS = 3, SPOIL_HOUR = 6;
+  const SHELF = {}, ROT = {}; for (const g of Object.keys(SHELF_DAYS)) { SHELF[g] = SHELF_DAYS[g] * 24; ROT[g] = 1 / SHELF_DAYS[g]; } // ROT: the part that goes bad per DAY
+  function damp(st, i) {
+    const x0 = i % st.w, y0 = Math.floor(i / st.w);
+    if (st.land && st.land.biome && st.land.biome[i] === Wd.RAINFOREST) return true;
+    for (let dy = -DAMP_RADIUS; dy <= DAMP_RADIUS; dy++) for (let dx = -DAMP_RADIUS; dx <= DAMP_RADIUS; dx++) {
+      const x = x0 + dx, y = y0 + dy; if (x < 0 || y < 0 || x >= st.w || y >= st.h) continue;
+      if (st.land && st.land.ground && Wd.isWater(st.land.ground[y * st.w + x])) return true;
+    }
+    return false;
+  }
+  function spoil(st, days) {
     const rot = st.rot = st.rot || {};
     for (const key of Object.keys(st.stock || {})) {
-      const s = st.stock[key];
+      const s = st.stock[key], f = damp(st, +key) ? DAMP_FACTOR : 1;
       for (const g of Object.keys(ROT)) {
         if (!s[g]) continue;
-        const k = key + ':' + g; rot[k] = (rot[k] || 0) + s[g] * ROT[g];
-        const gone = Math.min(s[g], Math.floor(rot[k])); if (gone) { rot[k] -= gone; s[g] -= gone; if (!s[g]) delete s[g]; st.spoiled = (st.spoiled || 0) + gone; }
+        const k = key + ':' + g; rot[k] = (rot[k] || 0) + s[g] * ROT[g] * f * (days || 1);
+        const gone = Math.min(s[g], Math.floor(rot[k] + 1e-9)); if (gone) { rot[k] -= gone; s[g] -= gone; if (!s[g]) delete s[g]; st.spoiled = (st.spoiled || 0) + gone; }
       }
     }
   }
-  // CURING (pökeln): once a store holds CURE_AT meals the cook salts a batch: 4 meals + 1 salt (from a store) become 4 cured meals. Salt is for this, not for every meal.
-  const CURE_AT = 6, CURE_BATCH = 4;
+  // CURING (pökeln), as the cook does it in Warrenwick: one item + one salt = one cured item (BATCH_PER_HOUR 6 at full speed), and ONLY what lies above a reserve of fresh food (RESERVE_FRESH 12):
+  // fresh food is used first. (In Warrenwick this is meat and fish; Pocket has no meat yet, so the cooked meal stands in for it.)
+  const RESERVE_FRESH = 12, CURE_BATCH = 6;
   function cure(st, rooms, tile) {
     const store = (k) => C.chestKind(st, rooms, k).kind === 'public';
     const salt = K.nearest(st, rooms, tile, (k) => store(k) && (K.contents(st, k).salt || 0) >= 1);
-    const fresh = K.nearest(st, rooms, tile, (k) => store(k) && (K.contents(st, k).meals || 0) >= CURE_AT);
+    const fresh = K.nearest(st, rooms, tile, (k) => store(k) && (K.contents(st, k).meals || 0) > RESERVE_FRESH);
     if (salt == null || fresh == null) return 0;
-    K.remove(st, salt, 'salt', 1); K.remove(st, fresh, 'meals', CURE_BATCH); K.put(st, fresh, 'cured', CURE_BATCH);
-    st.curedMade = (st.curedMade || 0) + CURE_BATCH;
-    return CURE_BATCH;
+    const n = Math.min(CURE_BATCH, (K.contents(st, fresh).meals || 0) - RESERVE_FRESH, K.contents(st, salt).salt || 0);
+    K.remove(st, salt, 'salt', n); K.remove(st, fresh, 'meals', n); K.put(st, fresh, 'cured', n);
+    st.curedMade = (st.curedMade || 0) + n;
+    return n;
   }
   // saplings grow: after SAPLING_HOURS a tree stands there again (not where something was built meanwhile)
-  function hourly(st) {
-    spoil(st);
+  function hourly(st, hour) {
+    if (hour === SPOIL_HOUR) spoil(st, 1); // (once a day, at 06:00)
     for (const key of Object.keys(st.saplings || {})) {
       const i = +key, s = st.saplings[i];
       if (--s.left > 0) continue;
@@ -289,6 +301,6 @@
     }
   }
 
-  const api = { SHELF, RICH, spoil, cure, ROT, CURE_AT, MINERALS, FUEL, TOOLS, bestTool, wear, worn, fetch, putAll, takeAll, isStore, work, workshop, lumberjack, mine, hourly, RATE, LUMBER_RANGE, SAPLING_HOURS, stockNeeds, giveChest, WANT_MEALS, WANT_GRAIN, NAMES, SOURCE, name, list, me, have, add, take, harvestInfo, harvest, STATIONS, canCraft, craft, needs, give };
+  const api = { SHELF, SHELF_DAYS, RICH, spoil, damp, cure, ROT, RESERVE_FRESH, SPOIL_HOUR, MINERALS, FUEL, TOOLS, bestTool, wear, worn, fetch, putAll, takeAll, isStore, work, workshop, lumberjack, mine, hourly, RATE, LUMBER_RANGE, SAPLING_HOURS, stockNeeds, giveChest, WANT_MEALS, WANT_GRAIN, NAMES, SOURCE, name, list, me, have, add, take, harvestInfo, harvest, STATIONS, canCraft, craft, needs, give };
   if (typeof module !== 'undefined') module.exports = api; else root.Goods = api;
 })(typeof window !== 'undefined' ? window : globalThis);

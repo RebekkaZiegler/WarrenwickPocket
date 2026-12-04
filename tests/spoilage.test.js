@@ -1,4 +1,4 @@
-// FOOD SPOILS and SALT CURES: meals go bad fast, grain slowly, cured (salted) meals hardly at all; the cook salts meals with salt from the miner.
+// FOOD SPOILS and SALT CURES (numbers of Warrenwick: raw 60 days, dishes 15, preserved 540); the cook salts meals with salt from the miner.
 const assert = require('assert');
 const P = require('../js/population.js'), R = require('../js/rooms.js'), B = require('../js/builder.js'), K = require('../js/stock.js'), G = require('../js/goods.js');
 const W = 40, H = 12, at = (x, y) => y * W + x;
@@ -12,35 +12,43 @@ function world() {
 }
 const hours = (w, n) => { for (let h = 0; h < n; h++) P.update(w.st, w.rooms(), 0, 12, 1); };
 
-// ---- spoilage: a meal keeps about 3 days (1/72 an hour), grain 60 days, a cured meal 30 days; a fraction carries over; what is gone is counted
+// ---- spoilage with the numbers of Warrenwick: ONCE a day at 06:00; grain (raw) 60 days, meals (dishes) 15 days, cured (preserved) 540 days; a fraction carries over; what is gone is counted
 {
-  const w = world(); K.put(w.st, w.shop, 'meals', 10); K.put(w.st, w.shop, 'grain', 5); K.put(w.st, w.shop, 'cured', 5);
-  hours(w, 7); assert.strictEqual(K.contents(w.st, w.shop).meals, 10, '10 meals x 1/72 x 7 hours = 0.97: nothing yet');
-  hours(w, 1); assert.strictEqual(K.contents(w.st, w.shop).meals, 9, 'in the 8th hour the first one is gone (1.1)');
-  hours(w, 16);
-  const s = K.contents(w.st, w.shop);
-  assert.strictEqual(s.meals, 7, 'a third of the meals is gone after a day (24 / 72 of 10 = 3.3): ' + s.meals);
-  assert.ok(s.grain === 5 && s.cured === 5, 'grain and cured meals keep for a day: ' + JSON.stringify(s));
-  assert.strictEqual(w.st.spoiled, 20 - s.meals - (s.grain || 0) - (s.cured || 0), 'what spoiled is counted');
-  hours(w, 24 * 29); const later = K.contents(w.st, w.shop); assert.ok(!later.meals, 'a month later every fresh meal is gone'); assert.ok(later.cured >= 1 && later.cured <= 3, 'a month later about a third of the cured meals are left: ' + later.cured);
-  assert.ok(G.ROT.meals > 5 * G.ROT.cured, 'salting makes food keep several times as long');
+  const w = world(); w.st.time = 0; w.st.stock = w.st.stock || {}; w.st.stock[w.shop] = { meals: 30, grain: 60, cured: 54 }; // (set directly: a chest holds only 20)
+  assert.deepStrictEqual(G.SHELF_DAYS, { grain: 60, meals: 15, cured: 540 });
+  hours(w, 5); assert.strictEqual(K.contents(w.st, w.shop).meals, 30, 'nothing before 06:00');
+  hours(w, 1); assert.strictEqual(K.contents(w.st, w.shop).meals, 28, 'at 06:00 the day counts: 30 / 15 = 2 meals');
+  const s = K.contents(w.st, w.shop); assert.strictEqual(s.grain, 59, '60 / 60 = 1 grain'); assert.strictEqual(s.cured, 54 - 0, '54 / 540 = 0.1: a fraction, nothing yet');
+  hours(w, 24 * 9); assert.strictEqual(K.contents(w.st, w.shop).cured, 53, 'after 10 days one cured item (10 x 0.1)');
+  assert.strictEqual(w.st.spoiled, 30 + 60 + 54 - (K.contents(w.st, w.shop).meals + K.contents(w.st, w.shop).grain + K.contents(w.st, w.shop).cured), 'what spoiled is counted');
+  assert.ok(G.ROT.meals > 30 * G.ROT.cured, 'preserved food keeps 36 times as long as a dish');
 }
-// ---- curing: 6 meals in a store and 1 salt: the cook salts 4 meals into 4 cured meals; no salt or too few meals: nothing
+// ---- a damp store (water within 3 tiles) loses its food twice as fast
 {
-  const w = world(); K.put(w.st, w.shop, 'meals', 5); K.put(w.st, w.shop, 'salt', 2);
-  assert.strictEqual(G.cure(w.st, w.rooms(), at(2, 3)), 0, '5 meals are not enough to salt');
-  K.put(w.st, w.shop, 'meals', 3);
-  assert.strictEqual(G.cure(w.st, w.rooms(), at(2, 3)), 4); assert.deepStrictEqual(K.contents(w.st, w.shop), { meals: 4, salt: 1, cured: 4 });
-  const n = world(); K.put(n.st, n.shop, 'meals', 8);
+  const w = world(); w.st.land = { ground: new Uint8Array(W * H).fill(6), tree: new Uint8Array(W * H), biome: new Uint8Array(W * H), tint: [] };
+  assert.strictEqual(G.damp(w.st, w.shop), false); (w.st.stock = w.st.stock || {})[w.shop] = { meals: 30 };
+  w.st.land.ground[at(7 + 3, 3)] = 2; assert.strictEqual(G.damp(w.st, w.shop), true, 'a river 3 tiles away');
+  G.spoil(w.st, 1); assert.strictEqual(K.contents(w.st, w.shop).meals, 26, 'x2: 30 / 15 x 2 = 4 meals');
+  w.st.land.ground[at(7 + 3, 3)] = 6; w.st.land.ground[at(7 + 4, 3)] = 2; assert.strictEqual(G.damp(w.st, w.shop), false, '4 tiles away is dry');
+}
+// ---- curing as the cook does it: 1 item + 1 salt = 1 cured; only what is above the reserve of 12 fresh; no salt: nothing
+{
+  const w = world(); K.put(w.st, w.shop, 'meals', 12); K.put(w.st, w.shop, 'salt', 2);
+  assert.strictEqual(G.cure(w.st, w.rooms(), at(2, 3)), 0, '12 meals are the reserve: nothing is salted');
+  K.put(w.st, w.shop, 'meals', 1);
+  assert.strictEqual(G.cure(w.st, w.rooms(), at(2, 3)), 1); assert.deepStrictEqual(K.contents(w.st, w.shop), { meals: 12, salt: 1, cured: 1 });
+  K.put(w.st, w.shop, 'meals', 4);
+  assert.strictEqual(G.cure(w.st, w.rooms(), at(2, 3)), 1, 'one salt left: one item'); assert.deepStrictEqual(K.contents(w.st, w.shop), { meals: 15, cured: 2 });
+  const n = world(); K.put(n.st, n.shop, 'meals', 20);
   assert.strictEqual(G.cure(n.st, n.rooms(), at(2, 3)), 0, 'no salt: nothing is salted');
 }
 // ---- the cook does it himself in his hour of work (and cooks first); the Town Hall counts cured meals as meals too
 {
   const w = world(), c = P.person(w.st, { x: 2, y: 4 }); c.job = at(2, 3); c.state = 'working'; w.st.citizens.push(c);
-  K.put(w.st, w.shop, 'grain', 4); K.put(w.st, w.shop, 'meals', 4); K.put(w.st, w.shop, 'salt', 1);
+  K.put(w.st, w.shop, 'grain', 4); K.put(w.st, w.shop, 'meals', 12); K.put(w.st, w.shop, 'salt', 3);
   P.produce(w.st, w.rooms());
-  assert.deepStrictEqual(K.contents(w.st, w.shop), { grain: 2, meals: 2, cured: 4 }, 'cooked 2 (now 6), then salted 4');
-  assert.strictEqual(K.meals(w.st, w.shop), 6);
+  assert.deepStrictEqual(K.contents(w.st, w.shop), { grain: 2, meals: 12, salt: 1, cured: 2 }, 'cooked 2 (now 14), then 2 above the reserve of 12 are salted');
+  assert.strictEqual(K.meals(w.st, w.shop), 14);
 }
 // ---- eating: the fresh meal first, then the cured one
 {

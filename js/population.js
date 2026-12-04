@@ -363,7 +363,7 @@
     friendships(st, rooms);
     if (h === DONATE_HOUR) donations(st, rooms, say);
     produce(st, rooms);
-    G.hourly(st);
+    G.hourly(st, h);
     hunger(st);
     payWages(st, say);
     if (h === BIRTH_HOUR) births(st, rooms, say);

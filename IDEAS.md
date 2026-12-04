@@ -5,8 +5,8 @@
 ## Rezepte, Salz und Haltbarmachen (Rebekka, 2026-12-04)
 
 - Nicht jedes Gericht braucht Salz (süße Gerichte zum Beispiel nicht). Salz ist vor allem fürs Pökeln da.
-- Lebensmittel sollen haltbar gemacht werden können. Im großen Spiel steht das nur als Idee in docs/IDEAS.md ("Food and spoilage": verderben, haltbar machen durch Mehl, Einlegen, Trocknen, Räuchern; Stufe 1: Räucherfleisch, Pökelfleisch). Gebaut ist dort nichts.
-- Hier schon da (erster Schritt): Essen verdirbt, ein Koch pökelt Mahlzeiten mit Salz vom Bergmann (siehe MECHANICS.md).
+- Lebensmittel sollen haltbar gemacht werden können. Im großen Spiel ist das gebaut (docs/STATUS.md 2026-11-23, scripts/spoilage.gd): roh 60 Tage, gekocht 15 Tage, haltbar gemacht 540 Tage, feucht x2, Schädlinge x2, täglich 06:00; Koch pökelt Fleisch/Fisch mit Salz, macht Essig aus Obst, legt Gemüse ein (Glasflasche + Essig), räuchert, trocknet; Bäcker macht Mehl; Lebensmittelvergiftung 0,5 % pro Mahlzeit. (Ich hatte das erst übersehen und Zahlen geschätzt - Rebekka hatte recht.)
+- Hier schon da: Verderb mit den Zahlen des großen Spiels, Pökeln mit Salz (siehe MECHANICS.md). Noch offen: Essig/Einlegen, Mehl, Räuchern, Trocknen, Vergiftung.
 - **Als Nächstes gemeinsam:** die Rezepte durchgehen (welches Gericht braucht Salz, welches nicht, wie lange hält was, Trocknen, Räuchern, Einlegen, Fleisch und Fisch) und dann die eine allgemeine Mahlzeit durch echte Gerichte ersetzen.
 
 ## Besondere Orte und Entdeckerreisen (Idee vom 2026-12-01)
