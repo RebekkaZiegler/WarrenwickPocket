@@ -12,16 +12,17 @@ function world() {
 }
 const hours = (w, n) => { for (let h = 0; h < n; h++) P.update(w.st, w.rooms(), 0, 12, 1); };
 
-// ---- spoilage: meals 3 % an hour, grain 0.4 %, cured meals 0.4 %; a fraction carries over; what is gone is counted
+// ---- spoilage: a meal keeps about 3 days (1/72 an hour), grain 60 days, a cured meal 30 days; a fraction carries over; what is gone is counted
 {
   const w = world(); K.put(w.st, w.shop, 'meals', 10); K.put(w.st, w.shop, 'grain', 5); K.put(w.st, w.shop, 'cured', 5);
-  hours(w, 3); assert.strictEqual(K.contents(w.st, w.shop).meals, 10, '10 x 3 % x 3 hours = 0.9: nothing yet');
-  hours(w, 1); assert.strictEqual(K.contents(w.st, w.shop).meals, 9, 'in the 4th hour the first one is gone (1.2)');
-  hours(w, 20);
+  hours(w, 7); assert.strictEqual(K.contents(w.st, w.shop).meals, 10, '10 meals x 1/72 x 7 hours = 0.97: nothing yet');
+  hours(w, 1); assert.strictEqual(K.contents(w.st, w.shop).meals, 9, 'in the 8th hour the first one is gone (1.1)');
+  hours(w, 16);
   const s = K.contents(w.st, w.shop);
-  assert.ok(s.meals >= 4 && s.meals <= 6, 'about half of the meals are gone after a day: ' + s.meals);
-  assert.ok((s.grain || 0) >= 4 && s.cured >= 4, 'grain and cured meals keep: ' + JSON.stringify(s));
+  assert.strictEqual(s.meals, 7, 'a third of the meals is gone after a day (24 / 72 of 10 = 3.3): ' + s.meals);
+  assert.ok(s.grain === 5 && s.cured === 5, 'grain and cured meals keep for a day: ' + JSON.stringify(s));
   assert.strictEqual(w.st.spoiled, 20 - s.meals - (s.grain || 0) - (s.cured || 0), 'what spoiled is counted');
+  hours(w, 24 * 29); const later = K.contents(w.st, w.shop); assert.ok(!later.meals, 'a month later every fresh meal is gone'); assert.ok(later.cured >= 1 && later.cured <= 3, 'a month later about a third of the cured meals are left: ' + later.cured);
   assert.ok(G.ROT.meals > 5 * G.ROT.cured, 'salting makes food keep several times as long');
 }
 // ---- curing: 6 meals in a store and 1 salt: the cook salts 4 meals into 4 cured meals; no salt or too few meals: nothing

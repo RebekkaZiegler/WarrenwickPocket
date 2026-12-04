@@ -252,9 +252,10 @@
     if (kind === 'miner') return mine(st, rooms, c.job, c);
     return 0;
   }
-  // FOOD SPOILS: every hour a part of what lies in the chests goes bad (a fraction carries over, nothing is lost by rounding); fresh meals fast, grain slowly,
-  // CURED meals (salted) hardly at all. Spoiled food is thrown away (st.spoiled counts it). Placeholders.
-  const ROT = { meals: 0.03, grain: 0.004, cured: 0.004 };
+  // FOOD SPOILS: every hour a part of what lies in the chests goes bad (a fraction carries over, nothing is lost by rounding); fresh meals in about 3 days, grain in about 60,
+  // CURED meals (salted) in about 30 days. Spoiled food is thrown away (st.spoiled counts it). Placeholders.
+  const SHELF = { meals: 3 * 24, grain: 60 * 24, cured: 30 * 24 }, ROT = {}; // shelf life in game hours: Warrenwick has NO numbers (IDEAS: "wither at a realistic rate"), these are my estimates: a cooked meal 3 days, dry grain 60 days, cured meals 30 days
+  for (const g of Object.keys(SHELF)) ROT[g] = 1 / SHELF[g]; // the part that goes bad every hour
   function spoil(st) {
     const rot = st.rot = st.rot || {};
     for (const key of Object.keys(st.stock || {})) {
@@ -288,6 +289,6 @@
     }
   }
 
-  const api = { RICH, spoil, cure, ROT, CURE_AT, MINERALS, FUEL, TOOLS, bestTool, wear, worn, fetch, putAll, takeAll, isStore, work, workshop, lumberjack, mine, hourly, RATE, LUMBER_RANGE, SAPLING_HOURS, stockNeeds, giveChest, WANT_MEALS, WANT_GRAIN, NAMES, SOURCE, name, list, me, have, add, take, harvestInfo, harvest, STATIONS, canCraft, craft, needs, give };
+  const api = { SHELF, RICH, spoil, cure, ROT, CURE_AT, MINERALS, FUEL, TOOLS, bestTool, wear, worn, fetch, putAll, takeAll, isStore, work, workshop, lumberjack, mine, hourly, RATE, LUMBER_RANGE, SAPLING_HOURS, stockNeeds, giveChest, WANT_MEALS, WANT_GRAIN, NAMES, SOURCE, name, list, me, have, add, take, harvestInfo, harvest, STATIONS, canCraft, craft, needs, give };
   if (typeof module !== 'undefined') module.exports = api; else root.Goods = api;
 })(typeof window !== 'undefined' ? window : globalThis);
