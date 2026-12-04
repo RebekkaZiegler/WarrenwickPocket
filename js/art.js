@@ -376,6 +376,8 @@
     g_flax: () => outline(mk(16, 16, (r) => { for (const x of [4, 7, 10]) r(x, 5, 1, 9, '#5aa03c'); for (const [x, y] of [[3, 3], [6, 2], [9, 3]]) { r(x, y, 3, 3, '#6aa8f0'); r(x + 1, y + 1, 1, 1, '#f4f0e4'); } r(3, 13, 9, 1, '#3c7a28'); }), OL),
     g_cloth: () => outline(mk(16, 16, (r) => { r(2, 4, 12, 4, '#e8e0cc'); r(2, 4, 12, 1, '#fff'); r(2, 8, 12, 4, '#cfc6ae'); r(3, 12, 11, 1, '#a89e86'); r(11, 5, 2, 6, '#b8502e'); }), OL),
     g_clay: () => outline(mk(16, 16, (r) => { r(3, 7, 10, 6, '#b8683a'); r(5, 5, 6, 3, '#c97a48'); r(5, 5, 6, 1, '#e09a68'); r(3, 12, 10, 1, '#8a4a28'); r(9, 8, 3, 3, '#a05a30'); }), OL),
+    g_grain: () => outline(mk(16, 16, (r) => { for (const x of [3, 6, 9, 12]) { r(x, 5, 1, 9, '#c9a24a'); r(x - 1, 3, 3, 4, '#e8c25a'); r(x, 2, 1, 2, '#f2d878'); } r(2, 13, 12, 1, '#8a6a2a'); }), OL),
+    g_meals: () => outline(mk(16, 16, (r) => { r(2, 9, 12, 4, '#e8e4dc'); r(2, 12, 12, 1, '#b8b4aa'); r(4, 5, 8, 5, '#c97a3a'); r(5, 4, 6, 2, '#e09a4a'); r(6, 6, 2, 1, '#f2c070'); r(9, 7, 2, 1, '#8a4a22'); }), OL),
     g_wax: () => outline(mk(16, 16, (r) => { r(3, 6, 10, 7, '#e8c25a'); r(3, 6, 10, 2, '#f6dc86'); r(3, 12, 10, 1, '#b8923a'); r(6, 8, 1, 3, '#d8aa44'); r(9, 8, 1, 3, '#d8aa44'); }), OL),
   });
   const ANIMATED = { candle: 6, fireplace: 6, clock: 1.2 }; // frames per second of the two-frame pictures

@@ -46,6 +46,15 @@ f.onload = () => setTimeout(() => { try {
   doc.querySelectorAll('.tabbtn')[1].click(); const gb = [...doc.querySelectorAll('.groupbtn')].find((b) => b.textContent === 'Craft'); gb.click();
   const row = doc.getElementById('groups').getBoundingClientRect();
   out.push('craftGroup=' + !!gb + ' groupsFit=' + (row.right <= w.innerWidth + 1) + ' itemsShown=' + [...doc.querySelectorAll('#items .toolbtn')].filter((b) => b.style.display !== 'none').map((b) => b.textContent).join('|') + ' info=' + doc.getElementById('blockinfo').hidden);
+  // 6. the Town Hall's chest lacks meals: a number at the left, select it, Add (creative on again)
+  if (!st.creative) press('Bag', '#nav'), press('Creative');
+  const px0 = SX + 40, py0 = SY, cell = (x, y, c) => { st.floors[0].cells[(py0 + y) * W + px0 + x] = Object.assign({}, c); st.floors[0].plan[(py0 + y) * W + px0 + x] = Object.assign({}, c); };
+  for (let x = 0; x <= 6; x++) for (let y = 0; y <= 5; y++) if (x === 0 || x === 6 || y === 0 || y === 5) cell(x, y, { t: x === 3 && y === 5 ? 'door' : 'wall' });
+  cell(1, 2, { t: 'item', kind: 'townhall' }); cell(4, 3, { t: 'item', kind: 'chest' }); g.lookAt(px0, py0); g.refresh();
+  out.push('chestChips=' + chips().join('|'));
+  const chip = [...doc.querySelectorAll('#needs button')].find((b) => b.title.startsWith('Meals')); chip.click();
+  out.push('chestCard=' + doc.getElementById('card').textContent.replace(/\s+/g, ' ').slice(0, 110));
+  out.push('addMeals=' + press('Add 8') + ' meals=' + JSON.stringify(st.stock[(py0 + 3) * W + px0 + 4]) + ' chipsLeft=' + chips().length);
   const saved = JSON.parse(w.localStorage.getItem(KEY)); out.push('saved=' + JSON.stringify(saved.me) + ' creative=' + saved.creative);
   document.getElementById('out').textContent = 'GOODS ' + out.join(' ');
   if (before === null) localStorage.removeItem(KEY); else localStorage.setItem(KEY, before);

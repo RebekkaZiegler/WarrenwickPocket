@@ -7,11 +7,13 @@
 //   "wood" is PLANKS, "log" is what the trees give. Amounts are placeholders (the sawmill's 1 log = 4 planks is the MineColonies / vanilla rule).
 (function (root) {
   const Wd = typeof module !== 'undefined' ? require('./world.js') : root.World;
+  const K = typeof module !== 'undefined' ? require('./stock.js') : root.Stock;
+  const C = typeof module !== 'undefined' ? require('./citizens.js') : root.Citizens;
   const B = typeof module !== 'undefined' ? require('./builder.js') : root.Builder;
 
-  const NAMES = { log: 'Logs', wood: 'Planks', stone: 'Stone', sand: 'Sand', glass: 'Glass', ore: 'Iron ore', iron: 'Iron', flax: 'Flax', cloth: 'Cloth', clay: 'Clay', wax: 'Wax' };
+  const NAMES = { log: 'Logs', wood: 'Planks', stone: 'Stone', sand: 'Sand', glass: 'Glass', ore: 'Iron ore', iron: 'Iron', flax: 'Flax', cloth: 'Cloth', clay: 'Clay', wax: 'Wax', grain: 'Grain', meals: 'Meals' };
   // where a good comes from (shown on the cards)
-  const SOURCE = { log: 'Fell trees: select a tree and press Fell.', wood: 'Craft planks from logs at a Sawmill.', stone: 'Mine mountains: select a mountain tile.', sand: 'Dig sand: select a sand tile.', glass: 'Craft glass from sand at a Glassblower.', ore: 'Mine a mountain peak.', iron: 'Smelt iron ore at a Smeltery.', flax: 'Cut grass: select a grass tile.', cloth: 'Weave flax into cloth at a Weaver.', clay: 'Dig soil: select a soil tile.', wax: 'Not to be had yet (it comes with the beekeeper).' };
+  const SOURCE = { log: 'Fell trees: select a tree and press Fell.', wood: 'Craft planks from logs at a Sawmill.', stone: 'Mine mountains: select a mountain tile.', sand: 'Dig sand: select a sand tile.', glass: 'Craft glass from sand at a Glassblower.', ore: 'Mine a mountain peak.', iron: 'Smelt iron ore at a Smeltery.', flax: 'Cut grass: select a grass tile.', cloth: 'Weave flax into cloth at a Weaver.', clay: 'Dig soil: select a soil tile.', wax: 'Not to be had yet (it comes with the beekeeper).', grain: 'Nothing in the bag yet makes grain: the farm grows it into its chest.', meals: 'Nothing in the bag yet makes meals: the kitchen cooks them from grain.' };
   const name = (g) => NAMES[g] || g;
   const list = (o) => Object.entries(o).map(([g, n]) => n + ' ' + (g === 'log' && n === 1 ? 'log' : name(g).toLowerCase())).join(', ');
 
@@ -81,6 +83,30 @@
     return n;
   }
 
-  const api = { NAMES, SOURCE, name, list, me, have, add, take, harvestInfo, harvest, STATIONS, canCraft, craft, needs, give };
+  // ------------------------------------------------------------------ what the chests lack (the same numbers, the same Add)
+  // the Town Hall's chest wants WANT_MEALS meals (for people in need); the chest a kitchen stores into wants WANT_GRAIN grain.
+  const WANT_MEALS = 8, WANT_GRAIN = 8;
+  function stockNeeds(st, rooms) { // [{ chest, good, n }]
+    const out = [], fl = st.floors[0], seen = new Set();
+    for (const k of K.chests(st, rooms)) if (C.chestKind(st, rooms, k).kind === 'hall') { const n = Math.min(WANT_MEALS - (K.contents(st, k).meals || 0), K.CAP - K.total(st, k)); if (n > 0) out.push({ chest: k, good: 'meals', n }); }
+    for (const key of Object.keys(fl.cells)) {
+      const i = +key, c = fl.cells[i]; if (!c || c.kind !== 'kitchen' || !fl.plan[i]) continue;
+      const k = K.nearest(st, rooms, i, () => true); if (k == null || seen.has(k)) continue; seen.add(k);
+      const n = Math.min(WANT_GRAIN - (K.contents(st, k).grain || 0), K.CAP - K.total(st, k)); if (n > 0) out.push({ chest: k, good: 'grain', n });
+    }
+    return out;
+  }
+  // put what such a chest lacks into it: creative out of nothing, otherwise out of the bag. Returns how many went in.
+  function giveChest(st, rooms, chest, good) {
+    const w = stockNeeds(st, rooms).find((q) => q.chest === chest && q.good === good);
+    if (!w) return 0;
+    const n = st.creative ? w.n : Math.min(w.n, have(st, good));
+    if (!n) return 0;
+    const put = K.put(st, chest, good, n);
+    if (!st.creative) take(st, good, put);
+    return put;
+  }
+
+  const api = { stockNeeds, giveChest, WANT_MEALS, WANT_GRAIN, NAMES, SOURCE, name, list, me, have, add, take, harvestInfo, harvest, STATIONS, canCraft, craft, needs, give };
   if (typeof module !== 'undefined') module.exports = api; else root.Goods = api;
 })(typeof window !== 'undefined' ? window : globalThis);

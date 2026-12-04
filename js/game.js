@@ -616,6 +616,12 @@
   const roomText = (rm) => 'Room: ' + rm.kind + ' (' + (rm.zone === 'private' ? 'private: residents only' : rm.guestOk ? 'public: guests welcome' : 'public, but guests cannot get in') + ')' + (rm.needsDoor ? ', needs a door' : '') + '. Doors ' + rm.doors + ', windows ' + rm.windows + ', decoration ' + rm.deco + ', ' + (rm.lit ? 'lit at night' : 'dark at night') + ', happiness ' + rm.happiness + '.';
   function cardData() { // {title, lines}; null = nothing is selected (any more)
     if (!picked) return null;
+    if (picked.need && picked.chest != null) { // a chest lacks something
+      const g = picked.need, w = Goods.stockNeeds(st, rooms).find((q) => q.chest === picked.chest && q.good === g), have = Goods.have(st, g);
+      if (!w) return null;
+      const kind = Citizens.chestKind(st, rooms, picked.chest).kind;
+      return { title: Goods.name(g) + ' needed: ' + w.n, lines: [(kind === 'hall' ? "The Town Hall's store" : 'The chest of the kitchen') + ' holds ' + (Stock.text(st, [picked.chest]) || 'nothing') + ' and should have ' + (g === 'meals' ? Goods.WANT_MEALS : Goods.WANT_GRAIN) + ' ' + Goods.name(g).toLowerCase() + '.', st.creative ? 'Creative mode: it is simply added.' : 'In your bag: ' + have + '.' + (have ? '' : ' ' + Goods.SOURCE[g])], buttons: [{ label: 'Add ' + (st.creative ? w.n : Math.min(w.n, have)), act: 'givechest', arg: g, off: !st.creative && !have }] };
+    }
     if (picked.need) { // what the open orders lack of one good
       const g = picked.need, short = Goods.needs(st)[g] || 0, have = Goods.have(st, g), low = Goods.name(g).toLowerCase();
       if (!short) return null;
@@ -699,6 +705,7 @@
   function cardAct(act, arg) { // the buttons of a card
     const low = (g) => Goods.name(g).toLowerCase();
     if (act === 'give') { const n = Goods.give(st, arg); showHint(n ? 'Handed ' + n + ' ' + low(arg) + ' to the builder.' : 'Nothing to hand over.'); }
+    else if (act === 'givechest' && picked) { const n = Goods.giveChest(st, rooms, picked.chest, arg); showHint(n ? 'Put ' + n + ' ' + low(arg) + ' into the chest.' : 'Nothing to add.'); }
     else if (act === 'collect' && picked && picked.tile != null) { const r = Goods.harvest(st, picked.tile); showHint(r.why || 'You collect ' + r.n + ' ' + low(r.good) + '.'); }
     else if (act === 'craft') { const made = Goods.craft(st, arg.s, arg.id, arg.n), r = Goods.STATIONS[arg.s].recipes.find((q) => q.id === arg.id); showHint(made ? 'Made ' + Goods.list(Object.fromEntries(Object.entries(r.to).map(([g, k]) => [g, k * made]))) + '.' : 'You lack the goods.'); }
     else if (act === 'creative') { st.creative = !st.creative; showHint('Creative mode ' + (st.creative ? 'on: what the builder lacks is simply added.' : 'off: what the builder lacks is taken from your bag.')); }
@@ -707,7 +714,7 @@
   // the numbers at the left: what the builder lacks, one little picture with its number per good
   let needsText = '';
   function renderNeeds() {
-    const box = document.getElementById('needs'), n = Goods.needs(st), text = JSON.stringify(n) + (picked && picked.need);
+    const box = document.getElementById('needs'), n = Goods.needs(st), sn = Goods.stockNeeds(st, rooms), text = JSON.stringify([n, sn]) + (picked && picked.need) + (picked && picked.chest);
     if (text === needsText) return;
     needsText = text; box.textContent = '';
     for (const [g, k] of Object.entries(n)) {
@@ -716,6 +723,13 @@
       if (pic) { const gx = c.getContext('2d'); gx.imageSmoothingEnabled = false; gx.drawImage(pic, 18 - pic.width, 18 - pic.height, pic.width * 2, pic.height * 2); }
       b.appendChild(c); el(b, 'span', k);
       b.onclick = () => { picked = { need: g }; cardText = ''; renderCard(); needsText = ''; renderNeeds(); };
+    }
+    for (const w of sn) { // a chest that lacks meals (Town Hall) or grain (kitchen)
+      const b = el(box, 'button', null, picked && picked.chest === w.chest && picked.need === w.good ? 'on' : ''); b.title = Goods.name(w.good) + ': a chest lacks ' + w.n;
+      const pic = Art.sprite('g_' + w.good, { t: 0 }), c = document.createElement('canvas'); c.width = 36; c.height = 36;
+      if (pic) { const gx = c.getContext('2d'); gx.imageSmoothingEnabled = false; gx.drawImage(pic, 18 - pic.width, 18 - pic.height, pic.width * 2, pic.height * 2); }
+      b.appendChild(c); el(b, 'span', w.n);
+      b.onclick = () => { picked = { need: w.good, chest: w.chest }; cardText = ''; renderCard(); needsText = ''; renderNeeds(); };
     }
   }
   function drawPicked() { // a gold frame round what is selected
