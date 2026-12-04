@@ -7,7 +7,7 @@
 // nightstand wardrobe tub stool bench armchair counter sink barrel chest candle fireplace vase clock builder.
 (function (root) {
   const theme = { name: 'default', sprites: {} };
-  const IDS = ['floor', 'grass', 'wall', 'wall_low', 'window', 'window_low', 'door', 'bed', 'chair', 'table', 'stove', 'bookshelf', 'plant', 'rug', 'lamp', 'house', 'farm', 'kitchen', 'townhall', 'tavernbar', 'nightstand', 'wardrobe', 'tub', 'stool', 'bench', 'armchair', 'counter', 'sink', 'barrel', 'chest', 'candle', 'fireplace', 'vase', 'clock', 'builder', 'sawmill', 'glassblower', 'smeltery', 'weaver', 'lumberjack', 'miner'];
+  const IDS = ['floor', 'grass', 'wall', 'wall_low', 'window', 'window_low', 'door', 'bed', 'chair', 'table', 'stove', 'bookshelf', 'plant', 'rug', 'lamp', 'house', 'farm', 'kitchen', 'townhall', 'tavernbar', 'nightstand', 'wardrobe', 'tub', 'stool', 'bench', 'armchair', 'counter', 'sink', 'barrel', 'chest', 'candle', 'fireplace', 'vase', 'clock', 'builder', 'sawmill', 'glassblower', 'smeltery', 'weaver', 'lumberjack', 'miner', 'blacksmith'];
   const TILE = 16;           // pixels of the default art per tile
   const WALL_PX = 14;        // a tall wall is this many pixels higher than its tile
   const LOW_PX = 4;          // the low (cutaway) wall
@@ -379,6 +379,14 @@
       r(5, 15, 6, 4, '#5a5650'); r(5, 15, 6, 1, '#78726a'); r(6, 13, 2, 2, '#d8843a'); r(0, 20, 16, 1, WOOD.d);
       r(13, 11, 1, 8, WOOD.l); r(11, 10, 4, 1, '#8c919c'); r(11, 11, 1, 1, '#8c919c'); r(14, 11, 1, 1, '#8c919c');
     }), OL),
+    blacksmith: () => outline(mk(16, 22, (r) => { // an anvil on a block, hammer and tongs, a glowing bit of iron
+      r(2, 15, 12, 6, WOOD.m); r(2, 15, 12, 1, WOOD.h); r(2, 20, 12, 1, WOOD.d); r(4, 8, 9, 3, '#6f7680'); r(2, 9, 4, 2, '#6f7680'); r(4, 8, 9, 1, '#aeb6c2'); r(6, 11, 5, 4, '#555c66'); r(5, 14, 7, 1, '#555c66');
+      r(7, 6, 4, 2, '#ff8a2a'); r(8, 6, 2, 1, '#ffd060'); r(13, 2, 1, 7, WOOD.l); r(11, 1, 5, 2, '#8c919c'); r(11, 1, 5, 1, '#d4d8e0');
+    }), OL),
+    g_axe: () => outline(mk(16, 16, (r) => { r(7, 3, 2, 11, WOOD.l); r(7, 3, 1, 11, WOOD.h); r(2, 2, 6, 5, '#aeb6c2'); r(2, 2, 6, 1, '#e8ecf2'); r(2, 6, 3, 1, '#7a8290'); }), OL),
+    g_pickaxe: () => outline(mk(16, 16, (r) => { r(7, 4, 2, 10, WOOD.l); r(2, 3, 12, 2, '#c9935a'); r(1, 4, 2, 2, '#c9935a'); r(13, 4, 2, 2, '#c9935a'); r(2, 3, 12, 1, '#e0b078'); }), OL),
+    g_pickaxe_stone: () => outline(mk(16, 16, (r) => { r(7, 4, 2, 10, WOOD.l); r(2, 3, 12, 2, STONE.m); r(1, 4, 2, 2, STONE.m); r(13, 4, 2, 2, STONE.m); r(2, 3, 12, 1, STONE.h); }), OL),
+    g_pickaxe_iron: () => outline(mk(16, 16, (r) => { r(7, 4, 2, 10, WOOD.l); r(2, 3, 12, 2, '#aeb6c2'); r(1, 4, 2, 2, '#aeb6c2'); r(13, 4, 2, 2, '#aeb6c2'); r(2, 3, 12, 1, '#eef1f5'); }), OL),
     g_log: () => outline(mk(16, 16, (r) => { r(3, 5, 11, 7, WOOD.m); r(3, 5, 11, 1, WOOD.h); r(3, 11, 11, 1, WOOD.d); r(1, 4, 4, 9, WOOD.l); r(2, 5, 2, 7, '#d9a868'); r(2, 7, 2, 3, WOOD.m); r(6, 7, 6, 1, WOOD.d); }), OL),
     g_wood: () => outline(mk(16, 16, (r) => { for (const [y, c] of [[2, WOOD.h], [6, WOOD.l], [10, '#a8672d']]) { r(1, y, 14, 3, c); r(1, y + 2, 14, 1, WOOD.d); r(1, y, 14, 1, shade(c, 0.2)); r(4, y + 1, 3, 1, WOOD.m); r(10, y + 1, 2, 1, WOOD.m); } }), OL),
     g_stone: () => outline(mk(16, 16, (r) => { r(3, 6, 10, 7, STONE.m); r(4, 4, 7, 3, STONE.m); r(4, 4, 7, 1, STONE.h); r(3, 6, 3, 5, STONE.l); r(10, 8, 3, 5, STONE.d); r(7, 8, 2, 1, STONE.d); }), OL),

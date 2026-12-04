@@ -47,11 +47,11 @@ for (const [kind, from, to] of [['glassblower', { sand: 4 }, { glass: 2 }], ['sm
 }
 // ---- the lumberjack: the nearest tree, logs into a store, a sapling on the stump, a tree again after 24 hours; no store, no felling
 {
-  const w = world(true), rooms = w.rooms(); worker(w, at(20, 3));
+  const w = world(true), rooms = w.rooms(); worker(w, at(20, 3)); K.put(w.st, w.open, 'axe', 1);
   w.st.land.tree[at(24, 3)] = 1; w.st.land.tree[at(30, 3)] = 3; w.st.land.tree[at(58, 3)] = 1; // (the last one is out of his reach)
   P.produce(w.st, rooms);
   assert.strictEqual(w.st.land.tree[at(24, 3)], 0, 'the nearest tree is felled'); assert.strictEqual(w.st.land.tree[at(30, 3)], 3);
-  assert.strictEqual(K.contents(w.st, w.open).log, Wd.WOOD[1]); assert.ok(w.st.felled[at(24, 3)]); assert.deepStrictEqual(w.st.saplings[at(24, 3)], { kind: 1, left: G.SAPLING_HOURS });
+  assert.strictEqual(K.contents(w.st, w.open).log, Wd.WOOD[1]); assert.strictEqual(K.contents(w.st, w.open).axe, 1, 'the axe is not used up'); assert.ok(w.st.felled[at(24, 3)]); assert.deepStrictEqual(w.st.saplings[at(24, 3)], { kind: 1, left: G.SAPLING_HOURS });
   for (let h = 0; h < G.SAPLING_HOURS - 1; h++) P.update(w.st, rooms, 0, 12, 1);
   assert.strictEqual(w.st.land.tree[at(24, 3)], 0, 'still a sapling after 23 hours');
   P.update(w.st, rooms, 0, 12, 1); assert.strictEqual(w.st.land.tree[at(24, 3)], 1, 'the same kind of tree again after 24'); assert.ok(!w.st.saplings[at(24, 3)]);
@@ -59,18 +59,40 @@ for (const [kind, from, to] of [['glassblower', { sand: 4 }, { glass: 2 }], ['sm
   assert.strictEqual(w.st.land.tree[at(58, 3)], 1, 'out of reach stays');
 }
 {
-  const w = world(false), rooms = w.rooms(); worker(w, at(20, 3)); w.st.land.tree[at(24, 3)] = 1;
+  const w = world(false), rooms = w.rooms(); worker(w, at(20, 3)); w.st.land.tree[at(24, 3)] = 1; K.put(w.st, w.shop, 'axe', 1);
   P.produce(w.st, rooms); assert.strictEqual(w.st.land.tree[at(24, 3)], 0, 'the store of the workshop is 13 tiles away (range 30): he uses it');
+  const noAxe = world(true); noAxe.st.land.tree[at(24, 3)] = 1; worker(noAxe, at(20, 3)); P.produce(noAxe.st, noAxe.rooms()); assert.strictEqual(noAxe.st.land.tree[at(24, 3)], 1, 'no axe in any store: he waits');
   const far = world(false); far.f.cells[at(7, 3)] = null; far.f.plan[at(7, 3)] = null; far.st.land.tree[at(24, 3)] = 1; worker(far, at(20, 3));
   P.produce(far.st, far.rooms()); assert.strictEqual(far.st.land.tree[at(24, 3)], 1, 'no store at all: nothing is felled');
   const built = world(true); built.put(24, 5, { t: 'wall' }); built.st.land.tree[at(24, 5)] = 1; // a tree under a block is not his
-  worker(built, at(20, 3)); P.produce(built.st, built.rooms()); assert.strictEqual(built.st.land.tree[at(24, 5)], 1);
+  worker(built, at(20, 3)); K.put(built.st, built.open, 'axe', 1); P.produce(built.st, built.rooms()); assert.strictEqual(built.st.land.tree[at(24, 5)], 1);
 }
 // ---- the miner: 2 stone an hour, every third hour 1 iron ore too
 {
   const w = world(true), rooms = w.rooms(); worker(w, at(20, 8));
-  for (let h = 0; h < 3; h++) P.produce(w.st, rooms);
-  assert.deepStrictEqual(K.contents(w.st, w.open), { stone: 6, ore: 1 });
+  for (let h = 0; h < 3; h++) P.produce(w.st, rooms); assert.deepStrictEqual(K.contents(w.st, w.open), {}, 'no pickaxe: nothing');
+  K.put(w.st, w.open, 'pickaxe', 1); for (let h = 0; h < 3; h++) P.produce(w.st, rooms);
+  assert.deepStrictEqual(K.contents(w.st, w.open), { pickaxe: 1, stone: 6 }, 'a wooden pickaxe brings stone, never ore');
+  K.remove(w.st, w.open, 'stone', 6); K.put(w.st, w.open, 'pickaxe_stone', 1); for (let h = 0; h < 3; h++) P.produce(w.st, rooms);
+  assert.strictEqual(K.contents(w.st, w.open).ore, 1, 'a stone pickaxe also gets ore'); assert.strictEqual(K.contents(w.st, w.open).stone, 6);
+}
+// ---- the toolsmith: makes the tools the stores lack (2 of each at most), the lumberjack and miner chips ask for an axe / pickaxe
+{
+  const w = world(false); w.f.cells[at(2, 3)] = { t: 'item', kind: 'blacksmith' }; w.f.plan[at(2, 3)] = { t: 'item', kind: 'blacksmith' };
+  const rooms = w.rooms(); worker(w, at(2, 3)); K.put(w.st, w.shop, 'wood', 15);
+  P.produce(w.st, rooms); assert.deepStrictEqual(say(w), { wood: 10, axe: 1 }, 'the first tool he makes: an axe');
+  P.produce(w.st, rooms); P.produce(w.st, rooms); assert.deepStrictEqual(say(w), { axe: 2, pickaxe: 1 }, 'axe 2, then the wooden pickaxe (5 planks each)');
+  K.put(w.st, w.shop, 'wood', 2); K.put(w.st, w.shop, 'stone', 3); P.produce(w.st, rooms);
+  assert.strictEqual(say(w).pickaxe_stone, 1, 'a stone pickaxe from 3 stone + 2 planks'); assert.strictEqual(K.total(w.st, w.shop) <= 20, true);
+  assert.ok(G.canCraft(w.st, 'blacksmith', 'axe') === 0);
+}
+{
+  const w = world(true), rooms = w.rooms(); w.st.citizens.length = 0;
+  const n = G.stockNeeds(w.st, rooms).filter((q) => q.good === 'axe' || q.good === 'pickaxe');
+  assert.deepStrictEqual(n.map((q) => q.good).sort(), ['axe', 'pickaxe'], 'both want a tool, in the nearest store with room');
+  K.put(w.st, w.open, 'axe', 1); K.put(w.st, w.open, 'pickaxe_iron', 1);
+  assert.deepStrictEqual(G.stockNeeds(w.st, rooms).filter((q) => q.good === 'axe' || q.good === 'pickaxe'), [], 'an iron pickaxe will do for the miner');
+  assert.strictEqual(B.MATERIALS.blacksmith.wood, 4);
 }
 // ---- the builder fetches what his orders lack from the stores within reach (not from a house)
 {

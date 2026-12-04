@@ -14,7 +14,7 @@
     ['Storage', [['bookshelf', 'Books'], ['chest', 'Chest']]],
     ['Light', [['lamp', 'Lamp'], ['candle', 'Candle'], ['fireplace', 'Fireplace']]],
     ['Decor', [['plant', 'Plant'], ['rug', 'Rug'], ['vase', 'Flowers'], ['clock', 'Clock']]],
-    ['Craft', [['sawmill', 'Sawmill'], ['glassblower', 'Glass'], ['smeltery', 'Smeltery'], ['weaver', 'Weaver'], ['lumberjack', 'Lumberjack'], ['miner', 'Miner']]],
+    ['Craft', [['sawmill', 'Sawmill'], ['glassblower', 'Glass'], ['smeltery', 'Smeltery'], ['weaver', 'Weaver'], ['lumberjack', 'Logger'], ['miner', 'Miner'], ['blacksmith', 'Smith']]],
   ];
   // what every block needs (shown under the build menu while the Blocks group is open)
   const BLOCK_RULES = [
@@ -30,6 +30,7 @@
     ['Glass', 'the glassblower: 1 sand makes 1 glass.'],
     ['Smeltery', '1 iron ore makes 1 iron.'],
     ['Weaver', '3 flax make 1 cloth.'],
+    ['Smith', 'the blacksmith: axe 5 planks, wooden pickaxe 5 planks, stone pickaxe 3 stone + 2 planks, iron pickaxe 3 iron + 2 planks. The lumberjack needs an axe in a store, the miner a pickaxe (ore only with a stone or iron one); the toolsmith keeps 2 of each tool in stock.'],
     ['Workers', 'a crafting block in a closed room with a door gets a worker (7-17) who crafts from the workplace store beside it into a store; the lumberjack (in the open) fells the nearest tree within 25 tiles, the logs go into a store and a sapling grows into a tree again in a day; the miner brings stone and now and then ore. All need a store (a chest outside any home) within 30 tiles. The builder fetches what he lacks from the stores by himself.'],
     ['Where from', 'select a tree (logs), mountain (stone), mountain peak (ore), sand, soil (clay) or grass (flax) and press the button. What the builder lacks shows as a number at the left: select it and press Add.'],
   ];
@@ -622,7 +623,7 @@
       const g = picked.need, w = Goods.stockNeeds(st, rooms).find((q) => q.chest === picked.chest && q.good === g), have = Goods.have(st, g);
       if (!w) return null;
       const kind = Citizens.chestKind(st, rooms, picked.chest).kind;
-      return { title: Goods.name(g) + ' needed: ' + w.n, lines: [(kind === 'hall' ? "The Town Hall's store" : 'The chest of the kitchen') + ' holds ' + (Stock.text(st, [picked.chest]) || 'nothing') + ' and should have ' + (g === 'meals' ? Goods.WANT_MEALS : Goods.WANT_GRAIN) + ' ' + Goods.name(g).toLowerCase() + '.', st.creative ? 'Creative mode: it is simply added.' : 'In your bag: ' + have + '.' + (have ? '' : ' ' + Goods.SOURCE[g])], buttons: [{ label: 'Add ' + (st.creative ? w.n : Math.min(w.n, have)), act: 'givechest', arg: g, off: !st.creative && !have }] };
+      return { title: Goods.name(g) + ' needed: ' + w.n, lines: [(kind === 'hall' ? "The Town Hall's store" : 'This store') + ' holds ' + (Stock.text(st, [picked.chest]) || 'nothing') + ' and should have ' + ((Stock.contents(st, picked.chest)[g] || 0) + w.n) + ' ' + Goods.name(g).toLowerCase() + '.', st.creative ? 'Creative mode: it is simply added.' : 'In your bag: ' + have + '.' + (have ? '' : ' ' + Goods.SOURCE[g])], buttons: [{ label: 'Add ' + (st.creative ? w.n : Math.min(w.n, have)), act: 'givechest', arg: g, off: !st.creative && !have }] };
     }
     if (picked.need) { // what the open orders lack of one good
       const g = picked.need, short = Goods.needs(st)[g] || 0, have = Goods.have(st, g), low = Goods.name(g).toLowerCase();
