@@ -171,6 +171,20 @@
   const worn = (st, chest, good) => (st.wear && st.wear[chest + ':' + good]) || 0;
   const inStores = (st, rooms, g) => K.chests(st, rooms).reduce((n, k) => n + (isStore(st, rooms, k) ? (K.contents(st, k)[g] || 0) : 0), 0); // times the recipe per hour
   const space = (st, k) => K.CAP - K.total(st, k);
+  // BILLS (RimWorld): a work block has a list of orders; the worker does the first one that is not paused, whose ingredients are in the stores and that is not finished:
+  //   mode 'times' (n left, the bill goes when done), 'until' (until the stores hold n of the product), 'forever'. A block that never had a bill works as before (the first recipe it can do); once it has had one, it does only what its bills say (none left = idle) until clearBills.
+  const outOf = (r) => Object.keys(r.to)[0];
+  function billsOf(st, tile) { return ((st.bills = st.bills || {})[tile]) || []; }
+  function addBill(st, tile, kind, good, mode, n) {
+    const rec = STATIONS[kind] && STATIONS[kind].recipes.find((q) => outOf(q) === good); if (!rec) return null;
+    const list = billsOf(st, tile); st.bills[tile] = list; (st.billed = st.billed || {})[tile] = true; if (list.length >= MAX_BILLS) return null;
+    const b = { good, mode, n: mode === 'forever' ? 0 : Math.max(1, Math.floor(n || 1)), left: mode === 'times' ? Math.max(1, Math.floor(n || 1)) : 0, paused: false }; list.push(b); return b;
+  }
+  function removeBill(st, tile, k) { const list = billsOf(st, tile); if (k < 0 || k >= list.length) return false; list.splice(k, 1); if (!list.length) delete st.bills[tile]; return true; } // (the block stays bill-driven: with no bill left it is idle, like a RimWorld bench)
+  function clearBills(st, tile) { if (st.bills) delete st.bills[tile]; if (st.billed) delete st.billed[tile]; } // back to automatic: the block makes what it can
+  function pauseBill(st, tile, k) { const b = billsOf(st, tile)[k]; if (!b) return false; b.paused = !b.paused; return true; }
+  const MAX_BILLS = 8;
+  const billText = (b) => name(b.good) + ': ' + (b.mode === 'times' ? b.left + ' times' : b.mode === 'until' ? 'until ' + b.n + ' are in stock' : 'forever') + (b.paused ? ' (paused)' : '');
   function workshop(st, rooms, kind, tile, c) {
     c = c || {};
     const public_ = (k) => C.chestKind(st, rooms, k).kind === 'public', all = STATIONS[kind].recipes;
@@ -178,7 +192,13 @@
     for (let t = 0; t < RATE[kind]; t++) {
       // (the toolsmith picks the first tool that the stores lack and that he can make from what is there; the others have one recipe)
       const can = (q) => Object.entries(q.from).every(([g, n]) => K.chests(st, rooms).some((k) => public_(k) && (K.contents(st, k)[g] || 0) >= n));
-      const r = kind === 'blacksmith' ? all.find((q) => inStores(st, rooms, Object.keys(q.to)[0]) < TOOL_STOCK && can(q)) : all.find(can); // (a smeltery smelts what is there: iron ore first, then gold ore)
+      const bills = billsOf(st, tile); let cur = null, r = null;
+      if (bills.length || (st.billed && st.billed[tile])) {
+        for (const b of bills) {
+          if (b.paused || (b.mode === 'times' && b.left <= 0) || (b.mode === 'until' && inStores(st, rooms, b.good) >= b.n)) continue;
+          const q = all.find((z) => outOf(z) === b.good); if (q && can(q)) { cur = b; r = q; break; }
+        }
+      } else r = kind === 'blacksmith' ? all.find((q) => inStores(st, rooms, Object.keys(q.to)[0]) < TOOL_STOCK && can(q)) : all.find(can); // (a smeltery smelts what is there: iron ore first, then gold ore)
       if (!r) break;
       if (FUEL[kind] && !(c.fuel > 0)) { // a coal for the next 8 items
         const coal = K.nearest(st, rooms, tile, (k) => public_(k) && (K.contents(st, k).coal || 0) > 0);
@@ -192,6 +212,7 @@
       const dst = K.nearest(st, rooms, tile, (k) => public_(k) && space(st, k) >= out[1]);
       if (dst == null) { for (const [g, n] of Object.entries(r.from)) K.put(st, src, g, n); break; } // (no room for the product: the input stays)
       K.put(st, dst, out[0], out[1]); made++; if (FUEL[kind]) c.fuel--;
+      if (cur && cur.mode === 'times' && --cur.left <= 0) removeBill(st, tile, bills.indexOf(cur)); // (a finished bill is taken off the list)
     }
     return made;
   }
@@ -335,6 +356,6 @@
     }
   }
 
-  const api = { SHELF, SHELF_DAYS, RICH, spoil, damp, cure, smoke, flour, preserve, WHEAT_RESERVE, ROT, RESERVE_FRESH, SPOIL_HOUR, MINERALS, FUEL, TOOLS, bestTool, wear, worn, fetch, putAll, takeAll, isStore, work, workshop, lumberjack, mine, hourly, RATE, LUMBER_RANGE, SAPLING_HOURS, stockNeeds, giveChest, WANT_MEALS, WANT_GRAIN, NAMES, SOURCE, name, list, me, have, add, take, harvestInfo, harvest, STATIONS, canCraft, craft, needs, give };
+  const api = { SHELF, SHELF_DAYS, RICH, billsOf, addBill, clearBills, removeBill, pauseBill, billText, MAX_BILLS, spoil, damp, cure, smoke, flour, preserve, WHEAT_RESERVE, ROT, RESERVE_FRESH, SPOIL_HOUR, MINERALS, FUEL, TOOLS, bestTool, wear, worn, fetch, putAll, takeAll, isStore, work, workshop, lumberjack, mine, hourly, RATE, LUMBER_RANGE, SAPLING_HOURS, stockNeeds, giveChest, WANT_MEALS, WANT_GRAIN, NAMES, SOURCE, name, list, me, have, add, take, harvestInfo, harvest, STATIONS, canCraft, craft, needs, give };
   if (typeof module !== 'undefined') module.exports = api; else root.Goods = api;
 })(typeof window !== 'undefined' ? window : globalThis);

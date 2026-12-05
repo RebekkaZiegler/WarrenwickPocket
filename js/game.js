@@ -29,7 +29,7 @@
     ['Sawmill', 'built of 4 logs. Select it: 1 log makes 4 planks.'],
     ['Glass', 'the glassblower: 1 sand makes 1 glass.'],
     ['Smeltery', '1 iron ore makes 1 iron, 1 gold ore makes 1 gold. Glass and the smeltery burn coal: 1 coal heats 8 items.'],
-    ['Food', 'as in Warrenwick: grain keeps 60 days, meals 15, cured food 540; a damp chest (water close by) loses food twice as fast. Checked once a day at 06:00. The cook salts what lies above 12 fresh meals: 1 meal + 1 salt (from the miner) = 1 cured. Salt is for curing, not for every dish. Without salt the cook smokes with coal (1 meal + 1 coal = 1 smoked meal), and grinds grain above 24 into flour (keeps 540 days; cooked when the grain is gone). Together at most 6 items per hour. As in RimWorld, a chest shows small icons with numbers of its three biggest piles, and a work block with somebody working shows a progress bar (the hour) and the icon of what it makes.'],
+    ['Food', 'as in Warrenwick: grain keeps 60 days, meals 15, cured food 540; a damp chest (water close by) loses food twice as fast. Checked once a day at 06:00. The cook salts what lies above 12 fresh meals: 1 meal + 1 salt (from the miner) = 1 cured. Salt is for curing, not for every dish. Without salt the cook smokes with coal (1 meal + 1 coal = 1 smoked meal), and grinds grain above 24 into flour (keeps 540 days; cooked when the grain is gone). Together at most 6 items per hour. Work blocks (sawmill, glassblower, smeltery, blacksmith, weaver) take ORDERS as in RimWorld: select the block, choose product and amount, add an order (times, until that many are in stock, or forever); orders are done from the top, a paused one or one without ingredients is skipped. As in RimWorld, a chest shows small icons with numbers of its three biggest piles, and a work block with somebody working shows a progress bar (the hour) and the icon of what it makes.'],
     ['Weaver', '3 flax make 1 cloth.'],
     ['Smith', 'the blacksmith: wooden axe or pickaxe 5 planks, stone one 3 stone + 2 planks, iron / gold one 3 iron / gold + 2 planks, diamond one 3 diamonds + 2 planks. The lumberjack needs an axe in a store, the miner a pickaxe: every pickaxe brings only what the one below it can: wooden = stone, coal, salt; stone also iron ore; iron also gold ore; gold also diamonds. Tools wear out with every use; the better the tool the longer it lasts and the faster it works (+15 % a step, as in Warrenwick; a wooden axe breaks after 50 trees, a wooden pickaxe after 70 hours of work, better ones after 2, 4, 6, 10 times as much). The toolsmith keeps 2 of each in stock.'],
     ['Workers', 'a crafting block in a closed room with a door gets a worker (7-17) who crafts from the workplace store beside it into a store; the lumberjack (in the open) fells the nearest tree within 30 tiles, the logs go into a store and a sapling grows into a tree again in a day; the miner brings per work day (numbers of Warrenwick) 24 stone, 4 coal and 3 salt with a wooden pickaxe, 3 iron ore with a stone one, 1 gold ore with an iron one, half a diamond with a gold one (a little more with better ones; snow, tundra and desert are rich in gold and diamonds). All need a store (a chest outside any home) within 30 tiles. The builder fetches what he lacks from the stores by himself.'],
@@ -720,9 +720,18 @@
       lines.push((tool ? Goods.name(Object.keys(r.to)[0]) + ' (lasts ' + tool.uses + ' uses, works x' + tool.speed + '): ' : '') + Goods.list(r.from) + ' -> ' + Goods.list(r.to) + '. In your bag: ' + Goods.list(Object.fromEntries(Object.keys(r.from).map((g) => [g, Goods.have(st, g)]))) + '.');
       buttons.push({ label: 'Craft 1', act: 'craft', arg: { s: c.kind, id: r.id, n: 1 }, off: n < 1 }, { label: 'Craft all' + (n ? ' (' + n + ')' : ''), act: 'craft', arg: { s: c.kind, id: r.id, n: 'all' }, off: n < 1 });
     }
+    if (station && p) { // ORDERS (bills) as in RimWorld: what the worker makes, how many, in this order
+      const bl = Goods.billsOf(st, i), pk = picked || {}, rec = station.recipes[(pk.rec || 0) % station.recipes.length], good = Object.keys(rec.to)[0], amt = BILL_AMOUNTS[(pk.amt || 0) % BILL_AMOUNTS.length];
+      lines.push(bl.length ? 'Orders (done from the top): ' + bl.map((b, k) => (k + 1) + ') ' + Goods.billText(b)).join('; ') + '.' : st.billed && st.billed[i] ? 'No orders: this block stands idle.' : 'No orders yet: the worker makes whatever he can. Add an order to choose what and how much.');
+      if (station.recipes.length > 1) buttons.push({ label: 'Order for: ' + Goods.name(good) + ' (next)', act: 'billrec' });
+      buttons.push({ label: 'Amount: ' + amt + ' (next)', act: 'billamt' }, { label: 'Add: ' + amt + ' times', act: 'bill', arg: { good, mode: 'times', n: amt } }, { label: 'Add: until ' + amt + ' in stock', act: 'bill', arg: { good, mode: 'until', n: amt } }, { label: 'Add: forever', act: 'bill', arg: { good, mode: 'forever', n: 0 } });
+      bl.forEach((b, k) => buttons.push({ label: (k + 1) + ') ' + (b.paused ? 'Resume' : 'Pause'), act: 'billpause', arg: k }, { label: (k + 1) + ') Remove', act: 'billdel', arg: k }));
+      if (st.billed && st.billed[i]) buttons.push({ label: 'Back to automatic', act: 'billclear' });
+    }
     const rm = roomOf(x, y); if (rm) lines.push(roomText(rm)); else if (!thing) lines.push('In the ' + World.BIOMES[st.land.biome[i]] + '.');
     return { title, lines, buttons };
   }
+  const BILL_AMOUNTS = [1, 5, 10, 20, 50];
   const DIGS_LEFT = (h, i) => h.verb === 'Mine' ? ' (' + (3 - ((st.mined && st.mined[i]) || 0) - 1) + ' more after that)' : '';
   const capital = (t) => t.charAt(0).toUpperCase() + t.slice(1);
   let cardText = '';
@@ -744,6 +753,12 @@
     else if (act === 'takeall' && picked && picked.tile != null) { const n = Goods.takeAll(st, picked.tile); showHint(n ? 'You take ' + n + ' goods into your bag.' : 'The store is empty.'); }
     else if (act === 'collect' && picked && picked.tile != null) { const r = Goods.harvest(st, picked.tile); showHint(r.why || 'You collect ' + r.n + ' ' + low(r.good) + '.'); }
     else if (act === 'craft') { const made = Goods.craft(st, arg.s, arg.id, arg.n), r = Goods.STATIONS[arg.s].recipes.find((q) => q.id === arg.id); showHint(made ? 'Made ' + Goods.list(Object.fromEntries(Object.entries(r.to).map(([g, k]) => [g, k * made]))) + '.' : 'You lack the goods.'); }
+    else if (act === 'billrec' && picked) picked.rec = (picked.rec || 0) + 1;
+    else if (act === 'billamt' && picked) picked.amt = (picked.amt || 0) + 1;
+    else if (act === 'bill' && picked && picked.tile != null) { const c = fl().cells[picked.tile], b = c && Goods.addBill(st, picked.tile, c.kind, arg.good, arg.mode, arg.n); showHint(b ? 'Order added: ' + Goods.billText(b) + '.' : 'No more than ' + Goods.MAX_BILLS + ' orders.'); }
+    else if (act === 'billpause' && picked && picked.tile != null) Goods.pauseBill(st, picked.tile, arg);
+    else if (act === 'billdel' && picked && picked.tile != null) Goods.removeBill(st, picked.tile, arg);
+    else if (act === 'billclear' && picked && picked.tile != null) { Goods.clearBills(st, picked.tile); showHint('Back to automatic: the worker makes whatever he can.'); }
     else if (act === 'creative') { st.creative = !st.creative; showHint('Creative mode ' + (st.creative ? 'on: what the builder lacks is simply added.' : 'off: what the builder lacks is taken from your bag.')); }
     cardText = ''; refresh();
   }
