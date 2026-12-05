@@ -29,7 +29,7 @@
     ['Sawmill', 'built of 4 logs. Select it: 1 log makes 4 planks.'],
     ['Glass', 'the glassblower: 1 sand makes 1 glass.'],
     ['Smeltery', '1 iron ore makes 1 iron, 1 gold ore makes 1 gold. Glass and the smeltery burn coal: 1 coal heats 8 items.'],
-    ['Food', 'as in Warrenwick: grain keeps 60 days, meals 15, cured food 540; a damp chest (water close by) loses food twice as fast. Checked once a day at 06:00. The cook salts what lies above 12 fresh meals: 1 meal + 1 salt (from the miner) = 1 cured. Salt is for curing, not for every dish. Without salt the cook smokes with coal (1 meal + 1 coal = 1 smoked meal), and grinds grain above 24 into flour (keeps 540 days; cooked when the grain is gone). Together at most 6 items per hour.'],
+    ['Food', 'as in Warrenwick: grain keeps 60 days, meals 15, cured food 540; a damp chest (water close by) loses food twice as fast. Checked once a day at 06:00. The cook salts what lies above 12 fresh meals: 1 meal + 1 salt (from the miner) = 1 cured. Salt is for curing, not for every dish. Without salt the cook smokes with coal (1 meal + 1 coal = 1 smoked meal), and grinds grain above 24 into flour (keeps 540 days; cooked when the grain is gone). Together at most 6 items per hour. As in RimWorld, a chest shows small icons with numbers of its three biggest piles, and a work block with somebody working shows a progress bar (the hour) and the icon of what it makes.'],
     ['Weaver', '3 flax make 1 cloth.'],
     ['Smith', 'the blacksmith: wooden axe or pickaxe 5 planks, stone one 3 stone + 2 planks, iron / gold one 3 iron / gold + 2 planks, diamond one 3 diamonds + 2 planks. The lumberjack needs an axe in a store, the miner a pickaxe: every pickaxe brings only what the one below it can: wooden = stone, coal, salt; stone also iron ore; iron also gold ore; gold also diamonds. Tools wear out with every use; the better the tool the longer it lasts and the faster it works (+15 % a step, as in Warrenwick; a wooden axe breaks after 50 trees, a wooden pickaxe after 70 hours of work, better ones after 2, 4, 6, 10 times as much). The toolsmith keeps 2 of each in stock.'],
     ['Workers', 'a crafting block in a closed room with a door gets a worker (7-17) who crafts from the workplace store beside it into a store; the lumberjack (in the open) fells the nearest tree within 30 tiles, the logs go into a store and a sapling grows into a tree again in a day; the miner brings per work day (numbers of Warrenwick) 24 stone, 4 coal and 3 salt with a wooden pickaxe, 3 iron ore with a stone one, 1 gold ore with an iron one, half a diamond with a gold one (a little more with better ones; snow, tundra and desert are rich in gold and diamonds). All need a store (a chest outside any home) within 30 tiles. The builder fetches what he lacks from the stores by himself.'],
@@ -264,6 +264,32 @@
     if (marked && !felling) { ctx.strokeStyle = '#ff5050'; ctx.lineWidth = 2; ctx.strokeRect(px + 2, py + 2, cs - 4, cs - 4); }
   }
 
+  // RIMWORLD-STYLE STORAGE AND WORK (Rebekka 2026-12-05): a chest shows small icons of what is in it, each with its number (the three biggest piles, "+" when there are more);
+  // a work block with somebody working at it shows a progress bar (the hour of work: it fills until the next batch is made) and the icon of what it makes.
+  const MAKES = { farm: 'grain', kitchen: 'meals', lumberjack: 'log', miner: 'stone' };
+  const makesOf = (kind) => MAKES[kind] || (Goods.STATIONS[kind] && Object.keys(Goods.STATIONS[kind].recipes[0].to)[0]) || null;
+  function goodIcon(g, px, py, size) {
+    const pic = Art.sprite('g_' + g, { t: 0 }); if (!pic) return;
+    ctx.imageSmoothingEnabled = false; ctx.drawImage(pic, Math.round(px), Math.round(py), size, size);
+  }
+  function drawRack(x, y, i) {
+    const s_ = Stock.contents(st, i), goods = Object.entries(s_).filter(([, n]) => n > 0).sort((a, b) => b[1] - a[1]); if (!goods.length) return;
+    const shown = goods.slice(0, 3), size = Math.round(cs * 0.42), gap = 2, w_ = shown.length * (size + gap) + gap, px = ox + x * cs + (cs - w_) / 2, py = oy + y * cs - Math.round(cs * 0.56);
+    ctx.fillStyle = 'rgba(20,14,8,0.72)'; ctx.fillRect(px, py, w_, size + Math.round(cs * 0.3));
+    ctx.font = 'bold ' + Math.max(8, Math.round(cs * 0.22)) + 'px sans-serif'; ctx.textAlign = 'center'; ctx.textBaseline = 'top';
+    shown.forEach(([g, n], k) => {
+      const ix = px + gap + k * (size + gap); goodIcon(g, ix, py + 1, size);
+      ctx.fillStyle = '#fff'; ctx.fillText(String(n), ix + size / 2, py + size + 1);
+    });
+    if (goods.length > 3) { ctx.fillStyle = '#ffd36a'; ctx.fillText('+', px + w_ - 4, py + 1); }
+  }
+  function drawProgress(x, y, i, kind) {
+    const worker = st.citizens.find((c) => c.job === i && c.state === 'working' && !c.child); if (!worker) return;
+    const frac = hour - Math.floor(hour), bw = cs * 0.8, bh = Math.max(4, Math.round(cs * 0.12)), px = ox + x * cs + (cs - bw) / 2, py = oy + y * cs - Math.round(cs * 0.5);
+    ctx.fillStyle = 'rgba(20,14,8,0.8)'; ctx.fillRect(px - 1, py - 1, bw + 2, bh + 2);
+    ctx.fillStyle = '#6fcf6a'; ctx.fillRect(px, py, bw * frac, bh);
+    const g = makesOf(kind); if (g) goodIcon(g, px - Math.round(cs * 0.3), py - Math.round(cs * 0.09), Math.round(cs * 0.3));
+  }
   function render() {
     ctx.fillStyle = '#173f5c'; ctx.fillRect(0, 0, cw, ch);
     place();
@@ -295,6 +321,7 @@
             if (k !== 1) { ctx.save(); ctx.translate(ox + (x + 0.5) * cs, oy + (y + 1) * cs); ctx.scale(k, k); ctx.translate(-(ox + (x + 0.5) * cs), -(oy + (y + 1) * cs)); }
             drawBlockAt(c, x, y, o);
             if (k !== 1) ctx.restore();
+            if (c.kind === 'chest') drawRack(x, y, i); else if (makesOf(c.kind)) drawProgress(x, y, i, c.kind);
           } else drawBlockAt(c, x, y, wallOpts(x, y, o));
         }
         if (working && !w.erase && w.cell.t !== 'item' && w.cell.t !== 'bridge') {

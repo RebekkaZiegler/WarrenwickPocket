@@ -43,3 +43,11 @@ Erst gründlich durchdenken, nicht in einem Zug bauen.
 - **Jährliche Steuerrückzahlung:** Nur wenn der Spieler es will und die Kolonie gut gewirtschaftet hat. Offen, wie weit das Spiel ins Management gehen soll.
 - **Essen aus Truhen:** Entschieden: Truhen im Haus gehören den Bewohnern, die Truhe in der Town Hall ist das Spendenlager für Bedürftige (spenden Bürger, die glücklich und gut versorgt sind, zufällig). Offen: Der Spieler als Geber oder Verteiler, Geld als Spende, Preise im Verhältnis zum Lohn.
 - **Offen:** Wie hoch Löhne, Preise und Baukosten im Verhältnis stehen, damit weder die Stadtkasse noch die Haushalte leerlaufen oder überquellen.
+
+## RimWorld-style workbenches and shelves (Rebekka 2026-12-05)
+Done (first slice): a chest shows icons + numbers of its three biggest piles; a work block with a worker shows a progress bar (the working hour) and the icon of its product.
+RimWorld rules to take over next (source: rimworldwiki.com/wiki/Bills, /Shelves, /Stockpile_zone):
+- BILLS at a workbench: a list of orders per block, each "Do X times", "Do until you have X" (counts what is in the stores) or "Do forever"; can be paused; a bill is skipped when its ingredients are missing. Pocket's blocks today make their one recipe on their own: bills would let Rebekka choose what the cook, smith or smeltery makes and how many.
+- INGREDIENT RADIUS per bill (workers only fetch from stores within it), shown as an outlined area when hovering.
+- SHELVES / STORAGE SETTINGS: every store has a filter (which goods it takes) and a priority; haulers bring goods to the higher priority store; linked shelves share settings. Pocket's chests take everything today: filters + priority would let her make a food store, a tool store, a coal store.
+- A shelf holds a fixed number of items per tile; the items are drawn on it (done for chests: top 3 piles).
