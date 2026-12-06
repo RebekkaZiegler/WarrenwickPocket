@@ -10,7 +10,7 @@
   const Wd = () => (typeof module !== 'undefined' ? require('./world.js') : root.World);
   const PLANTS = ['sugarcane', 'sugarbeet', 'bamboo', 'cactus', 'kelp'], PLANT_NAMES = { sugarcane: 'Sugar cane', sugarbeet: 'Sugar beet', bamboo: 'Bamboo', cactus: 'Cactus', kelp: 'Kelp' };
   const Cr = () => (typeof module !== 'undefined' ? require('./crops.js') : root.Crops);
-  const PER_FIELD = 3, LEVEL_BONUS = 0.15, KEEP_PLANTS = 48, KEEP_SUGAR = 32, KEEP_PAPER = 16, WATER_REACH = 14, PAPER_BATCH = 3;
+  const PER_FIELD = 3, LEVEL_BONUS = 0.15, KEEP_PLANTS = 48, KEEP_SUGAR = 32, KEEP_PAPER = 16, WATER_REACH = 14, PAPER_BATCH = 3, KEEP_BOOKS = 8, BOOK_PAPER = 3;
   const store = (st, rooms) => (k) => C().chestKind(st, rooms, k).kind === 'public';
   const total = (st, rooms, g) => K().chests(st, rooms).reduce((n, k) => n + (store(st, rooms)(k) ? (K().contents(st, k)[g] || 0) : 0), 0);
   const freeRoom = (st, rooms) => K().chests(st, rooms).reduce((n, k) => n + (store(st, rooms)(k) ? K().CAP - K().total(st, k) : 0), 0);
@@ -44,8 +44,8 @@
   const growsHere = (st, tile, plant) => natural(st, tile).indexOf(plant) >= 0;
   // one hour of work: harvest the fields (3 per field, +15 % per level above 1), then sugar, then paper
   function work(st, rooms, tile) {
-    if (!kindAt(st, tile)) return { plants: 0, sugar: 0, paper: 0 };
-    const f = fields(st, tile), lv = levelOf(st, tile), p = (st.planterAcc = st.planterAcc || {}), ok = store(st, rooms), Kk = K(); let plants = 0, sugar = 0, paper = 0;
+    if (!kindAt(st, tile)) return { plants: 0, sugar: 0, paper: 0, books: 0 };
+    const f = fields(st, tile), lv = levelOf(st, tile), p = (st.planterAcc = st.planterAcc || {}), ok = store(st, rooms), Kk = K(); let plants = 0, sugar = 0, paper = 0, books = 0;
     for (const plant of f) {
       if (!plant || !growsHere(st, tile, plant)) continue;
       if (plant === 'sugarbeet' && Cr().cold(st, Wd().biomeAt(st, tile))) continue; // (like the farm's crops: nothing is planted in the cold months of temperate and tundra land)
@@ -56,16 +56,17 @@
     const take = (g, n) => { let got = 0; for (const k of Kk.chests(st, rooms).filter((q) => ok(q) && (Kk.contents(st, q)[g] || 0) > 0)) { if (got >= n) break; got += Kk.remove(st, k, g, n - got); } return got; };
     while (sugar < 6 && total(st, rooms, 'sugarcane') + total(st, rooms, 'sugarbeet') >= 1 && total(st, rooms, 'sugar') < KEEP_SUGAR && freeRoom(st, rooms) >= 1) { if (!take('sugarcane', 1)) take('sugarbeet', 1); Kk.deposit(st, rooms, tile, 'sugar', 1, ok); sugar++; }
     if (sugar === 0 && total(st, rooms, 'sugarcane') >= PAPER_BATCH && total(st, rooms, 'paper') < KEEP_PAPER && freeRoom(st, rooms) >= PAPER_BATCH) { take('sugarcane', PAPER_BATCH); Kk.deposit(st, rooms, tile, 'paper', PAPER_BATCH, ok); paper += PAPER_BATCH; }
+    if (sugar === 0 && paper === 0 && total(st, rooms, 'paper') >= BOOK_PAPER && total(st, rooms, 'leather') >= 1 && total(st, rooms, 'book') < KEEP_BOOKS && freeRoom(st, rooms) >= 1) { take('paper', BOOK_PAPER); take('leather', 1); Kk.deposit(st, rooms, tile, 'book', 1, ok); books++; st.booksMade = (st.booksMade || 0) + 1; } // (books: 1 leather + 3 paper -> 1 book, up to 8; the leather comes from the herders)
     st.sugarMade = (st.sugarMade || 0) + sugar;
-    return { plants, sugar, paper };
+    return { plants, sugar, paper, books };
   }
   // the lines for the card
   function info(st, tile) {
     const nat = natural(st, tile), f = fields(st, tile), out = [];
     out.push(nat.length ? 'Grows here: ' + nat.map((q) => PLANT_NAMES[q].toLowerCase()).join(', ') + '.' : 'Nothing grows around here (sugar cane and bamboo need the rainforest, sugar beet temperate or tundra land, cactus the desert, kelp water within ' + WATER_REACH + ' tiles): sugar would have to come by trade.');
-    out.push('Fields (one per building level): ' + f.map((q, i) => (i + 1) + ') ' + (q ? PLANT_NAMES[q].toLowerCase() + (growsHere(st, tile, q) ? '' : ' (does not grow here)') : 'empty')).join(', ') + '. Each gives ' + PER_FIELD + ' plants an hour (+15 % per level above 1), up to ' + KEEP_PLANTS + ' in the stores; sugar cane and sugar beet are made into sugar (1 : 1, up to ' + KEEP_SUGAR + '), then paper (up to ' + KEEP_PAPER + ').');
+    out.push('Fields (one per building level): ' + f.map((q, i) => (i + 1) + ') ' + (q ? PLANT_NAMES[q].toLowerCase() + (growsHere(st, tile, q) ? '' : ' (does not grow here)') : 'empty')).join(', ') + '. Each gives ' + PER_FIELD + ' plants an hour (+15 % per level above 1), up to ' + KEEP_PLANTS + ' in the stores; sugar cane and sugar beet are made into sugar (1 : 1, up to ' + KEEP_SUGAR + '), then paper (up to ' + KEEP_PAPER + '); with 1 leather + ' + BOOK_PAPER + ' paper he binds a book (up to ' + KEEP_BOOKS + ').');
     return out;
   }
-  const api = { PLANTS, PLANT_NAMES, PER_FIELD, LEVEL_BONUS, KEEP_PLANTS, KEEP_SUGAR, KEEP_PAPER, WATER_REACH, kindAt, natural, fields, cycle, growsHere, work, info };
+  const api = { PLANTS, PLANT_NAMES, PER_FIELD, LEVEL_BONUS, KEEP_PLANTS, KEEP_SUGAR, KEEP_PAPER, KEEP_BOOKS, BOOK_PAPER, WATER_REACH, kindAt, natural, fields, cycle, growsHere, work, info };
   if (typeof module !== 'undefined') module.exports = api; else root.Planting = api;
 })(typeof window !== 'undefined' ? window : globalThis);

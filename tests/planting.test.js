@@ -34,5 +34,9 @@ function world() {
   const v = world(); v.st.time = (165 - 30) * 24 + 5; for (let h = 0; h < 3; h++) Pl.work(v.st, v.rooms, v.tile); assert.strictEqual(v.has('sugarbeet') + v.has('sugar'), 0, 'winter: nothing is planted'); biome = Wd.RAINFOREST; assert.strictEqual(G.SHELF_DAYS.sugarbeet, 60); }
 // ---- sugar opens the baker's recipes
 { const w = world(); assert.strictEqual(G.name('sugar'), 'Sugar'); assert.ok(G.STATIONS.baker.recipes.some((q) => q.from.sugar)); }
+// ---- books: 1 leather + 3 paper -> 1 book, up to 8; no leather or too little paper: none
+{ biome = Wd.DESERT; const w = world(); K.put(w.st, w.a, 'paper', 5); assert.strictEqual(Pl.work(w.st, w.rooms, w.tile).books, 0, 'no leather: no book');
+  K.put(w.st, w.b, 'leather', 2); const r = Pl.work(w.st, w.rooms, w.tile); assert.strictEqual(r.books, 1); assert.strictEqual(w.has('book'), 1); assert.strictEqual(w.has('paper'), 2); assert.strictEqual(w.has('leather'), 1); assert.strictEqual(Pl.work(w.st, w.rooms, w.tile).books, 0, '2 paper are too few');
+  K.put(w.st, w.c, 'book', 8); K.put(w.st, w.a, 'paper', 3); assert.strictEqual(Pl.work(w.st, w.rooms, w.tile).books, 0, 'eight books are enough'); assert.strictEqual(G.name('book'), 'Book'); biome = Wd.RAINFOREST; }
 Wd.biomeAt = realBiome;
 console.log('RESULT: PASS (planter: natural plants, fields, harvest, sugar, paper, caps, levels)');
