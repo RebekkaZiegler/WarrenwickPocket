@@ -95,7 +95,7 @@ const mined = (pickaxe, hours, biome) => { // totals brought in 'hours' hours of
 }
 // ---- tools wear out with every use; better tools last longer and work faster (+15 % per tier, as in Warrenwick)
 {
-  assert.deepStrictEqual(Object.keys(G.TOOLS).length, 10, 'axe and pickaxe in five steps');
+  assert.deepStrictEqual(Object.keys(G.TOOLS).filter((g) => G.TOOLS[g].kind !== 'rod').length, 10, 'axe and pickaxe in five steps (and the fishing rod besides)');
   for (const k of ['axe', 'pickaxe']) { const steps = ['', '_stone', '_iron', '_gold', '_diamond'].map((t) => G.TOOLS[k + t]); steps.forEach((x, i) => { if (i) assert.ok(x.uses > steps[i - 1].uses && x.speed > steps[i - 1].speed, k + ' step ' + i + ' lasts longer and works faster'); }); }
   assert.strictEqual(G.TOOLS.axe.uses, 50, 'a wooden axe: 2 % per tree = 50 trees'); assert.strictEqual(G.TOOLS.pickaxe.uses, 70, 'a wooden pickaxe: 15 % per trip = 7 days of 10 hours'); assert.strictEqual(G.TOOLS.axe_iron.speed, 1.3);
   const trees = (w, n) => { for (let k = 0; k < n; k++) w.st.land.tree[at(24 + k, 3)] = 1; };
