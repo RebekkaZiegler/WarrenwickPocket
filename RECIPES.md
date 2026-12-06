@@ -56,7 +56,7 @@ Preparations (made by the chef, nobody eats them): bowl (3 planks -> 4), cooked 
 4. Does Pocket keep the generic "meal" next to real dishes, or are real dishes the only food?
 
 ## Baker levels in Pocket (2026-12-06)
-Same as Warrenwick: the building level blocks the recipes (L1 bread, flatbread, muffin, manchet, lembas scone; L2 cookies; L3 pumpkin pie, sugary bread; L4 cake, milky bread, mushroom pizza, cheesecake; L5 golden bread). Pocket has levels 1-5 on the Baker block now; what is baked today: bread + flatbread (L1) and golden bread (L5). The rest needs: butter, eggs, sugar (planter), honey (beekeeper), milk and cheese (cows), cocoa (tree fruit).
+Same as Warrenwick: the building level blocks the recipes (L1 bread, flatbread, muffin, manchet, lembas scone; L2 cookies (done); L3 pumpkin pie, sugary bread; L4 cake, milky bread, mushroom pizza, cheesecake; L5 golden bread). Pocket has levels 1-5 on the Baker block now; what is baked today: bread + flatbread (L1) and golden bread (L5). The rest needs: butter, eggs, sugar (planter), honey (beekeeper), milk and cheese (cows), cocoa (tree fruit).
 
 ## Ingredient chains (2026-12-06, Rebekka: "alles der reihe nach")
-Done: eggs/milk/meat/wool/leather (herders), dairy (cook), sugar and paper (planter). Honey done 2026-12-06 (beekeeper; lembas scone L1 and sugary bread L3 at the baker; medicine at the alchemist). Open: cocoa (tree fruit: cookies, mint-choc cheesecake), trade for what the land lacks (sugar in the desert and snow; temperate and tundra have sugar beet), the chef's 15 dishes.
+Done: eggs/milk/meat/wool/leather (herders), dairy (cook), sugar and paper (planter). Honey done 2026-12-06 (beekeeper; lembas scone L1 and sugary bread L3 at the baker; medicine at the alchemist). Cocoa done 2026-12-06 (cookies L2, mint-choc cheesecake L4). Open: trade for what the land lacks (sugar in the desert and snow; temperate and tundra have sugar beet), the chef's 15 dishes.
