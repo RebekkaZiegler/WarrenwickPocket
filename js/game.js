@@ -790,7 +790,9 @@
     if (c && p && Goods.LEVELED[c.kind]) { const lv = Goods.levelOf(st, i), later = station ? station.recipes.filter((q) => (q.level || 1) === lv + 1) : [], cost = Goods.upgradeCost(lv);
       lines.push('Level ' + lv + ' of ' + Goods.MAX_LEVEL + (lv < Goods.MAX_LEVEL ? '. Level ' + (lv + 1) + ' costs ' + Goods.list(cost) + (later.length ? ' and unlocks ' + later.map((q) => Goods.name(Object.keys(q.to)[0]).toLowerCase()).join(', ') : c.kind === 'planter' ? ' and adds one more field' : c.kind === 'beekeeper' ? ' and adds ' + Beekeeping.HIVES_PER_LEVEL + ' more hives' : Herding.HUTS[c.kind] ? ' and lets him keep ' + Herding.PER_LEVEL + ' more adults' : ' (no new recipe yet: they come with the goods they need: sugar, honey, cocoa)') + '.' : '.'));
       if (lv < Goods.MAX_LEVEL) buttons.push({ label: 'Upgrade to level ' + (lv + 1), act: 'upgrade', off: !st.creative && Object.entries(cost).some(([g, n]) => Goods.have(st, g) < n) }); }
-    if (station) for (const r of recs) {
+    const split = Dyeing.cardSplit(recs);
+    if (split.coloured.length) lines.push('Coloured clothes: ' + split.coloured.length + ' recipes (3 dyed wool -> 1 garment, one per colour and level); give them as an ORDER below or let the weaver make them by himself from the dyed wool in the stores.');
+    if (station) for (const r of split.shown) {
       const n = Goods.canCraft(st, c.kind, r.id);
       const tool = Goods.TOOLS[Object.keys(r.to)[0]];
       lines.push((tool ? Goods.name(Object.keys(r.to)[0]) + ' (lasts ' + tool.uses + ' uses, works x' + tool.speed + '): ' : '') + Goods.list(r.from) + ' -> ' + Goods.list(r.to) + '. In your bag: ' + Goods.list(Object.fromEntries(Object.keys(r.from).map((g) => [g, Goods.have(st, g)]))) + '.');

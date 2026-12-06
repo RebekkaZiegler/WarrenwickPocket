@@ -60,6 +60,8 @@
     for (let k = 0; k < FLOWERS_PER_HOUR; k++) { const f = kinds[(start + k) % kinds.length]; n += K.deposit(st, rooms, tile, 'flower_' + f, 1, ok).n; }
     st.florists = st.florists || {}; st.florists[tile] = (st.florists[tile] || 0) + n; return n;
   }
-  const api = { COLOURS, FLOWERS, FIBRES, TIERS, FLOWER_RADIUS, FLOWERS_PER_HOUR, FLOWER_KEEP, dyed, garmentId, GARMENTS, parse, garments, garmentName, weaverRecipes, dyerRecipes, names, detail, look, florist };
+  // the card of a block lists every recipe with buttons; the 24 coloured garments would drown it, so they are summed up in one line (they stay available as ORDERS and in the worker's automatic work)
+  function cardSplit(recs) { const coloured = (q) => { const g = parse(Object.keys(q.to)[0]); return !!(g && g.colour); }; return { shown: recs.filter((q) => !coloured(q)), coloured: recs.filter(coloured) }; }
+  const api = { cardSplit, COLOURS, FLOWERS, FIBRES, TIERS, FLOWER_RADIUS, FLOWERS_PER_HOUR, FLOWER_KEEP, dyed, garmentId, GARMENTS, parse, garments, garmentName, weaverRecipes, dyerRecipes, names, detail, look, florist };
   if (typeof module !== 'undefined') module.exports = api; else root.Dyeing = api;
 })(typeof window !== 'undefined' ? window : globalThis);

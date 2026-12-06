@@ -34,5 +34,7 @@ Wd.flowersAt = realFlowers;
   assert.ok(/green wool clothes \(embroidered\)/.test(Cl.text(w.st, a).join(' ')), Cl.text(w.st, a).join(' ')); assert.strictEqual(has('wool_clothes_green_t3'), 1);
   Cl.morning(w.st, w.rooms, b); const L2 = Cl.look(b); assert.notDeepStrictEqual(L.detail, L2.detail, 'every resident has his own detail');
   assert.strictEqual(Cl.look({ clothes: 'wool' }).tier, 1); }
+// ---- the card: coloured recipes are summed up, the others stay
+{ const w = world(); w.st.levels = { [w.weaver]: 3 }; const recs = G.recipesAt(w.st, 'weaver', w.weaver), sp = Dy.cardSplit(recs); assert.strictEqual(sp.coloured.length, 24); assert.strictEqual(sp.shown.length + sp.coloured.length, recs.length); assert.ok(sp.shown.length <= 12, 'a short list: ' + sp.shown.length); assert.ok(sp.shown.some((q) => q.to.wool_clothes_t3)); }
 Wd.biomeAt = realBiome;
 console.log('RESULT: PASS (florist picks flowers, dyer dyes with flowers and minerals, weaver levels 2/3, residents wear coloured and detailed clothes)');
