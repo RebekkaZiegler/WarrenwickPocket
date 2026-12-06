@@ -22,7 +22,7 @@
     farm: { name: 'farmer', from: 7, to: 17, outdoor: true }, kitchen: { name: 'cook', from: 9, to: 19, needs: 'stove' },
     // the raw materials chain: lumberjack (fells trees, plants a sapling on each stump) and miner work in the open; the crafting blocks need a closed room
     lumberjack: { name: 'lumberjack', from: 7, to: 17, outdoor: true }, miner: { name: 'miner', from: 7, to: 17, outdoor: true },
-    sawmill: { name: 'carpenter', from: 7, to: 17 }, glassblower: { name: 'glassblower', from: 7, to: 17 }, smeltery: { name: 'smelter', from: 7, to: 17 }, weaver: { name: 'weaver', from: 7, to: 17 }, dyer: { name: 'dyer', from: 7, to: 17 }, laundry: { name: 'launderer', from: 6, to: 16 }, florist: { name: 'florist', from: 7, to: 17, outdoor: true }, blacksmith: { name: 'toolsmith', from: 7, to: 17 }, baker: { name: 'baker', from: 7, to: 17, needs: 'stove' },
+    sawmill: { name: 'carpenter', from: 7, to: 17 }, glassblower: { name: 'glassblower', from: 7, to: 17 }, smeltery: { name: 'smelter', from: 7, to: 17 }, weaver: { name: 'weaver', from: 7, to: 17 }, dyer: { name: 'dyer', from: 7, to: 17 }, laundry: { name: 'launderer', from: 6, to: 16 }, warehouse: { name: 'courier', from: 7, to: 17 }, florist: { name: 'florist', from: 7, to: 17, outdoor: true }, blacksmith: { name: 'toolsmith', from: 7, to: 17 }, baker: { name: 'baker', from: 7, to: 17, needs: 'stove' },
     beekeeper: { name: 'beekeeper', from: 7, to: 17, outdoor: true }, fisherman: { name: 'fisherman', from: 7, to: 17, outdoor: true }, hospital: { name: 'healer', from: 7, to: 17 }, alchemist: { name: 'alchemist', from: 7, to: 17 },
     planter: { name: 'planter', from: 7, to: 17, outdoor: true },
     shepherd: { name: 'shepherd', from: 7, to: 17, outdoor: true }, cowboy: { name: 'cowhand', from: 7, to: 17, outdoor: true }, chickenherder: { name: 'chicken herder', from: 7, to: 17, outdoor: true }, swineherder: { name: 'swineherd', from: 7, to: 17, outdoor: true }, // (the herders: a pen in the open)
@@ -200,7 +200,7 @@
     const m = map(st, rooms), r = m.roomAt.get(chest);
     if (r == null) return { kind: 'public', building: null };
     if (!m.kinds) { m.kinds = { homes: new Set(), halls: new Set() }; rooms.forEach((q, i) => { if (q.needsDoor) return; if (q.items.townhall) m.kinds.halls.add(m.building[i]); if (q.items.house) m.kinds.homes.add(m.building[i]); }); }
-    const b = m.building[r];
+    const b = m.building[r]; if (rooms[r].items.warehouse && !m.kinds.homes.has(b) && !m.kinds.halls.has(b)) return { kind: 'warehouse', building: b }; // (the shelves of a warehouse)
     return { kind: m.kinds.halls.has(b) ? 'hall' : m.kinds.homes.has(b) ? 'home' : 'public', building: b };
   }
   // somewhere to eat, in this order: a meal in a chest of the own house (free); one from a workplace store (paid from the own purse, into

@@ -193,7 +193,7 @@
 
   // ------------------------------------------------------------------ the stores: what the builder fetches, what the player puts in and takes out
   // a store is a chest that is nobody's home: a workplace store or the Town Hall's chest
-  const isStore = (st, rooms, k) => { const q = C.chestKind(st, rooms, k).kind; return q === 'public' || q === 'hall'; };
+  const isStore = (st, rooms, k) => { const q = C.chestKind(st, rooms, k).kind; return q === 'public' || q === 'hall' || q === 'warehouse'; }; // (the player takes from the warehouse shelves free for now)
   const here = (st) => Math.round(st.builder.y) * st.w + Math.round(st.builder.x);
   // the builder fetches the materials his orders lack from the stores within reach (the same as Add, but by itself). Returns how many.
   function fetch(st, rooms) {

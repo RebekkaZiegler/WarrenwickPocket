@@ -14,7 +14,7 @@
     ['Storage', [['bookshelf', 'Books'], ['chest', 'Chest']]],
     ['Light', [['lamp', 'Lamp'], ['candle', 'Candle'], ['fireplace', 'Fireplace']]],
     ['Decor', [['plant', 'Plant'], ['rug', 'Rug'], ['vase', 'Flowers'], ['clock', 'Clock']]],
-    ['Craft', [['sawmill', 'Sawmill'], ['glassblower', 'Glass'], ['smeltery', 'Smeltery'], ['weaver', 'Weaver'], ['dyer', 'Dyer'], ['laundry', 'Laundry'], ['florist', 'Florist'], ['baker', 'Baker'], ['shepherd', 'Sheep'], ['cowboy', 'Cows'], ['chickenherder', 'Chickens'], ['swineherder', 'Pigs'], ['planter', 'Planter'], ['beekeeper', 'Bees'], ['fisherman', 'Fisher'], ['hospital', 'Hospital'], ['alchemist', 'Alchemist'], ['lumberjack', 'Logger'], ['miner', 'Miner'], ['blacksmith', 'Smith']]],
+    ['Craft', [['sawmill', 'Sawmill'], ['glassblower', 'Glass'], ['smeltery', 'Smeltery'], ['weaver', 'Weaver'], ['dyer', 'Dyer'], ['laundry', 'Laundry'], ['warehouse', 'Warehouse'], ['florist', 'Florist'], ['baker', 'Baker'], ['shepherd', 'Sheep'], ['cowboy', 'Cows'], ['chickenherder', 'Chickens'], ['swineherder', 'Pigs'], ['planter', 'Planter'], ['beekeeper', 'Bees'], ['fisherman', 'Fisher'], ['hospital', 'Hospital'], ['alchemist', 'Alchemist'], ['lumberjack', 'Logger'], ['miner', 'Miner'], ['blacksmith', 'Smith']]],
   ];
   // what every block needs (shown under the build menu while the Blocks group is open)
   const BLOCK_RULES = [
@@ -757,7 +757,7 @@
         lines.push('Chests: ' + h.chests + (h.stock ? ' (' + h.stock + ')' : '') + '. Household money: ' + h.money + '.');
       }
     }
-    if (c && c.kind === 'chest' && p) { const q = Citizens.chestKind(st, rooms, i).kind; lines.push(q === 'home' ? 'Belongs to the residents of this house.' : q === 'hall' ? "The town's store: happy, well supplied households donate meals here for people in need (no home, or no money)." : 'A workplace store: meals from it are sold for ' + Citizens.MEAL_PRICE + '; farm and kitchen put their goods here.'); }
+    if (c && c.kind === 'chest' && p) { const q = Citizens.chestKind(st, rooms, i).kind; lines.push(q === 'home' ? 'Belongs to the residents of this house.' : q === 'hall' ? "The town's store: happy, well supplied households donate meals here for people in need (no home, or no money)." : q === 'warehouse' ? 'A warehouse shelf: the courier buys the surplus of the workplaces and brings it here; residents buy from it at base price + 30 %.' : 'A workplace store: meals from it are sold for ' + Citizens.MEAL_PRICE + '; farm and kitchen put their goods here.'); }
     if (c && c.kind === 'chest') lines.push('Holds ' + (Stock.text(st, [i]) || 'nothing') + ' (' + Stock.total(st, i) + ' of ' + Stock.CAP + ').');
     const buttons = [];
     if (c && p && Citizens.JOBS[c.kind]) {
@@ -783,6 +783,7 @@
     if (c && p && Herding.HUTS[c.kind]) lines.push(...Herding.info(st, rooms, i));
     if (c && p && c.kind === 'fisherman') lines.push(...Fishing.info(st, rooms, i));
     if (c && p && c.kind === 'florist') lines.push('Picks up to ' + Dyeing.FLOWERS_PER_HOUR + ' wild flowers an hour within ' + Dyeing.FLOWER_RADIUS + ' tiles (poppy, dandelion, cornflower, daisy; orchid, hibiscus, heliconia, bromeliad in the rainforest) into a store. The dyer uses them as pigments. Picked so far: ' + ((st.florists && st.florists[i]) || 0) + '.');
+    if (c && p && c.kind === 'warehouse') lines.push(...Warehouse.info(st, rooms, i));
     if (c && p && c.kind === 'laundry') lines.push(...Laundry.info(st, rooms, i));
     if (c && p && c.kind === 'dyer') lines.push('Dyes 3 wool with 1 pigment: flower POWDER (flowers from the florist wilt in 6 days; the dyer grinds them into powder, which keeps 360 days, whenever he has nothing more urgent) or a mineral (coal = black, iron ore = brown, gold ore = gold, diamond = teal). Weavers of level 2 and 3 sew coloured, trimmed and embroidered clothes from it.');
     if (c && p && c.kind === 'beekeeper') { lines.push(...Beekeeping.info(st, rooms, i)); buttons.push({ label: 'Collects: ' + Beekeeping.apiary(st, i).collect + ' (change)', act: 'beecollect' }); }

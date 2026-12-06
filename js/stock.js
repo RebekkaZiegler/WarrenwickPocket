@@ -55,6 +55,6 @@
   function takeMeal(st, chest) { if (remove(st, chest, 'meals', 1)) return 'meals'; const best = Object.keys(contents(st, chest)).filter(keeps).sort((a, b) => nutrition(b) - nutrition(a))[0]; return best != null && remove(st, chest, best, 1) ? best : null; } // (the plain meal first, then the most filling food there is)
   const text = (st, tiles) => { const sum = {}; for (const k of tiles) for (const [g, n] of Object.entries(contents(st, k))) sum[g] = (sum[g] || 0) + n; return Object.entries(sum).map(([g, n]) => g + ' ' + n).join(', '); };
 
-  const api = { meals, takeMeal, NUTRITION, POINT_FED, nutrition, CAP, RANGE, chests, contents, total, nearest, put, remove, deposit, take, text, dist };
+  const api = { FOOD, meals, takeMeal, NUTRITION, POINT_FED, nutrition, CAP, RANGE, chests, contents, total, nearest, put, remove, deposit, take, text, dist };
   if (typeof module !== 'undefined') module.exports = api; else root.Stock = api;
 })(typeof window !== 'undefined' ? window : globalThis);

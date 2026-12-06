@@ -4,6 +4,7 @@
 // Not here: who owns which candle (any resident with money buys, the nearest one to the candle first), walking to the store, lamps and fireplaces as the later light (still open).
 (function (root) {
   const K = () => (typeof module !== 'undefined' ? require('./stock.js') : root.Stock);
+  const Wh = () => (typeof module !== 'undefined' ? require('./warehouse.js') : root.Warehouse);
   const C = () => (typeof module !== 'undefined' ? require('./citizens.js') : root.Citizens);
   const BURN_HOURS = 36, PRICE = 3, DARK_FROM = 18, DARK_TO = 6, BUY_HOUR = 8;
   const dark = (h) => h >= DARK_FROM || h < DARK_TO;
@@ -18,8 +19,10 @@
   function buy(st, rooms, tile) {
     const Kk = K(), Cc = C(), ok = (k) => Cc.chestKind(st, rooms, k).kind === 'public';
     const who = buyers(st, tile)[0]; if (!who) return false;
-    const chest = Kk.nearest(st, rooms, tile, (k) => ok(k) && (Kk.contents(st, k).candle || 0) > 0); if (chest == null) return false;
-    Kk.remove(st, chest, 'candle', 1); who.money -= PRICE; st.colony.money = (st.colony.money || 0) + PRICE; st.colony.candles = (st.colony.candles || 0) + 1;
+    const chest = Kk.nearest(st, rooms, tile, (k) => ok(k) && (Kk.contents(st, k).candle || 0) > 0);
+    if (chest != null) { Kk.remove(st, chest, 'candle', 1); who.money -= PRICE; st.colony.money = (st.colony.money || 0) + PRICE; } // (bought straight from the maker's store)
+    else if (!Wh().sellTo(st, rooms, who, 'candle', tile)) return false; // (else from a warehouse, at its markup)
+    st.colony.candles = (st.colony.candles || 0) + 1;
     const cell = st.floors[0].cells[tile]; cell.out = false; cell.burn = BURN_HOURS; return true;
   }
   // every game hour: burn the lit candles in the dark (true when a room's light changed), and in the morning replace the burnt ones

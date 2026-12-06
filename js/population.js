@@ -19,6 +19,7 @@
   const Bk = typeof module !== 'undefined' ? require('./beekeeping.js') : root.Beekeeping;
   const Dy = typeof module !== 'undefined' ? require('./dyeing.js') : root.Dyeing;
   const Ld = typeof module !== 'undefined' ? require('./laundry.js') : root.Laundry;
+  const Wh = typeof module !== 'undefined' ? require('./warehouse.js') : root.Warehouse;
   const Cd = typeof module !== 'undefined' ? require('./candles.js') : root.Candles;
   const He = typeof module !== 'undefined' ? require('./healing.js') : root.Healing;
   const Cr = typeof module !== 'undefined' ? require('./crops.js') : root.Crops;
@@ -325,6 +326,7 @@
     const col = init(st);
     for (const c of st.citizens) {
       if (c.job == null || c.child || c.state !== 'working') continue;
+      if (st.floors[0].cells[c.job] && st.floors[0].cells[c.job].kind === 'warehouse') continue; // (the courier is paid from the warehouse's funds)
       if (col.money < C.WAGE) { say(c.name + ' got no wage today: the colony has no money.'); continue; }
       col.money -= C.WAGE; col.wages = (col.wages || 0) + C.WAGE; c.money = (c.money || 0) + C.WAGE;
     }
@@ -346,6 +348,7 @@
       else if (kind === 'beekeeper') Bk.work(st, rooms, c.job);
       else if (kind === 'fisherman') Fs.work(st, rooms, c.job);
       else if (kind === 'florist') Dy.florist(st, rooms, c.job);
+      else if (kind === 'warehouse') Wh.work(st, rooms, c.job, c);
       else if (kind === 'hospital') He.treat(st, rooms, c.job);
       else if (kind === 'alchemist') He.brew(st, rooms, c.job);
       else if (kind !== 'kitchen') G.work(st, rooms, kind, c);
@@ -385,7 +388,7 @@
     friendships(st, rooms);
     if (h === DONATE_HOUR) donations(st, rooms, say);
     produce(st, rooms);
-    G.hourly(st, h); Hr.hour(st); Bk.hour(st); Cl.hourly(st, rooms, h); He.hourly(st, rooms, h, say); Cd.hourly(st, rooms, h); Ld.daily(st, rooms, h); // (the herds grow up, rest and ripen their products)
+    G.hourly(st, h); Hr.hour(st); Bk.hour(st); Cl.hourly(st, rooms, h); He.hourly(st, rooms, h, say); Cd.hourly(st, rooms, h); Ld.daily(st, rooms, h); Wh.hour(st); // (the herds grow up, rest and ripen their products)
     Wx.hourly(st, h); // (the weather of every biome, one step)
     Gr.hourly(st);    // (swept spots get snow again when it snows)
     hunger(st);

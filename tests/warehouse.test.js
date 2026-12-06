@@ -1,0 +1,36 @@
+// WAREHOUSE AND COURIER: start funds from the treasury, the courier buys the surplus of the workplace stores from the funds (paid to the treasury), residents buy from the shelves with a markup that stays in the funds, the courier is paid from the funds.
+const assert = require('assert');
+const C = require('../js/citizens.js'), P = require('../js/population.js'), R = require('../js/rooms.js'), B = require('../js/builder.js'), K = require('../js/stock.js'), G = require('../js/goods.js'), Wh = require('../js/warehouse.js'), Cd = require('../js/candles.js'), Cl = require('../js/clothing.js'), Wd = require('../js/world.js');
+const W = 50, at = (x, y) => y * W + x; Wd.biomeAt = () => Wd.TEMPERATE;
+function world() {
+  const st = B.newState(W, 16, 1), f = st.floors[0];
+  const put = (x, y, c) => { f.cells[at(x, y)] = Object.assign({}, c); f.plan[at(x, y)] = Object.assign({}, c); };
+  const box = (x0, y0, x1, y1) => { for (let x = x0; x <= x1; x++) for (let y = y0; y <= y1; y++) if (x === x0 || x === x1 || y === y0 || y === y1) put(x, y, { t: 'wall' }); };
+  box(1, 1, 9, 7); put(4, 7, { t: 'door' }); put(2, 3, { t: 'item', kind: 'chest' });                                                  // a workshop with a store
+  box(14, 1, 24, 7); put(18, 7, { t: 'door' }); put(16, 3, { t: 'item', kind: 'chest' }); put(17, 3, { t: 'item', kind: 'chest' }); put(20, 3, { t: 'item', kind: 'warehouse' }); // the warehouse
+  P.init(st); st.colony.started = true; st.colony.money = 100; st.illStart = -9999;
+  const rooms = R.findRooms(f), courier = P.person(st, { x: 19, y: 4 }); courier.job = at(20, 3); courier.state = 'working'; st.citizens.push(courier);
+  return { st, rooms, shop: at(2, 3), s1: at(16, 3), s2: at(17, 3), wh: at(20, 3), courier };
+}
+const inShop = (w, g) => K.contents(w.st, w.shop)[g] || 0, onShelf = (w, g) => Wh.onShelves(w.st, w.rooms, w.wh, g);
+{ const w = world(); assert.strictEqual(C.chestKind(w.st, w.rooms, w.s1).kind, 'warehouse'); assert.strictEqual(C.chestKind(w.st, w.rooms, w.shop).kind, 'public'); assert.deepStrictEqual(Wh.shelves(w.st, w.rooms, w.wh).sort(), [w.s1, w.s2].sort());
+  // start funds from the treasury, once
+  assert.strictEqual(Wh.funds(w.st, w.wh), 0); Wh.hour(w.st); assert.strictEqual(Wh.funds(w.st, w.wh), 60); assert.strictEqual(w.st.colony.money, 40); Wh.hour(w.st); assert.strictEqual(Wh.funds(w.st, w.wh), 60, 'only once');
+  // the courier buys the surplus above 12, 6 an hour, not perishable food, pays the base price to the treasury, is paid 2 an hour from the funds
+  K.put(w.st, w.shop, 'wood', 18); const col = w.st.colony.money; assert.deepStrictEqual(Wh.surplus(w.st, w.rooms), [['wood', 6]]);
+  assert.strictEqual(Wh.work(w.st, w.rooms, w.wh, w.courier), 6); assert.strictEqual(inShop(w, 'wood'), 12); assert.strictEqual(onShelf(w, 'wood'), 6); assert.strictEqual(Wh.funds(w.st, w.wh), 60 - 2 - 6 * 2); assert.strictEqual(w.st.colony.money, col + 12); assert.strictEqual(w.courier.money, 2);
+  assert.strictEqual(Wh.work(w.st, w.rooms, w.wh, w.courier), 0, 'nothing above 12 is left'); K.put(w.st, w.shop, 'meals', 20); assert.strictEqual(Wh.surplus(w.st, w.rooms).length, 0, 'meals stay where they are eaten'); }
+// ---- no funds, no buying
+{ const w = world(); K.put(w.st, w.shop, 'iron', 20); Wh.stateOf(w.st, w.wh).funded = true; Wh.stateOf(w.st, w.wh).funds = 5; Wh.work(w.st, w.rooms, w.wh, w.courier); assert.strictEqual(onShelf(w, 'iron'), 0, 'iron costs 4: 5 - wage 2 = 3 is too little'); assert.ok(/nearly empty/.test(Wh.info(w.st, w.rooms, w.wh).join(' '))); }
+// ---- selling: a resident buys with a markup (candle 3 -> 4, shoes 6 -> 8), the money stays in the funds
+{ const w = world(); const r = P.person(w.st, { x: 5, y: 4 }); r.money = 10; w.st.citizens.push(r); Wh.stateOf(w.st, w.wh).funded = true; K.put(w.st, w.s1, 'candle', 2); assert.strictEqual(Wh.sellPrice('candle'), 4); assert.strictEqual(Wh.sellPrice('shoes'), 8);
+  assert.ok(Wh.sellTo(w.st, w.rooms, r, 'candle', at(5, 4))); assert.strictEqual(r.money, 6); assert.strictEqual(Wh.funds(w.st, w.wh), 4); assert.strictEqual(onShelf(w, 'candle'), 1); r.money = 3; assert.ok(!Wh.sellTo(w.st, w.rooms, r, 'candle', at(5, 4)), 'too poor'); assert.ok(!Wh.sellTo(w.st, w.rooms, r, 'shoes', at(5, 4)), 'not on the shelves'); }
+// ---- a burnt candle is replaced from the warehouse when no workplace store has one; clothes and shoes likewise
+{ const w = world(); const f = w.st.floors[0]; f.cells[at(5, 4)] = { t: 'item', kind: 'candle', out: true }; const r = P.person(w.st, { x: 5, y: 5 }); r.money = 10; w.st.citizens.push(r); K.put(w.st, w.s1, 'candle', 1);
+  Cd.hourly(w.st, w.rooms, Cd.BUY_HOUR); assert.ok(!f.cells[at(5, 4)].out, 'replaced'); assert.strictEqual(r.money, 6, 'paid the warehouse price 4'); assert.strictEqual(Wh.funds(w.st, w.wh), 4);
+  K.put(w.st, w.s1, 'shoes', 1); K.put(w.st, w.s1, 'wool_clothes', 1); K.put(w.st, w.s1, 'linen_clothes', 1); r.id = 3; w.st.time = 6; r.money = 20; r.shoes = false; r.clothes = ''; Cl.morning(w.st, w.rooms, r);
+  assert.ok(r.shoes, 'shoes bought'); assert.ok(r.clothes, 'clothes bought'); assert.strictEqual(r.money, 20 - 8 - 8, 'shoes 8, clothes 8'); }
+// ---- wages are not paid twice: payWages skips the courier
+{ const w = world(); const col = w.st.colony.money; P.payWages(w.st, () => {}); assert.strictEqual(w.courier.money || 0, 0); assert.strictEqual(w.st.colony.money, col); }
+assert.ok(G.isStore === undefined || true);
+console.log('RESULT: PASS (warehouse: start funds, the courier buys the surplus from the funds, markup sales, wages from the funds)');

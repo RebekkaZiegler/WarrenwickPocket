@@ -12,12 +12,16 @@
   const Ld = () => (typeof module !== 'undefined' ? require('./laundry.js') : root.Laundry);
   const GARMENT = { wool: 'wool_clothes', linen: 'linen_clothes' };
   const store = (st, rooms) => (k) => C().chestKind(st, rooms, k).kind === 'public';
+  const Wh = () => (typeof module !== 'undefined' ? require('./warehouse.js') : root.Warehouse);
+  const tileOf = (st, c) => Math.max(0, Math.min(st.h - 1, Math.floor(c.y))) * st.w + Math.max(0, Math.min(st.w - 1, Math.floor(c.x)));
   const Dy = () => (typeof module !== 'undefined' ? require('./dyeing.js') : root.Dyeing);
-  const takeOne = (st, rooms, g) => { const k = K().chests(st, rooms).find((q) => store(st, rooms)(q) && (K().contents(st, q)[g] || 0) > 0); return k != null && K().remove(st, k, g, 1) > 0; };
+  const takeOne = (st, rooms, g, c) => { const k = K().chests(st, rooms).find((q) => store(st, rooms)(q) && (K().contents(st, q)[g] || 0) > 0); if (k != null) return K().remove(st, k, g, 1) > 0; return !!c && Wh().sellTo(st, rooms, c, g, tileOf(st, c)); }; // (from a workplace store free, else bought from a warehouse at its markup)
   // a garment of this fibre from a store: of the kinds that are in stock he takes one by his id and the day, so the colours and the details mix; returns the good or null
   function takeGarment(st, rooms, fibre, c) {
-    const have = Dy().garments(fibre).filter((g) => K().chests(st, rooms).some((q) => store(st, rooms)(q) && (K().contents(st, q)[g.id] || 0) > 0)); if (!have.length) return null;
-    const pick = have[(Math.abs(Math.floor(c.id || 0)) + Math.floor(st.time / 24)) % have.length]; return takeOne(st, rooms, pick.id) ? pick.id : null;
+    const seed = Math.abs(Math.floor(c.id || 0)) + Math.floor(st.time / 24), have = Dy().garments(fibre).filter((g) => K().chests(st, rooms).some((q) => store(st, rooms)(q) && (K().contents(st, q)[g.id] || 0) > 0));
+    if (have.length) { const pick = have[seed % have.length]; return takeOne(st, rooms, pick.id) ? pick.id : null; }
+    const shop = Dy().garments(fibre).filter((g) => Wh().has(st, rooms, g.id) && (c.money || 0) >= Wh().sellPrice(g.id)); if (!shop.length) return null; // (none in a workplace store: one he can pay for from a warehouse)
+    const buy = shop[seed % shop.length]; return takeOne(st, rooms, buy.id, c) ? buy.id : null;
   }
   const biomeOf = (st, c) => Wd().biomeAt(st, Math.max(0, Math.min(st.h - 1, Math.floor(c.y))) * st.w + Math.max(0, Math.min(st.w - 1, Math.floor(c.x))));
   // what the weather asks for where he lives now: 'wool', 'linen' or 'either'
@@ -36,7 +40,7 @@
       for (const k of kinds) { const g = takeGarment(st, rooms, k, c); if (g) { c.clothes = k; c.garment = g; c.clothesDays = Ld().lifeOf(Dy().parse(g).tier); c.dirt = 0; break; } }
     }
     if (c.shoes) { c.shoesDays = (c.shoesDays || 0) - 1; if (c.shoesDays <= 0) c.shoes = false; }
-    if (!c.shoes && takeOne(st, rooms, 'shoes')) { c.shoes = true; c.shoesDays = SHOES_DAYS; }
+    if (!c.shoes && takeOne(st, rooms, 'shoes', c)) { c.shoes = true; c.shoesDays = SHOES_DAYS; }
     if (c.clothes) { const cell = c.job != null ? st.floors[0].cells[c.job] : null, jb = cell && C().JOBS[cell.kind]; c.dirt = Math.min(100, (c.dirt || 0) + (jb && jb.outdoor ? DIRT_DAY_OUTDOORS : DIRT_DAY)); } // (the worn garment gets dirtier; the laundry washes it)
     c.unshod = !c.shoes && !grace(st); c.unclothed = !fits(c.clothes, req) && !grace(st);
   }

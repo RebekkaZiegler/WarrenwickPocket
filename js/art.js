@@ -7,7 +7,7 @@
 // nightstand wardrobe tub stool bench armchair counter sink barrel chest candle fireplace vase clock builder.
 (function (root) {
   const theme = { name: 'default', sprites: {} };
-  const IDS = ['floor', 'grass', 'wall', 'wall_low', 'window', 'window_low', 'door', 'bed', 'chair', 'table', 'stove', 'bookshelf', 'plant', 'rug', 'lamp', 'house', 'farm', 'kitchen', 'townhall', 'tavernbar', 'nightstand', 'wardrobe', 'tub', 'stool', 'bench', 'armchair', 'counter', 'sink', 'barrel', 'chest', 'candle', 'fireplace', 'vase', 'clock', 'builder', 'sawmill', 'glassblower', 'smeltery', 'weaver', 'lumberjack', 'miner', 'blacksmith', 'baker', 'shepherd', 'cowboy', 'chickenherder', 'swineherder', 'planter', 'beekeeper', 'hospital', 'alchemist', 'fisherman', 'dyer', 'florist', 'laundry'];
+  const IDS = ['floor', 'grass', 'wall', 'wall_low', 'window', 'window_low', 'door', 'bed', 'chair', 'table', 'stove', 'bookshelf', 'plant', 'rug', 'lamp', 'house', 'farm', 'kitchen', 'townhall', 'tavernbar', 'nightstand', 'wardrobe', 'tub', 'stool', 'bench', 'armchair', 'counter', 'sink', 'barrel', 'chest', 'candle', 'fireplace', 'vase', 'clock', 'builder', 'sawmill', 'glassblower', 'smeltery', 'weaver', 'lumberjack', 'miner', 'blacksmith', 'baker', 'shepherd', 'cowboy', 'chickenherder', 'swineherder', 'planter', 'beekeeper', 'hospital', 'alchemist', 'fisherman', 'dyer', 'florist', 'laundry', 'warehouse'];
   const TILE = 16;           // pixels of the default art per tile
   const WALL_PX = 14;        // a tall wall is this many pixels higher than its tile
   const LOW_PX = 4;          // the low (cutaway) wall
@@ -389,6 +389,9 @@
     laundry: () => outline(mk(16, 22, (r) => { // a wooden tub with suds and a washing line
       r(1, 2, 14, 1, '#7a5a38'); r(1, 2, 1, 6, '#7a5a38'); r(14, 2, 1, 6, '#7a5a38'); r(3, 3, 3, 5, '#e8e4dc'); r(9, 3, 3, 4, '#c9b08a');
       r(2, 12, 12, 8, '#8a6a42'); r(2, 12, 12, 2, '#a8825a'); r(3, 11, 10, 2, '#f4f4f8'); r(4, 9, 3, 3, '#f4f4f8'); r(8, 10, 3, 2, '#f4f4f8'); r(2, 17, 12, 1, '#4a3018'); r(2, 20, 12, 1, '#4a3018');
+    }), OL),
+    warehouse: () => outline(mk(16, 22, (r) => { // a big wooden hall with a wide door, crates and a sack
+      r(0, 5, 16, 3, '#7a4a32'); r(1, 8, 14, 13, '#a8825a'); r(1, 8, 14, 1, '#c8a278'); r(5, 12, 6, 9, '#4a3018'); r(8, 12, 1, 9, '#6a4a2a'); r(2, 17, 3, 3, '#c89a5a'); r(12, 17, 3, 3, '#c89a5a'); r(13, 14, 2, 3, '#e8e0c8');
     }), OL),
     florist: () => outline(mk(16, 22, (r) => { // a stand with buckets of flowers
       r(1, 14, 14, 2, '#8a6a42'); r(2, 16, 2, 5, '#6a4a2a'); r(12, 16, 2, 5, '#6a4a2a'); r(2, 11, 5, 4, '#a8825a'); r(9, 11, 5, 4, '#a8825a');
