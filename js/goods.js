@@ -18,6 +18,7 @@
   Cr.NAMES.forEach((n, i) => { const g = Cr.goodOf(i); if (g === 'grain' || g === 'flax') return; NAMES[g] = n; SOURCE[g] = 'Grown on a Farm (choose the crop on the farm card; only what grows naturally in the biome).'; });
   NAMES.bread = 'Bread'; SOURCE.bread = 'Bake it at a Baker block (3 grain -> 5 bread; needs fuel: coal, or logs and planks). Automatic only from the grain above 24; an order bakes whatever you ask. Cooked food: keeps 15 days.';
   NAMES.flatbread = 'Flatbread'; SOURCE.flatbread = 'Bake it at a Baker block (2 durum -> 2 flatbread; needs fuel). Cooked food: keeps 15 days.';
+  NAMES.golden_bread = 'Golden bread'; SOURCE.golden_bread = 'Bake it at a Baker block of level 5 (8 durum + 1 gold -> 4 golden bread; needs fuel).';
   NAMES.vinegar = 'Vinegar'; SOURCE.vinegar = 'The cook makes it from fruit above 12 fresh ones (1 fruit = 10 vinegar, up to 30): it keeps for ever.';
   for (const g of Cr.VEGETABLES.concat(Cr.FRUIT_CROPS)) { const n = NAMES[g] || g; NAMES['pickled_' + g] = 'Pickled ' + n.toLowerCase(); NAMES['dried_' + g] = 'Dried ' + n.toLowerCase();
     SOURCE['pickled_' + g] = 'The cook pickles ' + n.toLowerCase() + ' above 12 fresh ones (1 + 1 glass as the bottle + 1 vinegar): keeps 540 days, eaten as it is.'; SOURCE['dried_' + g] = 'The cook dries ' + n.toLowerCase() + ' in the air above 12 fresh ones (nothing needed): keeps 540 days, eaten as it is.'; }
@@ -61,7 +62,8 @@
     blacksmith: { name: 'Blacksmith', recipes: [{ id: 'axe', from: { wood: 5 }, to: { axe: 1 } }, { id: 'axe_stone', from: { stone: 3, wood: 2 }, to: { axe_stone: 1 } }, { id: 'axe_iron', from: { iron: 3, wood: 2 }, to: { axe_iron: 1 } }, { id: 'axe_gold', from: { gold: 3, wood: 2 }, to: { axe_gold: 1 } }, { id: 'axe_diamond', from: { diamond: 3, wood: 2 }, to: { axe_diamond: 1 } }, { id: 'pickaxe', from: { wood: 5 }, to: { pickaxe: 1 } }, { id: 'pickaxe_stone', from: { stone: 3, wood: 2 }, to: { pickaxe_stone: 1 } }, { id: 'pickaxe_iron', from: { iron: 3, wood: 2 }, to: { pickaxe_iron: 1 } }, { id: 'pickaxe_gold', from: { gold: 3, wood: 2 }, to: { pickaxe_gold: 1 } }, { id: 'pickaxe_diamond', from: { diamond: 3, wood: 2 }, to: { pickaxe_diamond: 1 } }] },
     weaver: { name: 'Weaver', recipes: [{ id: 'cloth', from: { flax: 3 }, to: { cloth: 1 } }] },
     // the baker (cooking.gd, level 1): 3 wheat -> bread dough -> 5 bread; 2 durum -> 2 flatbread. "keep": on its own the baker leaves this much of a good (the grain for the meals and the dough reserve of 24), an order ignores it
-    baker: { name: 'Baker', recipes: [{ id: 'bread', from: { grain: 3 }, to: { bread: 5 }, keep: { grain: 24 } }, { id: 'flatbread', from: { durum: 2 }, to: { flatbread: 2 } }] },
+    baker: { name: 'Baker', recipes: [{ id: 'bread', from: { grain: 3 }, to: { bread: 5 }, keep: { grain: 24 } }, { id: 'flatbread', from: { durum: 2 }, to: { flatbread: 2 } },
+      { id: 'golden_bread', from: { durum: 8, gold: 1 }, to: { golden_bread: 4 }, level: 5 }] }, // (cooking.gd: level 5)
   };
   // how many times could this recipe be done with the bag?
   function canCraft(st, station, id) {
@@ -185,8 +187,22 @@
   //   mode 'times' (n left, the bill goes when done), 'until' (until the stores hold n of the product), 'forever'. A block that never had a bill works as before (the first recipe it can do); once it has had one, it does only what its bills say (none left = idle) until clearBills.
   const outOf = (r) => Object.keys(r.to)[0];
   function billsOf(st, tile) { return ((st.bills = st.bills || {})[tile]) || []; }
+  // BUILDING LEVELS (Warrenwick: hut level 1..5, recipes are never taught, they are blocked behind the level only): a leveled block starts at 1; the player upgrades it for materials from the bag
+  // (placeholder costs: Warrenwick pays with the blueprint's materials). Only the Baker has levelled recipes so far; the others stay at their one level.
+  const MAX_LEVEL = 5, LEVELED = { baker: true };
+  const levelOf = (st, tile) => (st.levels && st.levels[tile]) || 1;
+  const upgradeCost = (level) => ({ wood: 3 * level, stone: 2 * level });
+  const usable = (st, tile, q) => (q.level || 1) <= levelOf(st, tile);
+  const recipesAt = (st, kind, tile) => STATIONS[kind].recipes.filter((q) => usable(st, tile, q));
+  function upgrade(st, tile, kind) {
+    const lv = levelOf(st, tile); if (!LEVELED[kind]) return { why: 'This block has only one level.' }; if (lv >= MAX_LEVEL) return { why: 'Already at the highest level.' };
+    const cost = upgradeCost(lv), lack = Object.entries(cost).filter(([g, n]) => !st.creative && have(st, g) < n);
+    if (lack.length) return { why: 'You lack ' + lack.map(([g, n]) => (n - have(st, g)) + ' ' + name(g).toLowerCase()).join(' and ') + '.' };
+    if (!st.creative) for (const [g, n] of Object.entries(cost)) take(st, g, n);
+    (st.levels = st.levels || {})[tile] = lv + 1; return { level: lv + 1 };
+  }
   function addBill(st, tile, kind, good, mode, n) {
-    const rec = STATIONS[kind] && STATIONS[kind].recipes.find((q) => outOf(q) === good); if (!rec) return null;
+    const rec = STATIONS[kind] && recipesAt(st, kind, tile).find((q) => outOf(q) === good); if (!rec) return null;
     const list = billsOf(st, tile); st.bills[tile] = list; (st.billed = st.billed || {})[tile] = true; if (list.length >= MAX_BILLS) return null;
     const b = { good, mode, n: mode === 'forever' ? 0 : Math.max(1, Math.floor(n || 1)), left: mode === 'times' ? Math.max(1, Math.floor(n || 1)) : 0, paused: false }; list.push(b); return b;
   }
@@ -197,7 +213,7 @@
   const billText = (b) => name(b.good) + ': ' + (b.mode === 'times' ? b.left + ' times' : b.mode === 'until' ? 'until ' + b.n + ' are in stock' : 'forever') + (b.paused ? ' (paused)' : '');
   function workshop(st, rooms, kind, tile, c) {
     c = c || {};
-    const public_ = (k) => C.chestKind(st, rooms, k).kind === 'public', all = STATIONS[kind].recipes;
+    const public_ = (k) => C.chestKind(st, rooms, k).kind === 'public', all = recipesAt(st, kind, tile);
     let made = 0;
     for (let t = 0; t < RATE[kind]; t++) {
       // (the toolsmith picks the first tool that the stores lack and that he can make from what is there; the others have one recipe)
@@ -222,11 +238,11 @@
         if (!(c.fuel >= need)) break;
       }
       const out = Object.entries(r.to)[0];
-      const src = K.nearest(st, rooms, tile, (k) => public_(k) && Object.entries(r.from).every(([g, n]) => (K.contents(st, k)[g] || 0) >= n));
-      if (src == null) break;
-      for (const [g, n] of Object.entries(r.from)) K.remove(st, src, g, n);
+      const srcs = {}; for (const [g, n] of Object.entries(r.from)) srcs[g] = K.nearest(st, rooms, tile, (k) => public_(k) && (K.contents(st, k)[g] || 0) >= n); // (every ingredient from the nearest store that holds enough of it: they may lie in different chests)
+      if (Object.values(srcs).some((k) => k == null)) break;
+      for (const [g, n] of Object.entries(r.from)) K.remove(st, srcs[g], g, n);
       const dst = K.nearest(st, rooms, tile, (k) => public_(k) && space(st, k) >= out[1]);
-      if (dst == null) { for (const [g, n] of Object.entries(r.from)) K.put(st, src, g, n); break; } // (no room for the product: the input stays)
+      if (dst == null) { for (const [g, n] of Object.entries(r.from)) K.put(st, srcs[g], g, n); break; } // (no room for the product: the input stays)
       K.put(st, dst, out[0], out[1]); made++; if (FUEL[kind]) c.fuel -= out[1];
       if (cur && cur.mode === 'times' && --cur.left <= 0) removeBill(st, tile, bills.indexOf(cur)); // (a finished bill is taken off the list)
     }
@@ -295,7 +311,7 @@
   const SHELF_DAYS = { grain: 60, meals: 15, cured: 540, smoked: 540, flour: 540 }, DAMP_FACTOR = 2, DAMP_RADIUS = 3, SPOIL_HOUR = 6;
   for (let i = 0; i < Cr.NAMES.length; i++) if (Cr.isCrop(Cr.goodOf(i))) SHELF_DAYS[Cr.goodOf(i)] = 60; // (every raw crop keeps 60 days like grain)
   for (const g of Cr.VEGETABLES.concat(Cr.FRUIT_CROPS)) { SHELF_DAYS['pickled_' + g] = 540; SHELF_DAYS['dried_' + g] = 540; } // (vinegar keeps for ever: no entry)
-  SHELF_DAYS.bread = 15; SHELF_DAYS.flatbread = 15; // (baked: cooked food)
+  SHELF_DAYS.bread = 15; SHELF_DAYS.flatbread = 15; SHELF_DAYS.golden_bread = 15; // (baked: cooked food)
   const SHELF = {}, ROT = {}; for (const g of Object.keys(SHELF_DAYS)) { SHELF[g] = SHELF_DAYS[g] * 24; ROT[g] = 1 / SHELF_DAYS[g]; } // ROT: the part that goes bad per DAY
   function damp(st, i) {
     const x0 = i % st.w, y0 = Math.floor(i / st.w);
@@ -414,6 +430,6 @@
     }
   }
 
-  const api = { SHELF, SHELF_DAYS, RICH, billsOf, addBill, clearBills, removeBill, pauseBill, billText, MAX_BILLS, spoil, damp, cure, smoke, flour, vinegar, pickle, dry, preserve, WHEAT_RESERVE, ROT, RESERVE_FRESH, SPOIL_HOUR, MINERALS, FUEL, TOOLS, bestTool, wear, worn, fetch, putAll, takeAll, isStore, work, workshop, lumberjack, mine, hourly, RATE, LUMBER_RANGE, SAPLING_HOURS, stockNeeds, giveChest, WANT_MEALS, WANT_GRAIN, NAMES, SOURCE, name, list, me, have, add, take, harvestInfo, harvest, STATIONS, canCraft, craft, needs, give };
+  const api = { SHELF, SHELF_DAYS, RICH, billsOf, addBill, clearBills, removeBill, pauseBill, billText, MAX_BILLS, spoil, damp, cure, smoke, flour, MAX_LEVEL, levelOf, upgradeCost, upgrade, recipesAt, vinegar, pickle, dry, preserve, WHEAT_RESERVE, ROT, RESERVE_FRESH, SPOIL_HOUR, MINERALS, FUEL, TOOLS, bestTool, wear, worn, fetch, putAll, takeAll, isStore, work, workshop, lumberjack, mine, hourly, RATE, LUMBER_RANGE, SAPLING_HOURS, stockNeeds, giveChest, WANT_MEALS, WANT_GRAIN, NAMES, SOURCE, name, list, me, have, add, take, harvestInfo, harvest, STATIONS, canCraft, craft, needs, give };
   if (typeof module !== 'undefined') module.exports = api; else root.Goods = api;
 })(typeof window !== 'undefined' ? window : globalThis);

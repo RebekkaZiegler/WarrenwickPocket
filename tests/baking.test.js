@@ -26,4 +26,14 @@ const bake = (w, cook) => G.workshop(w.st, w.rooms, 'baker', w.tile, cook || {})
 // ---- the job: a baker works at the block in the stove room, and not without a stove
 { const w = world(); w.st.citizens.push(P.person(w.st, { x: 5, y: 5 })); C.update(w.st, w.rooms, 0.05, 12); assert.ok(w.st.citizens[0].job === w.tile, 'the baker block gets its baker'); assert.strictEqual(C.JOBS.baker.name, 'baker'); assert.strictEqual(G.name('bread'), 'Bread'); }
 { const w = world({ noStove: true }); w.st.citizens.push(P.person(w.st, { x: 5, y: 5 })); C.update(w.st, w.rooms, 0.05, 12); assert.ok(w.st.citizens[0].job !== w.tile, 'no oven: no baker'); }
-console.log('RESULT: PASS (baker: bread, flatbread, reserve, fuel, orders, job)');
+// ---- levels (Warrenwick: recipes are blocked behind the building level, never taught)
+{ const w = world(); K.put(w.st, w.a, 'durum', 10); K.put(w.st, w.b, 'gold', 1); K.put(w.st, w.c, 'coal', 2);
+  assert.strictEqual(G.levelOf(w.st, w.tile), 1); assert.strictEqual(G.addBill(w.st, w.tile, 'baker', 'golden_bread', 'times', 1), null, 'golden bread is level 5: no order at level 1');
+  assert.ok(!G.recipesAt(w.st, 'baker', w.tile).some((q) => q.id === 'golden_bread')); bake(w); assert.strictEqual(w.has('golden_bread'), 0, 'level 1 bakes no golden bread (flatbread instead)');
+  assert.ok(G.upgrade(w.st, w.tile, 'baker').why, 'no materials in the bag: no upgrade'); assert.strictEqual(G.levelOf(w.st, w.tile), 1);
+  w.st.me = { inv: { wood: 100, stone: 100 } }; for (let lv = 2; lv <= 5; lv++) assert.strictEqual(G.upgrade(w.st, w.tile, 'baker').level, lv); assert.ok(G.upgrade(w.st, w.tile, 'baker').why, 'level 5 is the highest');
+  const spent = 3 * (1 + 2 + 3 + 4); assert.strictEqual(w.st.me.inv.wood, 100 - spent, 'the placeholder costs were paid from the bag'); assert.strictEqual(w.st.me.inv.stone, 100 - 2 * (1 + 2 + 3 + 4));
+  assert.ok(G.addBill(w.st, w.tile, 'baker', 'golden_bread', 'times', 1)); w.st.durumKeep = 0; for (const k of [w.a, w.b, w.c]) K.remove(w.st, k, 'durum', 0); assert.strictEqual(bake(w), 1, 'level 5: golden bread'); assert.strictEqual(w.has('golden_bread'), 4, '8 durum + 1 gold -> 4'); assert.strictEqual(w.has('durum'), 0, '10 - 2 flatbread - 8'); assert.strictEqual(w.has('gold'), 0);
+  const k = [w.a, w.b, w.c].find((q) => (K.contents(w.st, q).golden_bread || 0) > 0); K.remove(w.st, k, 'flatbread', 9); assert.strictEqual(K.takeMeal(w.st, k), 'golden_bread', 'golden bread is food'); }
+{ const w = world(); w.st.creative = true; assert.strictEqual(G.upgrade(w.st, w.tile, 'baker').level, 2, 'creative: free'); assert.ok(G.upgrade(w.st, at(1, 1), 'sawmill').why, 'a sawmill has one level'); }
+console.log('RESULT: PASS (baker: bread, flatbread, reserve, fuel, orders, job, levels)');

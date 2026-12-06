@@ -54,3 +54,6 @@ Preparations (made by the chef, nobody eats them): bowl (3 planks -> 4), cooked 
 2. Meat and fish: hunting, fishing, herding? (they unlock curing and smoking as in the original)
 3. Which dishes first: the simple baker line (bread, flatbread, cookies) or the chef line?
 4. Does Pocket keep the generic "meal" next to real dishes, or are real dishes the only food?
+
+## Baker levels in Pocket (2026-12-06)
+Same as Warrenwick: the building level blocks the recipes (L1 bread, flatbread, muffin, manchet; L2 cookies; L3 pumpkin pie, sugary bread; L4 cake, milky bread, mushroom pizza, cheesecake; L5 golden bread). Pocket has levels 1-5 on the Baker block now; what is baked today: bread + flatbread (L1) and golden bread (L5). The rest needs: butter, eggs, sugar (planter), honey (beekeeper), milk and cheese (cows), cocoa (tree fruit).

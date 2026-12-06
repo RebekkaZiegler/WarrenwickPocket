@@ -777,16 +777,20 @@
     if (c && c.kind === 'chest' && p && Goods.isStore(st, rooms, i)) buttons.push({ label: 'Put in what you carry', act: 'putall', off: !Object.keys(Goods.me(st).inv).length }, { label: 'Take everything', act: 'takeall', off: !Stock.total(st, i) });
     const station = c && !p ? null : c && Goods.STATIONS[c.kind];
     if (station && c.kind === 'blacksmith') lines.push('Tools worn out so far: ' + (st.broken || 0) + '. Every use wears a tool (a tree felled, an hour of mining); a better tool lasts longer and works faster.');
-    if (station) for (const r of station.recipes) {
+    const recs = station ? Goods.recipesAt(st, c.kind, i) : [];
+    if (station && p && c.kind === 'baker') { const lv = Goods.levelOf(st, i), later = station.recipes.filter((q) => (q.level || 1) === lv + 1), cost = Goods.upgradeCost(lv);
+      lines.push('Level ' + lv + ' of ' + Goods.MAX_LEVEL + (lv < Goods.MAX_LEVEL ? '. Level ' + (lv + 1) + ' costs ' + Goods.list(cost) + (later.length ? ' and unlocks ' + later.map((q) => Goods.name(Object.keys(q.to)[0]).toLowerCase()).join(', ') : ' (no new recipe yet: they come with the goods they need: sugar, eggs, milk, honey)') + '.' : '.'));
+      if (lv < Goods.MAX_LEVEL) buttons.push({ label: 'Upgrade to level ' + (lv + 1), act: 'upgrade', off: !st.creative && Object.entries(cost).some(([g, n]) => Goods.have(st, g) < n) }); }
+    if (station) for (const r of recs) {
       const n = Goods.canCraft(st, c.kind, r.id);
       const tool = Goods.TOOLS[Object.keys(r.to)[0]];
       lines.push((tool ? Goods.name(Object.keys(r.to)[0]) + ' (lasts ' + tool.uses + ' uses, works x' + tool.speed + '): ' : '') + Goods.list(r.from) + ' -> ' + Goods.list(r.to) + '. In your bag: ' + Goods.list(Object.fromEntries(Object.keys(r.from).map((g) => [g, Goods.have(st, g)]))) + '.');
       buttons.push({ label: 'Craft 1', act: 'craft', arg: { s: c.kind, id: r.id, n: 1 }, off: n < 1 }, { label: 'Craft all' + (n ? ' (' + n + ')' : ''), act: 'craft', arg: { s: c.kind, id: r.id, n: 'all' }, off: n < 1 });
     }
     if (station && p) { // ORDERS (bills) as in RimWorld: what the worker makes, how many, in this order
-      const bl = Goods.billsOf(st, i), pk = picked || {}, rec = station.recipes[(pk.rec || 0) % station.recipes.length], good = Object.keys(rec.to)[0], amt = BILL_AMOUNTS[(pk.amt || 0) % BILL_AMOUNTS.length];
+      const bl = Goods.billsOf(st, i), pk = picked || {}, rec = recs[(pk.rec || 0) % recs.length], good = Object.keys(rec.to)[0], amt = BILL_AMOUNTS[(pk.amt || 0) % BILL_AMOUNTS.length];
       lines.push(bl.length ? 'Orders (done from the top): ' + bl.map((b, k) => (k + 1) + ') ' + Goods.billText(b)).join('; ') + '.' : st.billed && st.billed[i] ? 'No orders: this block stands idle.' : 'No orders yet: the worker makes whatever he can. Add an order to choose what and how much.');
-      if (station.recipes.length > 1) buttons.push({ label: 'Order for: ' + Goods.name(good) + ' (next)', act: 'billrec' });
+      if (recs.length > 1) buttons.push({ label: 'Order for: ' + Goods.name(good) + ' (next)', act: 'billrec' });
       buttons.push({ label: 'Amount: ' + amt + ' (next)', act: 'billamt' }, { label: 'Add: ' + amt + ' times', act: 'bill', arg: { good, mode: 'times', n: amt } }, { label: 'Add: until ' + amt + ' in stock', act: 'bill', arg: { good, mode: 'until', n: amt } }, { label: 'Add: forever', act: 'bill', arg: { good, mode: 'forever', n: 0 } });
       bl.forEach((b, k) => buttons.push({ label: (k + 1) + ') ' + (b.paused ? 'Resume' : 'Pause'), act: 'billpause', arg: k }, { label: (k + 1) + ') Remove', act: 'billdel', arg: k }));
       if (st.billed && st.billed[i]) buttons.push({ label: 'Back to automatic', act: 'billclear' });
@@ -819,6 +823,7 @@
     else if (act === 'sweep' && picked && picked.tile != null) { let n = 0; const r = (arg - 1) / 2, cx = picked.tile % W, cy = Math.floor(picked.tile / W); for (let dy = -r; dy <= r; dy++) for (let dx = -r; dx <= r; dx++) if (cx + dx >= 0 && cy + dy >= 0 && cx + dx < W && cy + dy < H && Ground.clear(st, (cy + dy) * W + cx + dx, inRoomTest)) n++; showHint(n ? 'Cleared ' + n + ' tile' + (n > 1 ? 's' : '') + '.' : 'Nothing to clear.'); }
     else if (act === 'rmpath' && picked && picked.tile != null) { Ground.removePath(st, picked.tile); showHint('Path removed.'); }
     else if (act === 'farmcrop' && picked && picked.tile != null) { const all = Crops.forBiome(Crops.farmBiome(st, picked.tile)), cur = Crops.cropOf(st, picked.tile), nx = all[(all.indexOf(cur) + 1) % all.length]; Crops.setCrop(st, picked.tile, nx); showHint('The farm now grows ' + Crops.NAMES[nx].toLowerCase() + '.'); }
+    else if (act === 'upgrade' && picked && picked.tile != null) { const c = fl().cells[picked.tile], r = c && Goods.upgrade(st, picked.tile, c.kind); showHint(r.why || 'The ' + c.kind + ' is now level ' + r.level + '.'); }
     else if (act === 'billrec' && picked) picked.rec = (picked.rec || 0) + 1;
     else if (act === 'billamt' && picked) picked.amt = (picked.amt || 0) + 1;
     else if (act === 'bill' && picked && picked.tile != null) { const c = fl().cells[picked.tile], b = c && Goods.addBill(st, picked.tile, c.kind, arg.good, arg.mode, arg.n); showHint(b ? 'Order added: ' + Goods.billText(b) + '.' : 'No more than ' + Goods.MAX_BILLS + ' orders.'); }
