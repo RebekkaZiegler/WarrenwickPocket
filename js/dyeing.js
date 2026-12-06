@@ -13,6 +13,7 @@
     black: ['Black', '#34323a', 'coal'], brown: ['Brown', '#8a5a36', 'ore'], gold: ['Gold', '#d8a82a', 'goldore'], teal: ['Teal', '#2aa8a8', 'diamond'] };
   const FLOWERS = ['poppy', 'dandelion', 'cornflower', 'daisy', 'orchid', 'hibiscus', 'heliconia', 'bromeliad'];
   const FIBRES = ['wool', 'linen'], TIERS = [1, 2, 3], TIER_NAMES = { 1: '', 2: 'trimmed ', 3: 'embroidered ' };
+  const tn = (st, k) => (typeof module !== 'undefined' ? require('./tuning.js') : root.Tuning).get(st, k); // (creative mode can change the numbers: tuning.js)
   const FLOWER_RADIUS = 12, FLOWERS_PER_HOUR = 3, FLOWER_KEEP = 12;
   const dyed = (c) => 'dyed_wool_' + c;
   const powderOf = (f) => 'powder_' + f, FLOWER_SHELF_DAYS = 6, POWDER_SHELF_DAYS = 360, POWDER_KEEP = 10, GRIND_PER_HOUR = 3;
@@ -52,8 +53,8 @@
   function florist(st, rooms, tile) {
     const Wd = typeof module !== 'undefined' ? require('./world.js') : root.World, K = typeof module !== 'undefined' ? require('./stock.js') : root.Stock, C = typeof module !== 'undefined' ? require('./citizens.js') : root.Citizens;
     const cell = st.floors[0].cells[tile]; if (!cell || cell.kind !== 'florist') return 0;
-    const x0 = tile % st.w, y0 = Math.floor(tile / st.w), found = {};
-    for (let dy = -FLOWER_RADIUS; dy <= FLOWER_RADIUS; dy++) for (let dx = -FLOWER_RADIUS; dx <= FLOWER_RADIUS; dx++) {
+    const x0 = tile % st.w, y0 = Math.floor(tile / st.w), found = {}, R = tn(st, 'flowers.radius');
+    for (let dy = -R; dy <= R; dy++) for (let dx = -R; dx <= R; dx++) {
       const x = x0 + dx, y = y0 + dy; if (x < 0 || y < 0 || x >= st.w || y >= st.h) continue;
       const i = y * st.w + x, b = st.floors[0].cells[i]; if (b && b.t) continue;
       for (const f of Wd.flowersAt(st, i)) found[f] = (found[f] || 0) + 1;
@@ -61,7 +62,7 @@
     const ok = (k) => C.chestKind(st, rooms, k).kind === 'public', held = (g) => K.chests(st, rooms).reduce((n, k) => n + (ok(k) ? (K.contents(st, k)[g] || 0) : 0), 0);
     const kinds = Object.keys(found).filter((f) => held('flower_' + f) < FLOWER_KEEP).sort(); if (!kinds.length) return 0;
     let n = 0; const start = Math.floor(st.time || 0);
-    for (let k = 0; k < FLOWERS_PER_HOUR; k++) { const f = kinds[(start + k) % kinds.length]; n += K.deposit(st, rooms, tile, 'flower_' + f, 1, ok).n; }
+    for (let k = 0; k < tn(st, 'flowers.perHour'); k++) { const f = kinds[(start + k) % kinds.length]; n += K.deposit(st, rooms, tile, 'flower_' + f, 1, ok).n; }
     st.florists = st.florists || {}; st.florists[tile] = (st.florists[tile] || 0) + n; return n;
   }
   // the card of a block lists every recipe with buttons; the 24 coloured garments would drown it, so they are summed up in one line (they stay available as ORDERS and in the worker's automatic work)
@@ -70,7 +71,7 @@
   function grind(st, rooms, tile, max) {
     const K = typeof module !== 'undefined' ? require('./stock.js') : root.Stock, C = typeof module !== 'undefined' ? require('./citizens.js') : root.Citizens, ok = (k) => C.chestKind(st, rooms, k).kind === 'public';
     const held = (g) => K.chests(st, rooms).reduce((n, k) => n + (ok(k) ? (K.contents(st, k)[g] || 0) : 0), 0); let n = 0;
-    while (n < (max == null ? GRIND_PER_HOUR : max)) {
+    while (n < (max == null ? tn(st, 'powder.grindPerHour') : max)) {
       const f = FLOWERS.filter((x) => held('flower_' + x) > 0 && held(powderOf(x)) < POWDER_KEEP).sort((a, b) => held(powderOf(a)) - held(powderOf(b)))[0]; if (!f) break;
       const chest = K.nearest(st, rooms, tile, (k) => ok(k) && (K.contents(st, k)['flower_' + f] || 0) > 0); if (chest == null) break;
       if (K.deposit(st, rooms, tile, powderOf(f), 1, ok).n < 1) break; K.remove(st, chest, 'flower_' + f, 1); n++;

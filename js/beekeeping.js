@@ -9,11 +9,12 @@
   const G = () => (typeof module !== 'undefined' ? require('./goods.js') : root.Goods);
   const Wd = () => (typeof module !== 'undefined' ? require('./world.js') : root.World);
   const Cr = () => (typeof module !== 'undefined' ? require('./crops.js') : root.Crops);
+  const tn = (st, k) => (typeof module !== 'undefined' ? require('./tuning.js') : root.Tuning).get(st, k); // (creative mode can change the numbers: tuning.js)
   const HIVES_PER_LEVEL = 2, FILL_HOURS = 16, FLOWER_RADIUS = 15, MIN_FLOWERS = 4, COMB_PER_HIVE = 3, HONEY_PER_HIVE = 1, FLOWER_REFRESH_H = 12, ACTIONS_PER_HOUR = 6;
   const store = (st, rooms) => (k) => C().chestKind(st, rooms, k).kind === 'public';
   const kindAt = (st, tile) => { const c = st.floors[0].cells[tile]; return c && c.t === 'item' && c.kind === 'beekeeper'; };
   const levelOf = (st, tile) => G().levelOf(st, tile);
-  const maxHives = (st, tile) => levelOf(st, tile) * HIVES_PER_LEVEL;
+  const maxHives = (st, tile) => levelOf(st, tile) * tn(st, 'bees.hivesPerLevel');
   // the hives of an apiary: hours each has been filling (a new level adds empty hives)
   function hives(st, tile) {
     st.apiaries = st.apiaries || {}; const a = st.apiaries[tile] = st.apiaries[tile] || { hives: [], collect: 'honey', honey: 0, comb: 0 };
@@ -21,7 +22,7 @@
     return a.hives;
   }
   const apiary = (st, tile) => { hives(st, tile); return st.apiaries[tile]; };
-  const ready = (st, tile) => hives(st, tile).filter((t) => t >= FILL_HOURS).length;
+  const ready = (st, tile) => hives(st, tile).filter((t) => t >= tn(st, 'bees.fillHours')).length;
   // the flowers within FLOWER_RADIUS (in the cold months of temperate and tundra land they are gone), counted again every 12 hours
   function flowersNear(st, tile) {
     const a = apiary(st, tile);
@@ -30,7 +31,7 @@
     if (!Cr().cold(st, Wd().biomeAt(st, tile))) for (let dy = -FLOWER_RADIUS; dy <= FLOWER_RADIUS; dy++) for (let dx = -FLOWER_RADIUS; dx <= FLOWER_RADIUS; dx++) {
       const x = x0 + dx, y = y0 + dy; if (x < 0 || y < 0 || x >= st.w || y >= st.h) continue;
       const cell = st.floors[0].cells[y * st.w + x]; if (cell && cell.t) continue; // (a built tile has no flowers)
-      n += Wd().flowersAt(st, y * st.w + x).length; if (n >= MIN_FLOWERS) break;
+      n += Wd().flowersAt(st, y * st.w + x).length; if (n >= tn(st, 'bees.minFlowers')) break;
     }
     a.flowers = n; a.flowersAt = st.time; return n;
   }
@@ -38,8 +39,8 @@
   function hour(st) {
     for (const key of Object.keys(st.floors[0].cells)) {
       const tile = +key; if (!kindAt(st, tile)) continue;
-      const h = hives(st, tile), ok = flowersNear(st, tile) >= MIN_FLOWERS;
-      if (ok) for (let i = 0; i < h.length; i++) h[i] = Math.min(h[i] + 1, FILL_HOURS);
+      const h = hives(st, tile), ok = flowersNear(st, tile) >= tn(st, 'bees.minFlowers');
+      if (ok) for (let i = 0; i < h.length; i++) h[i] = Math.min(h[i] + 1, tn(st, 'bees.fillHours'));
     }
   }
   const setCollect = (st, tile, what) => { if (what !== 'honey' && what !== 'comb' && what !== 'candle') return false; apiary(st, tile).collect = what; return true; };
@@ -54,7 +55,7 @@
     if (!kindAt(st, tile)) return 0;
     const a = apiary(st, tile), ok = store(st, rooms), Kk = K(); let n = 0;
     for (let i = 0; i < a.hives.length && n < ACTIONS_PER_HOUR; i++) {
-      if (a.hives[i] < FILL_HOURS) continue;
+      if (a.hives[i] < tn(st, 'bees.fillHours')) continue;
       if (a.collect === 'honey') {
         const glass = Kk.nearest(st, rooms, tile, (k) => ok(k) && (Kk.contents(st, k).glass || 0) > 0); if (glass == null) break;
         if (Kk.deposit(st, rooms, tile, 'honey', HONEY_PER_HIVE, ok).n < HONEY_PER_HIVE) break; Kk.remove(st, glass, 'glass', 1); a.honey += HONEY_PER_HIVE;
@@ -67,7 +68,7 @@
   function info(st, rooms, tile) {
     const a = apiary(st, tile), out = [], fl = flowersNear(st, tile), m = missing(st, rooms, tile);
     out.push('Hives: ' + ready(st, tile) + ' of ' + a.hives.length + ' ready (2 per building level; a hive fills in ' + FILL_HOURS + ' hours while at least ' + MIN_FLOWERS + ' flowers grow within ' + FLOWER_RADIUS + ' tiles).');
-    if (fl < MIN_FLOWERS) out.push('Too few flowers around (' + fl + '): the bees stay in. No honey in the desert and the snow, nor in the cold months.');
+    if (fl < tn(st, 'bees.minFlowers')) out.push('Too few flowers around (' + fl + '): the bees stay in. No honey in the desert and the snow, nor in the cold months.');
     out.push('Collects: ' + (a.collect === 'honey' ? 'honey (1 bottle per hive; needs a glass in a store)' : a.collect === 'candle' ? 'candles (1 per hive; residents buy them to light their rooms)' : 'honeycomb (3 per hive; no use yet)') + '. Honey is a medicine on its own and an ingredient of medicine.');
     if (m) out.push('Waits for glass in a store (the glassblower makes it).');
     out.push('So far: ' + a.honey + ' honey, ' + a.comb + ' honeycomb, ' + (a.candles || 0) + ' candles.');

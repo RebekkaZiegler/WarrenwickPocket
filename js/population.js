@@ -20,6 +20,7 @@
   const Dy = typeof module !== 'undefined' ? require('./dyeing.js') : root.Dyeing;
   const Ld = typeof module !== 'undefined' ? require('./laundry.js') : root.Laundry;
   const Wh = typeof module !== 'undefined' ? require('./warehouse.js') : root.Warehouse;
+  const Tn = typeof module !== 'undefined' ? require('./tuning.js') : root.Tuning;
   const Cd = typeof module !== 'undefined' ? require('./candles.js') : root.Candles;
   const He = typeof module !== 'undefined' ? require('./healing.js') : root.Healing;
   const Cr = typeof module !== 'undefined' ? require('./crops.js') : root.Crops;
@@ -327,8 +328,8 @@
     for (const c of st.citizens) {
       if (c.job == null || c.child || c.state !== 'working') continue;
       if (st.floors[0].cells[c.job] && (st.floors[0].cells[c.job].kind === 'warehouse' || st.floors[0].cells[c.job].kind === 'shop')) continue; // (the courier is paid from the warehouse's funds, the shopkeeper from the shop's purse)
-      if (col.money < C.WAGE) { say(c.name + ' got no wage today: the colony has no money.'); continue; }
-      col.money -= C.WAGE; col.wages = (col.wages || 0) + C.WAGE; c.money = (c.money || 0) + C.WAGE;
+      const wage = Tn.get(st, 'economy.wage'); if (col.money < wage) { say(c.name + ' got no wage today: the colony has no money.'); continue; }
+      col.money -= wage; col.wages = (col.wages || 0) + wage; c.money = (c.money || 0) + wage;
     }
   }
   // every hour awake an adult gets hungrier; asleep he does not

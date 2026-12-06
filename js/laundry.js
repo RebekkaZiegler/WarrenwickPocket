@@ -13,14 +13,16 @@
   const C = () => (typeof module !== 'undefined' ? require('./citizens.js') : root.Citizens);
   const G = () => (typeof module !== 'undefined' ? require('./goods.js') : root.Goods);
   const Dy = () => (typeof module !== 'undefined' ? require('./dyeing.js') : root.Dyeing);
-  const WASH_HOUR = 7, WASH_AT = 50, PRICE = 2, SOAP_WASHES = 4;
+  const tn = (st, k) => (typeof module !== 'undefined' ? require('./tuning.js') : root.Tuning).get(st, k); // (creative mode can change the numbers: tuning.js)
+  const WASH_HOUR = 7, WASH_AT = 50, PRICE = 2, SOAP_WASHES = 4; // (the defaults)
   const LEVEL_NAMES = ['Wash tub', 'Double tub', 'Washing machine', 'Big washing machine', 'Industrial washing machine'];
   const CAPACITY = [4, 8, 14, 20, 30];
   const CLEAN = [0.5, 0.6, 0.7, 0.8, 0.9], CLEAN_SOAP = [0.8, 0.88, 0.94, 0.97, 1];
   const WEAR = [0.25, 0.18, 0.12, 0.08, 0.05], WEAR_SOAP = [0.15, 0.1, 0.07, 0.04, 0.025];
   const LIFE = { 1: 40, 2: 120, 3: 1000 }, RESIST = { 1: 1, 2: 0.5, 3: 0.25 };
   const tierOf = (c) => { const g = Dy().parse(c.garment); return g ? g.tier : 1; };
-  const lifeOf = (tier) => LIFE[tier] || LIFE[1];
+  const lifeOf = (tier, st) => tn(st, 'clothes.life' + (LIFE[tier] ? tier : 1));
+  const resistOf = (tier, st) => (tier > 1 ? tn(st, 'clothes.resist' + tier + 'Pct') / 100 : 1);
   const isLaundry = (st, tile) => { const c = st.floors[0].cells[tile]; return !!c && c.t === 'item' && c.kind === 'laundry'; };
   const laundries = (st) => Object.keys(st.floors[0].cells).map(Number).filter((t) => isLaundry(st, t));
   const staffed = (st, tile) => (st.citizens || []).some((c) => c.job === tile && !c.child);
@@ -30,34 +32,34 @@
   function soapFor(st, rooms, tile) {
     const s = stateOf(st, tile); if (s.soapLeft > 0) { s.soapLeft--; return true; }
     const Kk = K(), ok = (k) => C().chestKind(st, rooms, k).kind === 'public', chest = Kk.nearest(st, rooms, tile, (k) => ok(k) && (Kk.contents(st, k).soap || 0) > 0);
-    if (chest == null) return false; Kk.remove(st, chest, 'soap', 1); s.soapLeft = SOAP_WASHES - 1; return true;
+    if (chest == null) return false; Kk.remove(st, chest, 'soap', 1); s.soapLeft = tn(st, 'laundry.soapWashes') - 1; return true;
   }
   // wash one resident's garment: dirt down, life down (always), he pays
   function wash(st, rooms, tile, c) {
     const lv = lvOf(st, tile), soap = soapFor(st, rooms, tile), tier = tierOf(c), s = stateOf(st, tile);
-    c.dirt = Math.max(0, (c.dirt || 0) * (1 - (soap ? CLEAN_SOAP : CLEAN)[lv]));
-    c.clothesDays = Math.max(0, (c.clothesDays || 0) - lifeOf(tier) * (soap ? WEAR_SOAP : WEAR)[lv] * RESIST[tier]);
-    c.money -= PRICE; st.colony.money = (st.colony.money || 0) + PRICE; st.colony.washes = (st.colony.washes || 0) + 1; s.washed++; s.income += PRICE; s.used++;
+    c.dirt = Math.max(0, (c.dirt || 0) * (1 - Math.min(1, (soap ? CLEAN_SOAP : CLEAN)[lv] * tn(st, 'laundry.cleanPct') / 100)));
+    c.clothesDays = Math.max(0, (c.clothesDays || 0) - lifeOf(tier, st) * (soap ? WEAR_SOAP : WEAR)[lv] * tn(st, 'laundry.wearPct') / 100 * resistOf(tier, st));
+    c.money -= tn(st, 'laundry.price'); st.colony.money = (st.colony.money || 0) + tn(st, 'laundry.price'); st.colony.washes = (st.colony.washes || 0) + 1; s.washed++; s.income += PRICE; s.used++;
     return { soap, tier };
   }
   // 07:00: the dirty garments of the residents are washed, the dirtiest first, at the nearest staffed laundry that still has room today
   function daily(st, rooms, h) {
-    if (h !== WASH_HOUR) return 0;
+    if (h !== tn(st, 'laundry.hour')) return 0;
     const ls = laundries(st).filter((t) => staffed(st, t)); for (const t of laundries(st)) stateOf(st, t).used = 0; if (!ls.length) return 0;
-    const dirty = (st.citizens || []).filter((c) => !c.guest && !c.child && c.clothes && (c.dirt || 0) >= WASH_AT && (c.money || 0) >= PRICE).sort((a, b) => b.dirt - a.dirt); let n = 0;
+    const dirty = (st.citizens || []).filter((c) => !c.guest && !c.child && c.clothes && (c.dirt || 0) >= tn(st, 'laundry.washAt') && (c.money || 0) >= tn(st, 'laundry.price')).sort((a, b) => b.dirt - a.dirt); let n = 0;
     for (const c of dirty) {
-      const near = ls.filter((t) => stateOf(st, t).used < CAPACITY[lvOf(st, t)]).sort((a, b) => Math.hypot(c.x - (a % st.w), c.y - Math.floor(a / st.w)) - Math.hypot(c.x - (b % st.w), c.y - Math.floor(b / st.w)))[0];
+      const near = ls.filter((t) => stateOf(st, t).used < Math.max(1, Math.round(CAPACITY[lvOf(st, t)] * tn(st, 'laundry.capacityPct') / 100))).sort((a, b) => Math.hypot(c.x - (a % st.w), c.y - Math.floor(a / st.w)) - Math.hypot(c.x - (b % st.w), c.y - Math.floor(b / st.w)))[0];
       if (near == null) break; wash(st, rooms, near, c); n++;
     }
     return n;
   }
   function info(st, rooms, tile) {
     const lv = lvOf(st, tile), s = stateOf(st, tile), out = [];
-    out.push(LEVEL_NAMES[lv] + ': washes ' + CAPACITY[lv] + ' garments a day for ' + PRICE + ' coins each (07:00, garments with dirt of ' + WASH_AT + ' or more). Removes ' + Math.round(CLEAN[lv] * 100) + ' % of the dirt, with soap ' + Math.round(CLEAN_SOAP[lv] * 100) + ' %.');
+    out.push(LEVEL_NAMES[lv] + ': washes ' + Math.max(1, Math.round(CAPACITY[lv] * tn(st, 'laundry.capacityPct') / 100)) + ' garments a day for ' + tn(st, 'laundry.price') + ' coins each (' + tn(st, 'laundry.hour') + ':00, garments with dirt of ' + tn(st, 'laundry.washAt') + ' or more). Removes ' + Math.round(CLEAN[lv] * 100) + ' % of the dirt, with soap ' + Math.round(CLEAN_SOAP[lv] * 100) + ' %.');
     out.push('Every wash costs durability, always: ' + Math.round(WEAR[lv] * 100) + ' % of a plain garment\'s life, with soap ' + Math.round(WEAR_SOAP[lv] * 100) + ' % (trimmed clothes take half of that, embroidered a quarter). Soap comes from the dyer (1 meat + 1 coal = 2 soap).');
     out.push(staffed(st, tile) ? 'Washed so far: ' + s.washed + ' garments, ' + s.income + ' coins.' : 'No launderer on the job: nothing is washed.');
     return out;
   }
-  const api = { WASH_HOUR, WASH_AT, PRICE, SOAP_WASHES, LEVEL_NAMES, CAPACITY, CLEAN, CLEAN_SOAP, WEAR, WEAR_SOAP, LIFE, RESIST, tierOf, lifeOf, isLaundry, laundries, staffed, stateOf, wash, daily, info };
+  const api = { WASH_HOUR, WASH_AT, PRICE, SOAP_WASHES, LEVEL_NAMES, CAPACITY, CLEAN, CLEAN_SOAP, WEAR, WEAR_SOAP, LIFE, RESIST, tierOf, lifeOf, resistOf, isLaundry, laundries, staffed, stateOf, wash, daily, info };
   if (typeof module !== 'undefined') module.exports = api; else root.Laundry = api;
 })(typeof window !== 'undefined' ? window : globalThis);

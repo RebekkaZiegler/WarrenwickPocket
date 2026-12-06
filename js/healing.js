@@ -45,7 +45,7 @@
   const POISON_BASE = 0.005, POISON_PRESERVED = 0.1, POISON_DAMP = 2;
   const Gd = () => (typeof module !== 'undefined' ? require('./goods.js') : root.Goods);
   const preservedFood = (g) => g === 'cured' || g === 'smoked' || g.startsWith('pickled_') || g.startsWith('dried_');
-  const eatRisk = (st, food, chest) => POISON_BASE * (chest != null && Gd().damp(st, chest) ? POISON_DAMP : 1) * (preservedFood(food) ? POISON_PRESERVED : 1);
+  const eatRisk = (st, food, chest) => (typeof module !== 'undefined' ? require('./tuning.js') : root.Tuning).get(st, 'poison.permille') / 1000 * (chest != null && Gd().damp(st, chest) ? (typeof module !== 'undefined' ? require('./tuning.js') : root.Tuning).get(st, 'poison.damp') : 1) * (preservedFood(food) ? (typeof module !== 'undefined' ? require('./tuning.js') : root.Tuning).get(st, 'poison.preservedPct') / 100 : 1);
   function eatCheck(st, c, food, chest, say) { if (c.sick || c.guest || c.child || rnd(st) >= eatRisk(st, food, chest)) return false; st.poisonings = (st.poisonings || 0) + 1; return fallIll(st, c, 'food_poisoning', say, ' (he ate spoiled food)'); }
   // the weather (hunger.gd): of the daily illnesses 35 % are sniffles in the cold climate (wool) and heat syncope in the hot one (linen); outside in the rain / snow he may catch sniffles
   // (1 % an hour, x2 in the cold, x0.5 in the heat); outside in the midday sun (11-16 o'clock, no rain) in the hot lands heat syncope (0.4 % an hour)
@@ -66,7 +66,7 @@
         if (c.sickLeft <= 0) { c.sick = false; c.disease = ''; c.immuneUntil = st.time + SELF_IMMUNE; if (say) say(c.name + ' is well again.'); }
       } else if (h === DAILY_HOUR && st.time >= (c.immuneUntil || 0) && !isHealer(st, c) && !c.guest) {
         const hunger = 1 - Math.max(0, Math.min(100, C().fedOf(c))) / 100; let p = SICK_BASE + SICK_HUNGER * hunger * hunger;
-        if (st.time - st.illStart < GRACE_HOURS) p *= GRACE_FACTOR; else p += Cl().illness(c); // (no fitting clothes or no shoes: cold and heat make him ill, clothing.js)
+        if (st.time - st.illStart < GRACE_HOURS) p *= GRACE_FACTOR; else p += Cl().illness(c, st); // (no fitting clothes or no shoes: cold and heat make him ill, clothing.js)
         if (rnd(st) < p) fallIll(st, c, climateDisease(st, c), say, hunger > 0.6 ? ' (hunger)' : '');
       } else if (st.time >= (c.immuneUntil || 0) && !isHealer(st, c) && !c.guest && !c.child && !C().sleeping(c) && st.time - st.illStart >= GRACE_HOURS) weatherIll(st, rooms, c, h, say);
     }

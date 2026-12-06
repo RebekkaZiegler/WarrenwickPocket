@@ -9,6 +9,7 @@
   const Wd = () => (typeof module !== 'undefined' ? require('./world.js') : root.World);
   const Wx = () => (typeof module !== 'undefined' ? require('./weather.js') : root.Weather);
   const CLOTHES_DAYS = 40, SHOES_DAYS = 60, GRACE_HOURS = 240, ILL_UNCLOTHED = 0.05, ILL_UNSHOD = 0.02, ILL_DIRTY = 0.03, DIRT_DAY = 3, DIRT_DAY_OUTDOORS = 5, DIRTY_AT = 70, STAIN_AT = 35, DAILY_HOUR = 6;
+  const tn = (st, k) => (typeof module !== 'undefined' ? require('./tuning.js') : root.Tuning).get(st, k); // (creative mode can change the numbers: tuning.js)
   const Ld = () => (typeof module !== 'undefined' ? require('./laundry.js') : root.Laundry);
   const GARMENT = { wool: 'wool_clothes', linen: 'linen_clothes' };
   const store = (st, rooms) => (k) => C().chestKind(st, rooms, k).kind === 'public';
@@ -37,26 +38,26 @@
     const req = required(st, c);
     if (!fits(c.clothes, req)) {
       const kinds = req === 'either' ? (Wx().seasonOf(st) === Wx().SPRING ? ['linen', 'wool'] : ['wool', 'linen']) : [req];
-      for (const k of kinds) { const g = takeGarment(st, rooms, k, c); if (g) { c.clothes = k; c.garment = g; c.clothesDays = Ld().lifeOf(Dy().parse(g).tier); c.dirt = 0; break; } }
+      for (const k of kinds) { const g = takeGarment(st, rooms, k, c); if (g) { c.clothes = k; c.garment = g; c.clothesDays = Ld().lifeOf(Dy().parse(g).tier, st); c.dirt = 0; break; } }
     }
     if (c.shoes) { c.shoesDays = (c.shoesDays || 0) - 1; if (c.shoesDays <= 0) c.shoes = false; }
-    if (!c.shoes && takeOne(st, rooms, 'shoes', c)) { c.shoes = true; c.shoesDays = SHOES_DAYS; }
-    if (c.clothes) { const cell = c.job != null ? st.floors[0].cells[c.job] : null, jb = cell && C().JOBS[cell.kind]; c.dirt = Math.min(100, (c.dirt || 0) + (jb && jb.outdoor ? DIRT_DAY_OUTDOORS : DIRT_DAY)); } // (the worn garment gets dirtier; the laundry washes it)
+    if (!c.shoes && takeOne(st, rooms, 'shoes', c)) { c.shoes = true; c.shoesDays = tn(st, 'clothes.shoesDays'); }
+    if (c.clothes) { const cell = c.job != null ? st.floors[0].cells[c.job] : null, jb = cell && C().JOBS[cell.kind]; c.dirt = Math.min(100, (c.dirt || 0) + (jb && jb.outdoor ? tn(st, 'clothes.dirtOutdoors') : tn(st, 'clothes.dirtDay'))); } // (the worn garment gets dirtier; the laundry washes it)
     c.unshod = !c.shoes && !grace(st); c.unclothed = !fits(c.clothes, req) && !grace(st);
   }
   // every game hour: at 06:00 all residents take care of their clothes
   function hourly(st, rooms, h) { if (h !== DAILY_HOUR) return; for (const c of st.citizens) morning(st, rooms, c); }
-  const stain = (c) => (c.clothes ? ((c.dirt || 0) >= DIRTY_AT ? 2 : (c.dirt || 0) >= STAIN_AT ? 1 : 0) : 0); // brown stains on the picture
-  const illness = (c) => (c.unclothed ? ILL_UNCLOTHED : 0) + (c.unshod ? ILL_UNSHOD : 0) + ((c.dirt || 0) >= DIRTY_AT && c.clothes ? ILL_DIRTY : 0);
+  const stain = (c, st) => (c.clothes ? ((c.dirt || 0) >= tn(st, 'clothes.dirtyAt') ? 2 : (c.dirt || 0) >= tn(st, 'clothes.stainAt') ? 1 : 0) : 0); // brown stains on the picture
+  const illness = (c, st) => (c.unclothed ? tn(st, 'clothes.illUnclothedPct') / 100 : 0) + (c.unshod ? tn(st, 'clothes.illUnshodPct') / 100 : 0) + ((c.dirt || 0) >= tn(st, 'clothes.dirtyAt') && c.clothes ? tn(st, 'clothes.illDirtyPct') / 100 : 0);
   function text(st, c) {
     const out = [], req = required(st, c);
     const g = Dy().parse(c.garment), d = g && g.tier > 1 ? Dy().detail(c) : null;
     out.push(c.clothes ? 'Wears ' + (g ? Dy().garmentName(g).toLowerCase() : c.clothes + ' clothes') + (d ? ' with ' + (g.tier === 3 ? ['dotted', 'striped', 'diamond'][d.pattern] + ' embroidery' : ['a hem border', 'a belt', 'buttons and a collar'][d.style]) : '') + ' (' + Math.max(0, Math.round(c.clothesDays)) + ' days left).' : 'Wears no clothes of his own.');
     if (c.unclothed) out.push('Has no clothes that fit the weather (' + (req === 'either' ? 'wool or linen' : req) + '): falls ill more easily.');
-    if (c.clothes) out.push(stain(c) === 2 ? 'The clothes are very dirty (brown stains): a laundry would help; dirty clothes make him fall ill more easily.' : stain(c) === 1 ? 'The clothes have brown stains.' : 'The clothes are clean.');
+    if (c.clothes) out.push(stain(c, st) === 2 ? 'The clothes are very dirty (brown stains): a laundry would help; dirty clothes make him fall ill more easily.' : stain(c, st) === 1 ? 'The clothes have brown stains.' : 'The clothes are clean.');
     out.push(c.shoes ? 'Wears shoes (' + Math.max(0, Math.round(c.shoesDays)) + ' days left).' : c.unshod ? 'Has no shoes: falls ill a little more easily.' : 'Has no shoes yet.');
     return out;
   }
-  const api = { CLOTHES_DAYS, SHOES_DAYS, GRACE_HOURS, ILL_UNCLOTHED, ILL_UNSHOD, GARMENT, required, fits, morning, hourly, look: (c) => Object.assign(Dy().look(c), { stain: stain(c) }), stain, ILL_DIRTY, DIRT_DAY, DIRT_DAY_OUTDOORS, DIRTY_AT, STAIN_AT, takeGarment, illness, text };
+  const api = { CLOTHES_DAYS, SHOES_DAYS, GRACE_HOURS, ILL_UNCLOTHED, ILL_UNSHOD, GARMENT, required, fits, morning, hourly, look: (c, st) => Object.assign(Dy().look(c), { stain: stain(c, st) }), stain, ILL_DIRTY, DIRT_DAY, DIRT_DAY_OUTDOORS, DIRTY_AT, STAIN_AT, takeGarment, illness, text };
   if (typeof module !== 'undefined') module.exports = api; else root.Clothing = api;
 })(typeof window !== 'undefined' ? window : globalThis);

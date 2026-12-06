@@ -32,6 +32,7 @@
   // HUNGER (first step): an adult loses 5 of 100 "fed" for every hour awake (population.js). Below HUNGRY_AT he walks to a tavern that is
   // OPEN (its innkeeper is on shift) and buys a meal from his own purse; the money goes to the colony. At 0 he is too hungry to work.
   const MEAL_PRICE = 4, HUNGRY_AT = 40;
+  const mealPrice = (st) => (typeof module !== 'undefined' ? require('./tuning.js') : root.Tuning).get(st, 'economy.mealPrice'); // (creative mode can change it)
   const fedOf = (c) => c.fed == null ? 80 : c.fed;
   const HOUSE_MAX = 8;               // a house has at most this many residents (and never more than it has beds)
   const SPEED = 2.5;                 // tiles per second
@@ -211,7 +212,7 @@
   function mealSpot(st, rooms, m, c, hour) {
     c.mealFrom = null; c.mealPay = false;
     if (c.child || c.guest || c.phase === 'leaving' || asleepTime(hour) || fedOf(c) >= HUNGRY_AT) return null;
-    const w = st.w, from = Math.round(c.y) * w + Math.round(c.x), poor = (c.money || 0) < MEAL_PRICE || c.bed == null;
+    const w = st.w, from = Math.round(c.y) * w + Math.round(c.x), poor = (c.money || 0) < mealPrice(st) || c.bed == null;
     const myHouse = c.bed != null && m.roomAt.has(c.bed) ? m.building[m.roomAt.get(c.bed)] : null;
     const meals = (k) => K.meals(st, k) > 0 && beside(st, rooms, m, c, k) != null;
     const find = (wanted, pay) => {
@@ -221,9 +222,9 @@
     };
     let spot = find('home', false);
     if (spot == null && poor) spot = find('hall', false);
-    if (spot == null && (c.money || 0) >= MEAL_PRICE) spot = find('public', true);
+    if (spot == null && (c.money || 0) >= mealPrice(st)) spot = find('public', true);
     if (spot != null) return spot;
-    if ((c.money || 0) < MEAL_PRICE) return null;
+    if ((c.money || 0) < mealPrice(st)) return null;
     const fl = st.floors[0], j = JOBS.tavernbar; if (hour < j.from || hour >= j.to) return null;
     const staffed = new Set(st.citizens.filter((q) => q.job != null && !q.child).map((q) => q.job));
     let best = null, bestD = Infinity;
@@ -240,7 +241,7 @@
   function eatMeal(st, c) {
     c.goal = null; c.path = [];
     let food = 'meals'; if (c.mealFrom != null) { food = K.takeMeal(st, c.mealFrom); if (!food) { c.wait = 2; return; } } // (somebody else was quicker)
-    const gain = K.nutrition(food) * K.POINT_FED, price = Math.max(1, Math.round(MEAL_PRICE * gain / 100)); // (what he pays follows what it fills: a plain meal MEAL_PRICE)
+    const gain = K.nutrition(food) * K.POINT_FED, price = Math.max(1, Math.round(mealPrice(st) * gain / 100)); // (what he pays follows what it fills: a plain meal MEAL_PRICE)
     if (c.mealFrom == null || c.mealPay) { c.money -= price; st.colony.money += price; st.colony.meals = (st.colony.meals || 0) + 1; }
     c.fed = Math.min(100, fedOf(c) + gain); (typeof module !== 'undefined' ? require('./healing.js') : root.Healing).eatCheck(st, c, food, c.mealFrom, null); // (a small chance that it was spoiled: food poisoning) c.state = 'eating'; c.wait = 2;
   }

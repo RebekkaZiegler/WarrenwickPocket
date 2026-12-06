@@ -441,7 +441,7 @@
     if (r.state === 'camping') { drawLying('villager', { look: r.look, frame: 0 }, px, py, size); zzz(); return; }
     ctx.fillStyle = 'rgba(30,20,10,0.3)'; ctx.beginPath(); ctx.ellipse(px + cs * 0.5, py + cs * 0.93, cs * 0.28 * size, cs * 0.09 * size, 0, 0, 7); ctx.fill();
     ctx.save(); ctx.translate(px + cs * 0.5, py + cs); ctx.scale(size, size); ctx.translate(-(px + cs * 0.5), -(py + cs)); // a child is smaller
-    Art.draw(ctx, 'villager', px, py, cs, Object.assign({ look: r.look, frame: r.path.length ? Math.floor(clock * 6 + r.id) % 2 : 0 }, Clothing.look(r)));
+    Art.draw(ctx, 'villager', px, py, cs, Object.assign({ look: r.look, frame: r.path.length ? Math.floor(clock * 6 + r.id) % 2 : 0 }, Clothing.look(r, st)));
     ctx.restore();
   }
   // who lives here, who visits and what they are doing
@@ -717,7 +717,13 @@
     }
     if (picked.bag) {
       const inv = Goods.list(Goods.me(st).inv);
-      return { title: 'Your bag', lines: [inv ? 'You carry: ' + inv + '.' : 'Empty. Select a tree, a mountain, sand, soil or grass and collect something.', st.creative ? 'Creative mode is on: what the builder lacks is simply added, your bag is not touched.' : 'Creative mode is off: what the builder lacks is taken from your bag.'], buttons: [{ label: 'Creative: ' + (st.creative ? 'on - switch off' : 'off - switch on'), act: 'creative' }] };
+      return { title: 'Your bag', lines: [inv ? 'You carry: ' + inv + '.' : 'Empty. Select a tree, a mountain, sand, soil or grass and collect something.', st.creative ? 'Creative mode is on: what the builder lacks is simply added, your bag is not touched.' : 'Creative mode is off: what the builder lacks is taken from your bag.'], buttons: [{ label: 'Creative: ' + (st.creative ? 'on - switch off' : 'off - switch on'), act: 'creative' }].concat(st.creative ? [{ label: 'Tuning: change the numbers' + (Tuning.changed(st) ? ' (' + Tuning.changed(st) + ' changed)' : ''), act: 'tuning', arg: '' }] : []) };
+    }
+    if (picked.tuning != null) { // CREATIVE TUNING: every placeholder number of the newer systems (tuning.js), saved with the game
+      const g = picked.tuning;
+      if (!g) return { title: 'Creative tuning', lines: ['Every placeholder number of the newer systems can be changed here; The rules taken over from Warrenwick (hunger, weather, food spoilage) are not in the list. Changed values are saved with the game. Pick a group.'], buttons: Tuning.GROUPS.map((n) => ({ label: n + (Tuning.changed(st, n) ? ' (' + Tuning.changed(st, n) + ' changed)' : ''), act: 'tuning', arg: n })).concat([{ label: 'Reset everything', act: 'tuningreset', arg: '', off: !Tuning.changed(st) }, { label: 'Back to the bag', act: 'tuningbag' }]) };
+      const ps = Tuning.inGroup(g);
+      return { title: 'Tuning: ' + g, lines: ps.map((p) => p.label + ': ' + Tuning.get(st, p.k) + (Tuning.get(st, p.k) !== p.def ? ' (default ' + p.def + ')' : '') + '  [' + p.min + ' to ' + p.max + ', step ' + p.step + ']'), buttons: ps.flatMap((p) => [{ label: '- ' + p.label, act: 'tunestep', arg: { k: p.k, d: -1 } }, { label: '+ ' + p.label, act: 'tunestep', arg: { k: p.k, d: 1 } }]).concat([{ label: 'Reset this group', act: 'tuningreset', arg: g, off: !Tuning.changed(st, g) }, { label: 'All groups', act: 'tuning', arg: '' }]) };
     }
     if (picked.builder) {
       const w = st.work, jobs = Builder.pending(st).length, inv = Goods.list(st.builder.inv || {});
@@ -847,6 +853,10 @@
     else if (act === 'billpause' && picked && picked.tile != null) Goods.pauseBill(st, picked.tile, arg);
     else if (act === 'billdel' && picked && picked.tile != null) Goods.removeBill(st, picked.tile, arg);
     else if (act === 'billclear' && picked && picked.tile != null) { Goods.clearBills(st, picked.tile); showHint('Back to automatic: the worker makes whatever he can.'); }
+    else if (act === 'tuning') { if (st.creative) picked = { tuning: arg || '' }; else showHint('Tuning needs creative mode.'); }
+    else if (act === 'tunestep' && st.creative) { Tuning.step(st, arg.k, arg.d); }
+    else if (act === 'tuningreset' && st.creative) { const n = Tuning.reset(st, arg || null); showHint(n ? n + ' numbers back to their defaults.' : 'Nothing was changed.'); }
+    else if (act === 'tuningbag') picked = { bag: true };
     else if (act === 'creative') { st.creative = !st.creative; showHint('Creative mode ' + (st.creative ? 'on: what the builder lacks is simply added.' : 'off: what the builder lacks is taken from your bag.')); }
     cardText = ''; refresh();
   }
