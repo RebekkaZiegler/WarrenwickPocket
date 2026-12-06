@@ -18,6 +18,8 @@
   Cr.NAMES.forEach((n, i) => { const g = Cr.goodOf(i); if (g === 'grain' || g === 'flax') return; NAMES[g] = n; SOURCE[g] = 'Grown on a Farm (choose the crop on the farm card; only what grows naturally in the biome).'; });
   NAMES.bread = 'Bread'; SOURCE.bread = 'Bake it at a Baker block (3 grain -> 5 bread; needs fuel: coal, or logs and planks). Automatic only from the grain above 24; an order bakes whatever you ask. Cooked food: keeps 15 days.';
   NAMES.flatbread = 'Flatbread'; SOURCE.flatbread = 'Bake it at a Baker block (2 durum -> 2 flatbread; needs fuel). Cooked food: keeps 15 days.';
+  Object.assign(NAMES, { wool: 'Wool', milk: 'Milk', egg: 'Egg', meat: 'Meat', leather: 'Leather' });
+  Object.assign(SOURCE, { wool: 'A shepherd gets it from sheep and llamas (every 24 hours per adult). No use yet.', milk: 'A cowhand gets it from cows, goats, reindeer and camels (every 12 hours per adult).', egg: 'A chicken herder gets it from chickens, cassowaries and penguins (every 8 hours per adult).', meat: 'A herder butchers the surplus of his herd (needs an axe in a store). All meat is one kind. Raw: the cook makes meals of it.', leather: 'Every butchered animal gives 1 leather. No use yet.' });
   NAMES.golden_bread = 'Golden bread'; SOURCE.golden_bread = 'Bake it at a Baker block of level 5 (8 durum + 1 gold -> 4 golden bread; needs fuel).';
   NAMES.vinegar = 'Vinegar'; SOURCE.vinegar = 'The cook makes it from fruit above 12 fresh ones (1 fruit = 10 vinegar, up to 30): it keeps for ever.';
   for (const g of Cr.VEGETABLES.concat(Cr.FRUIT_CROPS)) { const n = NAMES[g] || g; NAMES['pickled_' + g] = 'Pickled ' + n.toLowerCase(); NAMES['dried_' + g] = 'Dried ' + n.toLowerCase();
@@ -189,7 +191,7 @@
   function billsOf(st, tile) { return ((st.bills = st.bills || {})[tile]) || []; }
   // BUILDING LEVELS (Warrenwick: hut level 1..5, recipes are never taught, they are blocked behind the level only): a leveled block starts at 1; the player upgrades it for materials from the bag
   // (placeholder costs: Warrenwick pays with the blueprint's materials). Only the Baker has levelled recipes so far; the others stay at their one level.
-  const MAX_LEVEL = 5, LEVELED = { baker: true };
+  const MAX_LEVEL = 5, LEVELED = { baker: true, shepherd: true, cowboy: true, chickenherder: true, swineherder: true }; // (herders: 2 adults per level)
   const levelOf = (st, tile) => (st.levels && st.levels[tile]) || 1;
   const upgradeCost = (level) => ({ wood: 3 * level, stone: 2 * level });
   const usable = (st, tile, q) => (q.level || 1) <= levelOf(st, tile);
@@ -311,7 +313,7 @@
   const SHELF_DAYS = { grain: 60, meals: 15, cured: 540, smoked: 540, flour: 540 }, DAMP_FACTOR = 2, DAMP_RADIUS = 3, SPOIL_HOUR = 6;
   for (let i = 0; i < Cr.NAMES.length; i++) if (Cr.isCrop(Cr.goodOf(i))) SHELF_DAYS[Cr.goodOf(i)] = 60; // (every raw crop keeps 60 days like grain)
   for (const g of Cr.VEGETABLES.concat(Cr.FRUIT_CROPS)) { SHELF_DAYS['pickled_' + g] = 540; SHELF_DAYS['dried_' + g] = 540; } // (vinegar keeps for ever: no entry)
-  SHELF_DAYS.bread = 15; SHELF_DAYS.flatbread = 15; SHELF_DAYS.golden_bread = 15; // (baked: cooked food)
+  SHELF_DAYS.meat = 60; SHELF_DAYS.egg = 60; SHELF_DAYS.milk = 60; SHELF_DAYS.bread = 15; SHELF_DAYS.flatbread = 15; SHELF_DAYS.golden_bread = 15; // (baked: cooked food)
   const SHELF = {}, ROT = {}; for (const g of Object.keys(SHELF_DAYS)) { SHELF[g] = SHELF_DAYS[g] * 24; ROT[g] = 1 / SHELF_DAYS[g]; } // ROT: the part that goes bad per DAY
   function damp(st, i) {
     const x0 = i % st.w, y0 = Math.floor(i / st.w);
@@ -430,6 +432,6 @@
     }
   }
 
-  const api = { SHELF, SHELF_DAYS, RICH, billsOf, addBill, clearBills, removeBill, pauseBill, billText, MAX_BILLS, spoil, damp, cure, smoke, flour, MAX_LEVEL, levelOf, upgradeCost, upgrade, recipesAt, vinegar, pickle, dry, preserve, WHEAT_RESERVE, ROT, RESERVE_FRESH, SPOIL_HOUR, MINERALS, FUEL, TOOLS, bestTool, wear, worn, fetch, putAll, takeAll, isStore, work, workshop, lumberjack, mine, hourly, RATE, LUMBER_RANGE, SAPLING_HOURS, stockNeeds, giveChest, WANT_MEALS, WANT_GRAIN, NAMES, SOURCE, name, list, me, have, add, take, harvestInfo, harvest, STATIONS, canCraft, craft, needs, give };
+  const api = { SHELF, SHELF_DAYS, RICH, billsOf, addBill, clearBills, removeBill, pauseBill, billText, MAX_BILLS, spoil, damp, cure, smoke, flour, MAX_LEVEL, LEVELED, levelOf, upgradeCost, upgrade, recipesAt, vinegar, pickle, dry, preserve, WHEAT_RESERVE, ROT, RESERVE_FRESH, SPOIL_HOUR, MINERALS, FUEL, TOOLS, bestTool, wear, worn, fetch, putAll, takeAll, isStore, work, workshop, lumberjack, mine, hourly, RATE, LUMBER_RANGE, SAPLING_HOURS, stockNeeds, giveChest, WANT_MEALS, WANT_GRAIN, NAMES, SOURCE, name, list, me, have, add, take, harvestInfo, harvest, STATIONS, canCraft, craft, needs, give };
   if (typeof module !== 'undefined') module.exports = api; else root.Goods = api;
 })(typeof window !== 'undefined' ? window : globalThis);

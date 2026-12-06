@@ -27,7 +27,7 @@
   const GOODS = NAMES.map((n, i) => goodOf(i));
   const indexOf = (good) => GOODS.indexOf(good);
   const isCrop = (good) => indexOf(good) >= 0 && good !== 'flax';  // (flax is the old flax of the weaver: it does not rot)
-  const EDIBLE = ['grain'].concat(NAMES.filter((n) => VALUE[n]).map((n) => n.toLowerCase().replace(/ /g, '_')));   // what the cook turns into meals (wheat is ground and baked)
+  const EDIBLE = ['grain', 'meat'].concat(NAMES.filter((n) => VALUE[n]).map((n) => n.toLowerCase().replace(/ /g, '_')));   // what the cook turns into meals (wheat is ground and baked)
   // what the cook may preserve (spoilage.gd VEGETABLES / FRUIT_CROPS): pickled with vinegar and a bottle, or dried in the air
   const keyOf = (n) => n.toLowerCase().replace(/ /g, '_');
   const VEGETABLES = ['Carrot', 'Potato', 'Beetroot', 'Onion', 'Garlic', 'Cabbage', 'Tomato', 'Eggplant', 'Bell pepper', 'Salad', 'Chickpea'].map(keyOf);

@@ -7,7 +7,7 @@
 // nightstand wardrobe tub stool bench armchair counter sink barrel chest candle fireplace vase clock builder.
 (function (root) {
   const theme = { name: 'default', sprites: {} };
-  const IDS = ['floor', 'grass', 'wall', 'wall_low', 'window', 'window_low', 'door', 'bed', 'chair', 'table', 'stove', 'bookshelf', 'plant', 'rug', 'lamp', 'house', 'farm', 'kitchen', 'townhall', 'tavernbar', 'nightstand', 'wardrobe', 'tub', 'stool', 'bench', 'armchair', 'counter', 'sink', 'barrel', 'chest', 'candle', 'fireplace', 'vase', 'clock', 'builder', 'sawmill', 'glassblower', 'smeltery', 'weaver', 'lumberjack', 'miner', 'blacksmith', 'baker'];
+  const IDS = ['floor', 'grass', 'wall', 'wall_low', 'window', 'window_low', 'door', 'bed', 'chair', 'table', 'stove', 'bookshelf', 'plant', 'rug', 'lamp', 'house', 'farm', 'kitchen', 'townhall', 'tavernbar', 'nightstand', 'wardrobe', 'tub', 'stool', 'bench', 'armchair', 'counter', 'sink', 'barrel', 'chest', 'candle', 'fireplace', 'vase', 'clock', 'builder', 'sawmill', 'glassblower', 'smeltery', 'weaver', 'lumberjack', 'miner', 'blacksmith', 'baker', 'shepherd', 'cowboy', 'chickenherder', 'swineherder'];
   const TILE = 16;           // pixels of the default art per tile
   const WALL_PX = 14;        // a tall wall is this many pixels higher than its tile
   const LOW_PX = 4;          // the low (cutaway) wall
@@ -362,6 +362,11 @@
       r(4, 11, 8, 8, '#241410'); r(5, 13, 6, 6, '#ff6a1a'); r(6, 14, 4, 4, '#ffb040'); r(7, 15, 2, 2, '#fff0a0'); r(0, 22, 16, 3, STONE.l); r(0, 22, 16, 1, STONE.h);
       r(1, 21, 5, 2, '#aeb6c2'); r(1, 21, 5, 1, '#e8ecf2'); r(8, 21, 5, 2, '#9aa2b0'); r(8, 21, 5, 1, '#d4dae4');
     }), OL),
+    // the herders: a little fenced pen on grass with the animal of the hut
+    shepherd: () => outline(mk(16, 18, (r) => { pen(r); r(4, 7, 8, 5, '#f0f0ea'); r(5, 6, 6, 2, '#ffffff'); r(3, 8, 2, 3, '#f0f0ea'); r(11, 8, 2, 3, '#f0f0ea'); r(11, 5, 3, 3, '#3a3030'); r(5, 12, 1, 2, '#3a3030'); r(10, 12, 1, 2, '#3a3030'); }), OL),
+    cowboy: () => outline(mk(16, 18, (r) => { pen(r); r(3, 7, 9, 5, '#f4f0e8'); r(5, 8, 3, 2, '#3a2a22'); r(9, 9, 2, 2, '#3a2a22'); r(11, 5, 3, 4, '#f4f0e8'); r(13, 5, 1, 1, '#e8c8c0'); r(11, 4, 1, 1, '#d8d0b0'); r(13, 4, 1, 1, '#d8d0b0'); r(4, 12, 1, 2, '#3a2a22'); r(10, 12, 1, 2, '#3a2a22'); }), OL),
+    chickenherder: () => outline(mk(16, 18, (r) => { pen(r); r(5, 8, 6, 4, '#f6f2e8'); r(9, 5, 3, 4, '#f6f2e8'); r(10, 4, 2, 1, '#d82a1a'); r(12, 6, 2, 1, '#e8a020'); r(4, 9, 2, 2, '#e0dccc'); r(6, 12, 1, 2, '#e8a020'); r(9, 12, 1, 2, '#e8a020'); r(1, 13, 3, 2, '#f6f2e8'); }), OL),
+    swineherder: () => outline(mk(16, 18, (r) => { pen(r); r(3, 8, 9, 5, '#e8a8a0'); r(11, 7, 3, 4, '#e8a8a0'); r(13, 9, 2, 2, '#d88880'); r(11, 6, 1, 1, '#d88880'); r(12, 8, 1, 1, '#3a2a22'); r(4, 13, 2, 2, '#e8a8a0'); r(9, 13, 2, 2, '#e8a8a0'); r(2, 9, 1, 2, '#d88880'); }), OL),
     baker: () => outline(mk(16, 22, (r) => { // a brick oven with a glowing mouth, a peel and loaves on top
       r(1, 8, 14, 13, '#9a6a52'); r(1, 8, 14, 2, '#b88268'); for (let y = 11; y < 21; y += 3) r(1, y, 14, 1, '#7a4e3a'); r(3, 4, 10, 5, '#b88268'); r(3, 4, 10, 1, '#d4a088'); r(6, 1, 4, 4, '#7a4e3a');
       r(4, 12, 8, 7, '#2a1a14'); r(5, 14, 6, 5, '#e8742a'); r(6, 15, 4, 3, '#f2c84a'); r(2, 20, 12, 1, '#5a3a2a');
@@ -440,8 +445,14 @@
     MORE.g_bread = () => outline(mk(16, 16, (r) => { r(2, 6, 12, 7, '#c88a3a'); r(3, 5, 10, 2, '#d9a050'); r(2, 12, 12, 1, '#8a5a22'); r(5, 7, 1, 3, '#a8692a'); r(8, 7, 1, 3, '#a8692a'); r(11, 7, 1, 3, '#a8692a'); }), OL);
     MORE.g_golden_bread = () => outline(mk(16, 16, (r) => { r(2, 6, 12, 7, '#e0b030'); r(3, 5, 10, 2, '#f6d860'); r(2, 12, 12, 1, '#a07818'); r(5, 7, 1, 3, '#c09020'); r(8, 7, 1, 3, '#c09020'); r(11, 7, 1, 3, '#c09020'); r(4, 6, 2, 1, '#fff6b0'); }), OL);
     MORE.g_flatbread = () => outline(mk(16, 16, (r) => { r(2, 8, 12, 4, '#e0b868'); r(3, 7, 10, 1, '#e8c680'); r(4, 9, 2, 1, '#b8863c'); r(9, 10, 2, 1, '#b8863c'); }), OL);
+    MORE.g_wool = () => outline(mk(16, 16, (r) => { r(3, 5, 10, 8, '#f4f0e6'); r(4, 4, 8, 2, '#ffffff'); r(2, 7, 2, 4, '#e8e4d8'); r(12, 7, 2, 4, '#e8e4d8'); r(5, 8, 2, 2, '#d8d4c6'); r(9, 9, 2, 2, '#d8d4c6'); }), OL);
+    MORE.g_milk = () => outline(mk(16, 16, (r) => { r(5, 2, 6, 3, '#a8a8b0'); r(4, 5, 8, 9, '#f6f6f6'); r(4, 5, 8, 1, '#ffffff'); r(5, 8, 6, 3, '#4a78c8'); r(11, 6, 1, 7, '#d8d8de'); }), OL);
+    MORE.g_egg = () => outline(mk(16, 16, (r) => { r(5, 4, 6, 9, '#f2e4c4'); r(6, 3, 4, 1, '#f2e4c4'); r(6, 13, 4, 1, '#d8c498'); r(6, 5, 2, 2, '#fff8e4'); r(9, 9, 2, 3, '#d8c498'); }), OL);
+    MORE.g_meat = () => outline(mk(16, 16, (r) => { r(3, 4, 10, 8, '#b84a4a'); r(4, 3, 8, 1, '#c85a5a'); r(5, 6, 6, 4, '#e07878'); r(10, 7, 3, 3, '#f4e8d8'); r(11, 8, 1, 1, '#d8c8b0'); }), OL);
+    MORE.g_leather = () => outline(mk(16, 16, (r) => { r(3, 4, 10, 9, '#9a6a3a'); r(2, 6, 2, 3, '#9a6a3a'); r(12, 6, 2, 3, '#9a6a3a'); r(4, 5, 8, 2, '#b88450'); r(5, 9, 6, 2, '#7a5028'); r(7, 7, 1, 1, '#e8d8a0'); }), OL);
     MORE.g_vinegar = () => outline(mk(16, 16, (r) => { r(6, 2, 4, 3, '#8a5a2a'); r(7, 5, 2, 2, '#c8d8e0'); r(4, 7, 8, 7, '#c8d8e0'); r(5, 9, 6, 4, '#d8b84a'); r(5, 8, 6, 1, '#e8d878'); }), OL);
   })();
+  function pen(r) { r(0, 12, 16, 6, '#5a8a36'); r(0, 12, 16, 1, '#78b04a'); r(0, 4, 1, 12, WOOD.m); r(15, 4, 1, 12, WOOD.m); r(0, 6, 16, 1, WOOD.l); r(0, 11, 16, 1, WOOD.l); r(0, 4, 16, 1, WOOD.m); }
   const ANIMATED = { candle: 6, fireplace: 6, clock: 1.2 }; // frames per second of the two-frame pictures
 
   // residents: four looks (hair, shirt, trousers or skirt); frame 1 = the other step. "sleeper" lies in the bed (head on the pillow)

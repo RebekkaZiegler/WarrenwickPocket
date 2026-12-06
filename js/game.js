@@ -14,7 +14,7 @@
     ['Storage', [['bookshelf', 'Books'], ['chest', 'Chest']]],
     ['Light', [['lamp', 'Lamp'], ['candle', 'Candle'], ['fireplace', 'Fireplace']]],
     ['Decor', [['plant', 'Plant'], ['rug', 'Rug'], ['vase', 'Flowers'], ['clock', 'Clock']]],
-    ['Craft', [['sawmill', 'Sawmill'], ['glassblower', 'Glass'], ['smeltery', 'Smeltery'], ['weaver', 'Weaver'], ['baker', 'Baker'], ['lumberjack', 'Logger'], ['miner', 'Miner'], ['blacksmith', 'Smith']]],
+    ['Craft', [['sawmill', 'Sawmill'], ['glassblower', 'Glass'], ['smeltery', 'Smeltery'], ['weaver', 'Weaver'], ['baker', 'Baker'], ['shepherd', 'Sheep'], ['cowboy', 'Cows'], ['chickenherder', 'Chickens'], ['swineherder', 'Pigs'], ['lumberjack', 'Logger'], ['miner', 'Miner'], ['blacksmith', 'Smith']]],
   ];
   // what every block needs (shown under the build menu while the Blocks group is open)
   const BLOCK_RULES = [
@@ -283,7 +283,7 @@
 
   // RIMWORLD-STYLE STORAGE AND WORK (Rebekka 2026-12-05): a chest shows small icons of what is in it, each with its number (the three biggest piles, "+" when there are more);
   // a work block with somebody working at it shows a progress bar (the hour of work: it fills until the next batch is made) and the icon of what it makes.
-  const MAKES = { farm: 'grain', kitchen: 'meals', lumberjack: 'log', miner: 'stone' };
+  const MAKES = { farm: 'grain', kitchen: 'meals', lumberjack: 'log', miner: 'stone', shepherd: 'wool', cowboy: 'milk', chickenherder: 'egg', swineherder: 'meat' };
   const makesOf = (kind) => MAKES[kind] || (Goods.STATIONS[kind] && Object.keys(Goods.STATIONS[kind].recipes[0].to)[0]) || null;
   function goodIcon(g, px, py, size) {
     const pic = Art.sprite('g_' + g, { t: 0 }); if (!pic) return;
@@ -778,8 +778,9 @@
     const station = c && !p ? null : c && Goods.STATIONS[c.kind];
     if (station && c.kind === 'blacksmith') lines.push('Tools worn out so far: ' + (st.broken || 0) + '. Every use wears a tool (a tree felled, an hour of mining); a better tool lasts longer and works faster.');
     const recs = station ? Goods.recipesAt(st, c.kind, i) : [];
-    if (station && p && c.kind === 'baker') { const lv = Goods.levelOf(st, i), later = station.recipes.filter((q) => (q.level || 1) === lv + 1), cost = Goods.upgradeCost(lv);
-      lines.push('Level ' + lv + ' of ' + Goods.MAX_LEVEL + (lv < Goods.MAX_LEVEL ? '. Level ' + (lv + 1) + ' costs ' + Goods.list(cost) + (later.length ? ' and unlocks ' + later.map((q) => Goods.name(Object.keys(q.to)[0]).toLowerCase()).join(', ') : ' (no new recipe yet: they come with the goods they need: sugar, eggs, milk, honey)') + '.' : '.'));
+    if (c && p && Herding.HUTS[c.kind]) lines.push(...Herding.info(st, rooms, i));
+    if (c && p && Goods.LEVELED[c.kind]) { const lv = Goods.levelOf(st, i), later = station ? station.recipes.filter((q) => (q.level || 1) === lv + 1) : [], cost = Goods.upgradeCost(lv);
+      lines.push('Level ' + lv + ' of ' + Goods.MAX_LEVEL + (lv < Goods.MAX_LEVEL ? '. Level ' + (lv + 1) + ' costs ' + Goods.list(cost) + (later.length ? ' and unlocks ' + later.map((q) => Goods.name(Object.keys(q.to)[0]).toLowerCase()).join(', ') : Herding.HUTS[c.kind] ? ' and lets him keep ' + Herding.PER_LEVEL + ' more adults' : ' (no new recipe yet: they come with the goods they need: sugar, honey, cocoa)') + '.' : '.'));
       if (lv < Goods.MAX_LEVEL) buttons.push({ label: 'Upgrade to level ' + (lv + 1), act: 'upgrade', off: !st.creative && Object.entries(cost).some(([g, n]) => Goods.have(st, g) < n) }); }
     if (station) for (const r of recs) {
       const n = Goods.canCraft(st, c.kind, r.id);

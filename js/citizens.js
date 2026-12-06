@@ -23,6 +23,7 @@
     // the raw materials chain: lumberjack (fells trees, plants a sapling on each stump) and miner work in the open; the crafting blocks need a closed room
     lumberjack: { name: 'lumberjack', from: 7, to: 17, outdoor: true }, miner: { name: 'miner', from: 7, to: 17, outdoor: true },
     sawmill: { name: 'carpenter', from: 7, to: 17 }, glassblower: { name: 'glassblower', from: 7, to: 17 }, smeltery: { name: 'smelter', from: 7, to: 17 }, weaver: { name: 'weaver', from: 7, to: 17 }, blacksmith: { name: 'toolsmith', from: 7, to: 17 }, baker: { name: 'baker', from: 7, to: 17, needs: 'stove' },
+    shepherd: { name: 'shepherd', from: 7, to: 17, outdoor: true }, cowboy: { name: 'cowhand', from: 7, to: 17, outdoor: true }, chickenherder: { name: 'chicken herder', from: 7, to: 17, outdoor: true }, swineherder: { name: 'swineherd', from: 7, to: 17, outdoor: true }, // (the herders: a pen in the open)
   };
   const blockLists = new WeakMap(); // rooms -> the work blocks that count (found once per set of rooms)
   const WAGE = 2;                    // money per hour of work (only while he is "working" at his block: whoever is not at work earns nothing)
