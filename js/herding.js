@@ -22,6 +22,7 @@
   ];
   const PRODUCT = { sheep: ['wool', 24], llama: ['wool', 24], cow: ['milk', 12], goat: ['milk', 12], reindeer: ['milk', 12], camel: ['milk', 12], chicken: ['egg', 8], cassowary: ['egg', 8], penguin: ['egg', 8] };
   const MEAT = { sheep: 2, cow: 4, pig: 3, chicken: 1, goat: 2, reindeer: 3, camel: 4, capybara: 2, cassowary: 2, deer: 3, boar: 3, bighorn: 2, penguin: 1, llama: 3 };
+  const tn = (st, k) => (typeof module !== 'undefined' ? require('./tuning.js') : root.Tuning).get(st, k); // (creative mode can change the numbers: tuning.js)
   const PER_LEVEL = 2, START_ANIMALS = 2, BUTCHER_MIN = 3, BABY_HOURS = 40, BREED_COOLDOWN_H = 10, ACTIONS_PER_HOUR = 6;
   const NAMES = { shepherd: 'Shepherd', cowboy: 'Cowhand', chickenherder: 'Chicken herder', swineherder: 'Swineherd' };
   const JOBNAME = { shepherd: 'shepherd', cowboy: 'cowhand', chickenherder: 'chicken herder', swineherder: 'swineherd' };
@@ -30,7 +31,7 @@
   const herdOf = (st, tile) => { st.herds = st.herds || {}; return st.herds[tile] || (st.herds[tile] = { animals: [], rid: 0, tamed: 0, born: 0, butchered: 0, collected: 0 }); };
   const kindAt = (st, tile) => { const c = st.floors[0].cells[tile]; return c && c.t === 'item' && HUTS[c.kind] ? c.kind : null; };
   const levelOf = (st, tile) => G().levelOf(st, tile);
-  const maxAnimals = (st, tile) => levelOf(st, tile) * PER_LEVEL;
+  const maxAnimals = (st, tile) => levelOf(st, tile) * tn(st, 'herding.perLevel');
   const penCap = (st, tile) => maxAnimals(st, tile) * 2 + 2;
   const adultsOf = (h) => h.animals.filter((r) => r.age >= 0);
   const rnd = (st) => { st.herdSeed = (Math.imul(st.herdSeed || 12345, 1103515245) + 12345) >>> 0; return (st.herdSeed >>> 8) / 16777216; };
@@ -88,7 +89,7 @@
       const ready = adults.filter((r) => r.cool <= 0);
       if (ready.length >= 2) {
         const food = Kk.nearest(st, rooms, tile, (k) => ok(k) && (Kk.contents(st, k)[breedFood(sp)] || 0) > 0);
-        if (food != null) { Kk.remove(st, food, breedFood(sp), 1); ready[0].cool = ready[1].cool = BREED_COOLDOWN_H; h.animals.push(newRec(h, -BABY_HOURS)); h.born++; return 'breed'; }
+        if (food != null) { Kk.remove(st, food, breedFood(sp), 1); ready[0].cool = ready[1].cool = tn(st, 'herding.breedCooldown'); h.animals.push(newRec(h, -BABY_HOURS)); h.born++; return 'breed'; }
       }
     }
     return '';
@@ -96,7 +97,7 @@
   // one hour of work of the herder standing at the block
   function work(st, rooms, tile) {
     const kind = kindAt(st, tile); if (!kind) return 0;
-    let n = 0; for (let i = 0; i < ACTIONS_PER_HOUR; i++) { if (!act(st, rooms, tile, kind)) break; n++; }
+    let n = 0; for (let i = 0; i < tn(st, 'herding.actions'); i++) { if (!act(st, rooms, tile, kind)) break; n++; }
     return n;
   }
   // the lines for the card of a herder block

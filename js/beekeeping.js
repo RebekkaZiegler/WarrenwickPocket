@@ -54,13 +54,13 @@
   function work(st, rooms, tile) {
     if (!kindAt(st, tile)) return 0;
     const a = apiary(st, tile), ok = store(st, rooms), Kk = K(); let n = 0;
-    for (let i = 0; i < a.hives.length && n < ACTIONS_PER_HOUR; i++) {
+    for (let i = 0; i < a.hives.length && n < tn(st, 'bees.actions'); i++) {
       if (a.hives[i] < tn(st, 'bees.fillHours')) continue;
       if (a.collect === 'honey') {
         const glass = Kk.nearest(st, rooms, tile, (k) => ok(k) && (Kk.contents(st, k).glass || 0) > 0); if (glass == null) break;
-        if (Kk.deposit(st, rooms, tile, 'honey', HONEY_PER_HIVE, ok).n < HONEY_PER_HIVE) break; Kk.remove(st, glass, 'glass', 1); a.honey += HONEY_PER_HIVE;
+        const hp = tn(st, 'bees.honeyPerHive'); if (Kk.deposit(st, rooms, tile, 'honey', hp, ok).n < hp) break; Kk.remove(st, glass, 'glass', 1); a.honey += hp;
       } else if (a.collect === 'candle') { if (Kk.deposit(st, rooms, tile, 'candle', 1, ok).n < 1) break; a.candles = (a.candles || 0) + 1; }
-      else { const put = Kk.deposit(st, rooms, tile, 'honeycomb', COMB_PER_HIVE, ok).n; if (!put) break; a.comb += put; }
+      else { const put = Kk.deposit(st, rooms, tile, 'honeycomb', tn(st, 'bees.combPerHive'), ok).n; if (!put) break; a.comb += put; }
       a.hives[i] = 0; n++;
     }
     return n;

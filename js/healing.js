@@ -23,6 +23,7 @@
   };
   const LIST = Object.keys(DISEASES), medicineOf = (d) => 'medicine_' + d;
   const SICK_BASE = 0.01, SICK_HUNGER = 0.25, GRACE_HOURS = 240, GRACE_FACTOR = 0.1, SICK_MIN = 48, SICK_MAX = 96, SELF_IMMUNE = 60, CURE_IMMUNE = 120, MED_PROTECT = 1080;
+  const tnh = (st, k) => (typeof module !== 'undefined' ? require('./tuning.js') : root.Tuning).get(st, k);
   const RAW_FACTOR = 2, HONEY_ALONE = 3, TREATS_PER_HOUR = 6, STOCK = 6, DOSES_PER_HOUR = 3, DAILY_HOUR = 6;
   const store = (st, rooms) => (k) => C().chestKind(st, rooms, k).kind === 'public';
   const total = (st, rooms, g) => K().chests(st, rooms).reduce((n, k) => n + (store(st, rooms)(k) ? (K().contents(st, k)[g] || 0) : 0), 0);
@@ -90,14 +91,14 @@
   // one hour of the healer: he treats the sick that he can help (medicine first, then the raw cure items, then honey alone)
   function treat(st, rooms, tile) {
     if (kindAt(st, tile) !== 'hospital') return 0; let n = 0;
-    for (const c of adults(st).filter((q) => q.sick)) { if (n >= TREATS_PER_HOUR) break; const how = remedy(st, rooms, c.disease); if (how) { cure(st, rooms, c, how); n++; } }
+    for (const c of adults(st).filter((q) => q.sick)) { if (n >= tnh(st, 'healing.treats')) break; const how = remedy(st, rooms, c.disease); if (how) { cure(st, rooms, c, how); n++; } }
     return n;
   }
   // one hour of the alchemist: medicine of the disease of which the stores hold the fewest (up to STOCK), from one cure set + 1 honey
   const brewNeed = (d) => Object.assign(needs(d), { honey: (DISEASES[d].cure.honey || 0) + 1 });
   function brew(st, rooms, tile) {
     if (kindAt(st, tile) !== 'alchemist') return 0; let made = 0;
-    while (made < DOSES_PER_HOUR && freeRoom(st, rooms) >= 1) {
+    while (made < tnh(st, 'healing.doses') && freeRoom(st, rooms) >= 1) {
       const best = LIST.filter((d) => doses(st, rooms, d) < STOCK && hasAll(st, rooms, brewNeed(d))).sort((a, b) => doses(st, rooms, a) - doses(st, rooms, b))[0]; if (!best) break;
       takeAll(st, rooms, brewNeed(best)); K().deposit(st, rooms, tile, medicineOf(best), 1, store(st, rooms)); made++; st.brewed = (st.brewed || 0) + 1;
     }

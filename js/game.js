@@ -749,7 +749,7 @@
     const thing = c || p; let title = thing ? labelOf(thing.kind || thing.t) : capital(World.describe(st, i));
     if (c && !p) lines.push('Marked: the builder will tear it down.');
     else if (thing && !c) lines.push(f.ordered[i] ? 'Ordered: the builder will build it.' : 'Only drawn: press Build.');
-    if (thing) lines.push('Material: ' + Goods.list(Builder.MATERIALS[thing.kind || thing.t] || {}) + '.');
+    if (thing) lines.push('Material: ' + Goods.list(Builder.materialsOf(thing.kind ? { t: 'item', kind: thing.kind } : thing, st)) + '.');
     if (c && c.kind === 'bed') { const who = [st.builder, ...people()].find((o) => Citizens.bedOf(o) === i); lines.push(who ? 'Bed of ' + (who === st.builder ? 'your builder' : who.name) + '.' : 'Nobody sleeps in it yet.'); if (c && p) { const k = Citizens.bedKinds(st, rooms); if (!k.home.includes(i) && !k.inn.includes(i)) lines.push('Nobody can live here yet: the house needs a House block (and a room with a door). A house has at most ' + Citizens.HOUSE_MAX + ' residents.'); } }
     if (c && c.kind === 'house' && p) {
       const h = Citizens.houseInfo(st, rooms, i), names = (h ? h.residents : []).map((o) => o === st.builder ? 'your builder' : o.name);
@@ -797,7 +797,7 @@
     if (c && p && c.kind === 'beekeeper') { lines.push(...Beekeeping.info(st, rooms, i)); buttons.push({ label: 'Collects: ' + Beekeeping.apiary(st, i).collect + ' (change)', act: 'beecollect' }); }
     if (c && p && (c.kind === 'hospital' || c.kind === 'alchemist')) lines.push(...Healing.info(st, rooms, i));
     if (c && p && c.kind === 'planter') { lines.push(...Planting.info(st, i)); Planting.fields(st, i).forEach((q, k) => buttons.push({ label: 'Field ' + (k + 1) + ': ' + (q ? Planting.PLANT_NAMES[q] : 'empty') + ' (change)', act: 'planterfield', arg: k })); }
-    if (c && p && Goods.LEVELED[c.kind]) { const lv = Goods.levelOf(st, i), later = station ? station.recipes.filter((q) => (q.level || 1) === lv + 1) : [], cost = Goods.upgradeCost(lv);
+    if (c && p && Goods.LEVELED[c.kind]) { const lv = Goods.levelOf(st, i), later = station ? station.recipes.filter((q) => (q.level || 1) === lv + 1) : [], cost = Goods.upgradeCost(lv, st);
       lines.push('Level ' + lv + ' of ' + Goods.MAX_LEVEL + (lv < Goods.MAX_LEVEL ? '. Level ' + (lv + 1) + ' costs ' + Goods.list(cost) + (later.length ? ' and unlocks ' + later.map((q) => Goods.name(Object.keys(q.to)[0]).toLowerCase()).join(', ') : c.kind === 'planter' ? ' and adds one more field' : c.kind === 'beekeeper' ? ' and adds ' + Beekeeping.HIVES_PER_LEVEL + ' more hives' : Herding.HUTS[c.kind] ? ' and lets him keep ' + Herding.PER_LEVEL + ' more adults' : ' (no new recipe yet: they come with the goods they need: sugar, honey, cocoa)') + '.' : '.'));
       if (lv < Goods.MAX_LEVEL) buttons.push({ label: 'Upgrade to level ' + (lv + 1), act: 'upgrade', off: !st.creative && Object.entries(cost).some(([g, n]) => Goods.have(st, g) < n) }); }
     const split = Dyeing.cardSplit(recs);

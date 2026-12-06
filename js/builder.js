@@ -28,7 +28,10 @@
   };
   // GOODS: "wood" is planks. Trees give LOGS; they go to the player's bag (st.me.inv), the sawmill turns them into planks. With st.strict the builder
   // only builds what he has the materials for (the game sets it; plain logic tests build for free): they come from the player (js/goods.js).
-  const materialsOf = (c) => MATERIALS[c.t === 'item' ? c.kind : c.t] || {};
+  const materialsOf = (c, st) => { // (creative mode can scale the costs: tuning.js build.costPct)
+    const base = MATERIALS[c.t === 'item' ? c.kind : c.t] || {}, pct = st && st.tuning && st.tuning['build.costPct'] != null ? st.tuning['build.costPct'] : 100; if (pct === 100) return base;
+    const out = {}; for (const [m, n] of Object.entries(base)) { const v = pct === 0 ? 0 : Math.max(1, Math.round(n * pct / 100)); if (v) out[m] = v; } return out;
+  };
   const copy = (c) => c ? { t: c.t, kind: c.kind } : null;
 
   function newState(w, h, nfloors) {
@@ -261,7 +264,7 @@
     const p = st.floors[job.f].plan[job.i];
     if (!p) return true;
     const inv = st.builder.inv || {};
-    return Object.entries(materialsOf(p)).every(([m, n]) => (inv[m] || 0) >= n);
+    return Object.entries(materialsOf(p, st)).every(([m, n]) => (inv[m] || 0) >= n);
   }
   // what the open building jobs lack (good -> how many): costs, less what he carries and what the tearing down in the queue gives back
   function lacking(st) {
@@ -269,8 +272,8 @@
     for (const job of pending(st)) {
       if (job.chop) continue;
       const fl = st.floors[job.f], p = fl.plan[job.i], c = fl.cells[job.i];
-      if (p) for (const [m, n] of Object.entries(materialsOf(p))) need[m] = (need[m] || 0) + n;
-      if (c) for (const [m, n] of Object.entries(materialsOf(c))) need[m] = (need[m] || 0) - n;
+      if (p) for (const [m, n] of Object.entries(materialsOf(p, st))) need[m] = (need[m] || 0) + n;
+      if (c) for (const [m, n] of Object.entries(materialsOf(c, st))) need[m] = (need[m] || 0) - n;
     }
     const out = {};
     for (const [m, n] of Object.entries(need)) { const short = n - (inv[m] || 0); if (short > 0) out[m] = short; }
@@ -398,8 +401,8 @@
       if (!fl.plan[job.i]) delete fl.plan[job.i];
       delete fl.ordered[job.i];
       if (fl.after) { delete fl.after[job.i]; if (!fl.cells[job.i]) for (const k of Object.keys(fl.after)) if (fl.after[k] === job.i) delete fl.after[k]; }
-      if (old) for (const [m, n] of Object.entries(materialsOf(old))) inv[m] = (inv[m] || 0) + n; // torn down: he keeps the materials
-      if (fl.cells[job.i]) for (const [m, n] of Object.entries(materialsOf(fl.cells[job.i]))) if (inv[m]) { inv[m] = Math.max(0, inv[m] - n); if (!inv[m]) delete inv[m]; }
+      if (old) for (const [m, n] of Object.entries(materialsOf(old, st))) inv[m] = (inv[m] || 0) + n; // torn down: he keeps the materials
+      if (fl.cells[job.i]) for (const [m, n] of Object.entries(materialsOf(fl.cells[job.i], st))) if (inv[m]) { inv[m] = Math.max(0, inv[m] - n); if (!inv[m]) delete inv[m]; }
       st.events.push({ f: job.f, i: job.i, cell: fl.cells[job.i] });
       st.work = null;
     }

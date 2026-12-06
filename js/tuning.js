@@ -20,6 +20,11 @@
     ['shop.start', 'Shop', 'Starting purse of a shop', 20, 0, 1000, 5], ['shop.stock', 'Shop', 'Items of each good the courier stocks', 3, 1, 50, 1], ['shop.retailPct', 'Shop', 'Shop markup on the warehouse price (%)', 25, 0, 500, 5],
     ['flowers.perHour', 'Florist and dyer', 'Flowers the florist picks an hour', 3, 1, 50, 1], ['flowers.radius', 'Florist and dyer', 'Florist reach (tiles)', 12, 1, 40, 1], ['powder.grindPerHour', 'Florist and dyer', 'Flowers the alchemist grinds an hour', 3, 1, 50, 1],
     ['bees.fillHours', 'Bees', 'Hours a hive takes to fill', 16, 1, 500, 2], ['bees.hivesPerLevel', 'Bees', 'Hives per building level', 2, 1, 20, 1], ['bees.minFlowers', 'Bees', 'Flowers needed around the apiary', 4, 0, 50, 1],
+    ['build.costPct', 'Building', 'Block and furniture costs (%)', 100, 0, 1000, 25], ['upgrade.costPct', 'Building', 'Level upgrade costs (%)', 100, 0, 1000, 25],
+    ['healing.treats', 'Healing', 'Patients the healer treats an hour', 6, 1, 100, 1], ['healing.doses', 'Healing', 'Doses the alchemist brews an hour', 3, 1, 100, 1], ['healing.medicineStock', 'Healing', 'Doses of each medicine the alchemist keeps', 6, 1, 100, 1],
+    ['herding.perLevel', 'Herders and fisher', 'Animals per building level', 2, 1, 50, 1], ['herding.actions', 'Herders and fisher', 'Herder actions an hour', 6, 1, 100, 1], ['herding.breedCooldown', 'Herders and fisher', 'Hours between breedings', 10, 0, 500, 2],
+    ['fishing.bites', 'Herders and fisher', 'Bites an hour', 0.9, 0.1, 10, 0.1], ['fishing.reach', 'Herders and fisher', 'Fisher reach (tiles)', 14, 1, 40, 1], ['fishing.minWater', 'Herders and fisher', 'Water tiles needed', 9, 0, 200, 1],
+    ['bees.actions', 'Bees', 'Beekeeper actions an hour', 6, 1, 100, 1], ['bees.honeyPerHive', 'Bees', 'Honey per ready hive', 1, 1, 50, 1], ['bees.combPerHive', 'Bees', 'Honeycomb per ready hive', 3, 1, 50, 1],
     ['poison.permille', 'Food poisoning', 'Chance per meal (per mille)', 5, 0, 1000, 1], ['poison.preservedPct', 'Food poisoning', 'Preserved food: share of the chance (%)', 10, 0, 500, 5], ['poison.damp', 'Food poisoning', 'Damp store: multiplier', 2, 0, 20, 1]];
   const PARAMS = LIST.map(([k, group, label, def, min, max, step]) => ({ k, group, label, def, min, max, step }));
   const BY = Object.fromEntries(PARAMS.map((p) => [p.k, p]));

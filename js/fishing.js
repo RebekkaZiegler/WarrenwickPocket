@@ -7,6 +7,7 @@
   const C = () => (typeof module !== 'undefined' ? require('./citizens.js') : root.Citizens);
   const G = () => (typeof module !== 'undefined' ? require('./goods.js') : root.Goods);
   const Wd = () => (typeof module !== 'undefined' ? require('./world.js') : root.World);
+  const tn = (st, k) => (typeof module !== 'undefined' ? require('./tuning.js') : root.Tuning).get(st, k); // (creative mode can change the numbers: tuning.js)
   const REACH = 14, MIN_WATER = 9, BITES_PER_HOUR = 0.9, FISH_WEIGHT = 85, JUNK_WEIGHT = 10, MAX_BITES_PER_HOUR = 3;
   const KINDS = [['cod', 60], ['salmon', 25], ['pufferfish', 13], ['tropical fish', 2]];
   const store = (st, rooms) => (k) => C().chestKind(st, rooms, k).kind === 'public';
@@ -15,17 +16,17 @@
   function waterNear(st, tile) {
     const x0 = tile % st.w, y0 = Math.floor(tile / st.w); let n = 0;
     if (!st.land || !st.land.ground) return 0;
-    for (let dy = -REACH; dy <= REACH; dy++) for (let dx = -REACH; dx <= REACH; dx++) { const x = x0 + dx, y = y0 + dy; if (x < 0 || y < 0 || x >= st.w || y >= st.h) continue; if (Wd().isWater(st.land.ground[y * st.w + x])) n++; }
+    for (let dy = -tn(st, 'fishing.reach'); dy <= tn(st, 'fishing.reach'); dy++) for (let dx = -tn(st, 'fishing.reach'); dx <= tn(st, 'fishing.reach'); dx++) { const x = x0 + dx, y = y0 + dy; if (x < 0 || y < 0 || x >= st.w || y >= st.h) continue; if (Wd().isWater(st.land.ground[y * st.w + x])) n++; }
     return n;
   }
   const data = (st, tile) => { st.fishers = st.fishers || {}; return st.fishers[tile] || (st.fishers[tile] = { acc: 0, catches: 0, junk: 0, by: {} }); };
   const pickKind = (st) => { let r = rnd(st) * KINDS.reduce((n, k) => n + k[1], 0); for (const [name, w] of KINDS) { r -= w; if (r < 0) return name; } return 'cod'; };
   // what holds him up now: 'rod' (a fishing rod in a store), 'water', or null
-  function missing(st, rooms, tile) { if (waterNear(st, tile) < MIN_WATER) return 'water'; return G().bestTool(st, rooms, 'rod', tile) ? null : 'rod'; }
+  function missing(st, rooms, tile) { if (waterNear(st, tile) < tn(st, 'fishing.minWater')) return 'water'; return G().bestTool(st, rooms, 'rod', tile) ? null : 'rod'; }
   // one hour of work: bites come 0.9 an hour; each is a fish (85) or junk (10); every cast wears the rod
   function work(st, rooms, tile) {
     if (!kindAt(st, tile) || missing(st, rooms, tile)) return 0;
-    const d = data(st, tile), ok = store(st, rooms); d.acc = Math.min(d.acc + BITES_PER_HOUR, MAX_BITES_PER_HOUR); let n = 0;
+    const d = data(st, tile), ok = store(st, rooms); d.acc = Math.min(d.acc + tn(st, 'fishing.bites'), Math.max(MAX_BITES_PER_HOUR, tn(st, 'fishing.bites'))); let n = 0;
     while (d.acc >= 1) {
       const rod = G().bestTool(st, rooms, 'rod', tile); if (!rod) break;
       if (rnd(st) * (FISH_WEIGHT + JUNK_WEIGHT) >= FISH_WEIGHT) { d.acc -= 1; d.junk++; G().wear(st, rod); continue; }

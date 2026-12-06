@@ -259,7 +259,7 @@
   // (placeholder costs: Warrenwick pays with the blueprint's materials). Only the Baker has levelled recipes so far; the others stay at their one level.
   const MAX_LEVEL = 5, LEVELED = { warehouse: true, laundry: true, weaver: true, kitchen: true, beekeeper: true, baker: true, planter: true, shepherd: true, cowboy: true, chickenherder: true, swineherder: true }; // (herders: 2 adults per level)
   const levelOf = (st, tile) => (st.levels && st.levels[tile]) || 1;
-  const upgradeCost = (level) => ({ wood: 3 * level, stone: 2 * level });
+  const upgradeCost = (level, st) => { const pct = st && st.tuning && st.tuning['upgrade.costPct'] != null ? st.tuning['upgrade.costPct'] : 100, f = (n) => (pct === 0 ? 0 : Math.max(1, Math.round(n * pct / 100))), o = { wood: f(3 * level), stone: f(2 * level) }; for (const k of Object.keys(o)) if (!o[k]) delete o[k]; return o; }; // (creative tuning: upgrade.costPct)
   const usable = (st, tile, q) => (q.level || 1) <= levelOf(st, tile);
   // what the level 4 kitchen keeps for the chef: the cook turns only what is above this into meals
   const rawNeed = (q, g, d) => (q.from[g] || 0) + Object.entries(q.from).reduce((n, [p, m]) => { const z = d < 4 && STATIONS.kitchen.recipes.find((y) => y.prep && y.to[p]); return n + (z && p !== g ? Math.ceil(m / z.to[p]) * rawNeed(z, g, d + 1) : 0); }, 0); // (what one batch of a recipe needs of g, preparations included)
@@ -267,7 +267,7 @@
   const recipesAt = (st, kind, tile) => STATIONS[kind].recipes.filter((q) => usable(st, tile, q));
   function upgrade(st, tile, kind) {
     const lv = levelOf(st, tile); if (!LEVELED[kind]) return { why: 'This block has only one level.' }; if (lv >= MAX_LEVEL) return { why: 'Already at the highest level.' };
-    const cost = upgradeCost(lv), lack = Object.entries(cost).filter(([g, n]) => !st.creative && have(st, g) < n);
+    const cost = upgradeCost(lv, st), lack = Object.entries(cost).filter(([g, n]) => !st.creative && have(st, g) < n);
     if (lack.length) return { why: 'You lack ' + lack.map(([g, n]) => (n - have(st, g)) + ' ' + name(g).toLowerCase()).join(' and ') + '.' };
     if (!st.creative) for (const [g, n] of Object.entries(cost)) take(st, g, n);
     (st.levels = st.levels || {})[tile] = lv + 1; return { level: lv + 1 };
