@@ -43,7 +43,7 @@
   const PURSE_START = 10;
   const purseOf = (st, tile) => { st.purses = st.purses || {}; return (st.purses[tile] = st.purses[tile] || { money: 0, funded: false, spent: 0, earned: 0 }); };
   const isShop = (st, tile) => { const b = st.floors[0].cells[tile]; return !!b && b.t === 'item' && !!G().STATIONS[b.kind] && !!st.floors[0].plan[tile]; };
-  const hasPurse = (st, tile) => isShop(st, tile) || (st.floors[0].cells[tile] && st.floors[0].cells[tile].kind === 'shop');
+  const hasPurse = (st, tile) => isShop(st, tile) || (!!st.floors[0].cells[tile] && (st.floors[0].cells[tile].kind === 'shop' || st.floors[0].cells[tile].kind === 'laundry'));
   // the workshop nearest to a chest that makes this good (null: no workshop makes it: the treasury is paid)
   function makerOf(st, g, near) {
     const fl = st.floors[0]; let best = null, bd = 1e9;
@@ -53,7 +53,7 @@
   // every hour: start funds for a new warehouse, the starting purse for a new workshop
   function hour(st) {
     st.colony = st.colony || {};
-    for (const key of Object.keys(st.floors[0].cells)) { const t = +key; if (!hasPurse(st, t)) continue; const p = purseOf(st, t); if (p.funded) continue; const give = Math.min(isShop(st, t) ? tn(st, 'workshop.purseStart') : tn(st, 'shop.start'), Math.max(0, st.colony.money || 0)); if (give <= 0) continue; st.colony.money -= give; p.money += give; p.funded = true; }
+    for (const key of Object.keys(st.floors[0].cells)) { const t = +key; if (!hasPurse(st, t)) continue; const p = purseOf(st, t); if (p.funded) continue; const give = Math.min(isShop(st, t) || st.floors[0].cells[t].kind === 'laundry' ? tn(st, 'workshop.purseStart') : tn(st, 'shop.start'), Math.max(0, st.colony.money || 0)); if (give <= 0) continue; st.colony.money -= give; p.money += give; p.funded = true; }
     for (const t of warehouses(st)) { const w = stateOf(st, t); if (w.funded) continue; const give = Math.min(tn(st, 'warehouse.startFunds'), Math.max(0, st.colony.money || 0)); if (give <= 0) continue; st.colony.money -= give; w.funds += give; w.funded = true; w.start = give; }
   }
   const carries = (g, st) => { const d = G().SHELF_DAYS[g]; return !(d != null && d < tn(st, 'warehouse.minShelfDays')) && !(K().FOOD && K().FOOD.has(g)) && g !== 'meals'; };
@@ -88,9 +88,10 @@
     const Kk = K(), Cc = C(), Gg = G(), ok = (k) => Cc.chestKind(st, rooms, k).kind === 'public', fl = st.floors[0], w = stateOf(st, tile);
     const held = (g) => Kk.chests(st, rooms).reduce((n, k) => n + (ok(k) ? (Kk.contents(st, k)[g] || 0) : 0), 0); let done = 0;
     for (const key of Object.keys(fl.cells)) {
-      const bt = +key, b = fl.cells[bt]; if (!b || b.t !== 'item' || !fl.plan[bt] || !Gg.STATIONS[b.kind]) continue;
+      const bt = +key, b = fl.cells[bt]; if (!b || b.t !== 'item' || !fl.plan[bt] || !(Gg.STATIONS[b.kind] || b.kind === 'laundry')) continue;
       const store = Kk.nearest(st, rooms, bt, (k) => ok(k) && Kk.total(st, k) < Kk.CAP, 30); if (store == null) continue;
-      const want = {}; for (const q of Gg.recipesAt(st, b.kind, bt)) { const out = Object.keys(q.to)[0]; if (held(out) >= (q.cap || tn(st, 'warehouse.keep'))) continue; for (const [g, n] of Object.entries(q.from)) if (held(g) < n) want[g] = Math.max(want[g] || 0, 2 * n - held(g)); } // (two batches' worth)
+      const want = {}; if (b.kind === 'laundry' && held('soap') < 4) want.soap = 4 - held('soap'); // (the laundry's soap comes from the warehouse, bought from the laundry's purse)
+      if (Gg.STATIONS[b.kind]) for (const q of Gg.recipesAt(st, b.kind, bt)) { const out = Object.keys(q.to)[0]; if (held(out) >= (q.cap || tn(st, 'warehouse.keep'))) continue; for (const [g, n] of Object.entries(q.from)) if (held(g) < n) want[g] = Math.max(want[g] || 0, 2 * n - held(g)); } // (two batches' worth)
       if (FUELED[b.kind] && held('coal') < 4) want.coal = 4 - held('coal');
       for (const [g, n] of Object.entries(want)) {
         for (let i = 0; i < n && done < (budget == null ? DELIVERIES : budget); i++) {

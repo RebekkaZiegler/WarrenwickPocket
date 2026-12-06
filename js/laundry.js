@@ -12,6 +12,7 @@
   const K = () => (typeof module !== 'undefined' ? require('./stock.js') : root.Stock);
   const C = () => (typeof module !== 'undefined' ? require('./citizens.js') : root.Citizens);
   const G = () => (typeof module !== 'undefined' ? require('./goods.js') : root.Goods);
+  const Wh = () => (typeof module !== 'undefined' ? require('./warehouse.js') : root.Warehouse);
   const Dy = () => (typeof module !== 'undefined' ? require('./dyeing.js') : root.Dyeing);
   const tn = (st, k) => (typeof module !== 'undefined' ? require('./tuning.js') : root.Tuning).get(st, k); // (creative mode can change the numbers: tuning.js)
   const WASH_HOUR = 7, WASH_AT = 50, PRICE = 2, SOAP_WASHES = 4; // (the defaults)
@@ -39,7 +40,7 @@
     const lv = lvOf(st, tile), soap = soapFor(st, rooms, tile), tier = tierOf(c), s = stateOf(st, tile);
     c.dirt = Math.max(0, (c.dirt || 0) * (1 - Math.min(1, (soap ? CLEAN_SOAP : CLEAN)[lv] * tn(st, 'laundry.cleanPct') / 100)));
     c.clothesDays = Math.max(0, (c.clothesDays || 0) - lifeOf(tier, st) * (soap ? WEAR_SOAP : WEAR)[lv] * tn(st, 'laundry.wearPct') / 100 * resistOf(tier, st));
-    c.money -= tn(st, 'laundry.price'); st.colony.money = (st.colony.money || 0) + tn(st, 'laundry.price'); st.colony.washes = (st.colony.washes || 0) + 1; s.washed++; s.income += PRICE; s.used++;
+    /* the wash is paid into the laundry's own purse, which buys the soap */ c.money -= tn(st, 'laundry.price'); { const pu = Wh().purseOf(st, tile); pu.money += tn(st, 'laundry.price'); pu.earned += tn(st, 'laundry.price'); } st.colony.washes = (st.colony.washes || 0) + 1; s.washed++; s.income += tn(st, 'laundry.price'); s.used++;
     return { soap, tier };
   }
   // 07:00: the dirty garments of the residents are washed, the dirtiest first, at the nearest staffed laundry that still has room today
