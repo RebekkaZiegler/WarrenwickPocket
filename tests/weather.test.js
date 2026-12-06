@@ -1,10 +1,10 @@
 // WEATHER with the numbers of Warrenwick (weather.gd): a chain per biome, once per game hour; seasons of a 180-day year; snow instead of rain where it snows
 const assert = require('assert');
 const Wx = require('../js/weather.js'), B = require('../js/builder.js'), P = require('../js/population.js');
-const run = (biome, hours, from, seed) => { // share of the hours spent in each state
-  const st = { time: from || 0, seed: seed || 3 }, cnt = [0, 0, 0, 0, 0];
-  for (let h = 0; h < hours; h++) { st.time++; Wx.hourly(st, st.time % 24); cnt[Wx.init(st).state[biome]]++; }
-  return cnt.map((n) => n / hours);
+const run = (biome, hours, from) => { // share of the hours spent in each state (mean over 5 worlds)
+  const cnt = [0, 0, 0, 0, 0];
+  for (let seed = 1; seed <= 5; seed++) { const st = { time: from || 0, seed }; for (let h = 0; h < hours; h++) { st.time++; Wx.hourly(st, st.time % 24); cnt[Wx.init(st).state[biome]]++; } }
+  return cnt.map((n) => n / (hours * 5));
 };
 // ---- seasons: a game starts on day 30 = 1 March (spring); month = 15 days; winter = Dec, Jan, Feb
 {

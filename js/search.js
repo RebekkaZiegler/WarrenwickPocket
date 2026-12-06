@@ -3,7 +3,7 @@
 (function (root) {
   // from "start" over the tiles for which pass(k) is true. Without "aim": the nearest tiles first. With "aim" (a tile index): towards it
   // first (A*). Stops when done(k) is true, or after "limit" tiles. {prev: Map tile -> tile before it, found: tile or -1}
-  function search(w, h, start, pass, done, limit, aim) {
+  function search(w, h, start, pass, done, limit, aim, cost, minCost) { // cost(k): what stepping onto tile k costs (default 1; 1 / walking speed: paths are cheap), minCost: the least it can be (for the guess)
     const prev = new Map([[start, -1]]);
     if (done && done(start)) return { prev, found: start };
     const around = (i, visit) => { const x = i % w; if (x > 0) visit(i - 1); if (x < w - 1) visit(i + 1); if (i >= w) visit(i - w); if (i < w * (h - 1)) visit(i + w); };
@@ -16,7 +16,7 @@
       }
       return { prev, found };
     }
-    const ax = aim % w, ay = (aim / w) | 0, away = (k) => Math.abs(k % w - ax) + Math.abs(((k / w) | 0) - ay);
+    const ax = aim % w, ay = (aim / w) | 0, least = cost ? minCost || 1 : 1, away = (k) => least * (Math.abs(k % w - ax) + Math.abs(((k / w) | 0) - ay));
     const steps = new Map([[start, 0]]), heap = [[away(start), 0, start]];
     const less = (a, b) => a[0] < b[0] || (a[0] === b[0] && a[1] > b[1]);
     const push = (e) => { let n = heap.push(e) - 1; while (n > 0) { const p = (n - 1) >> 1; if (!less(e, heap[p])) break; heap[n] = heap[p]; n = p; } heap[n] = e; };
@@ -26,7 +26,7 @@
       if (g > steps.get(i)) continue;
       around(i, (k) => {
         if (found >= 0) return;
-        const next = g + 1;
+        const next = g + (cost ? cost(k) : 1);
         if (steps.has(k) && steps.get(k) <= next) return;
         if (!pass(k)) return;
         prev.set(k, i); steps.set(k, next); seen++;

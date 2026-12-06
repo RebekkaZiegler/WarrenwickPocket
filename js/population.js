@@ -12,6 +12,7 @@
   const Wd = typeof module !== 'undefined' ? require('./world.js') : root.World;
   const S = typeof module !== 'undefined' ? require('./search.js') : root.Search;
   const Wx = typeof module !== 'undefined' ? require('./weather.js') : root.Weather;
+  const Gr = typeof module !== 'undefined' ? require('./ground.js') : root.Ground;
   const START_MONEY = 1000, PRICE_BASE = 200, PRICE_GROWTH = 1.5, GROUP = 2, DELAY_HOURS = 24, START_SETTLERS = 3;
   const ROOM_PRICE = 12, PLAN_HOUR = 6, LEAVE_HOUR = 8, ARRIVE_FROM = 16, ARRIVE_TO = 19.5, GUEST_CHANCE = 0.55;
   const VISITOR_CHANCE = 0.35, VISITOR_MAX_PER_ROOMS = 0.5, PURSE_MIN = 60, PURSE_MAX = 140, MUSICIAN_SHARE = 0.4;
@@ -367,6 +368,7 @@
     produce(st, rooms);
     G.hourly(st, h);
     Wx.hourly(st, h); // (the weather of every biome, one step)
+    Gr.hourly(st);    // (swept spots get snow again when it snows)
     hunger(st);
     payWages(st, say);
     if (h === BIRTH_HOUR) births(st, rooms, say);

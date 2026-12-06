@@ -6,6 +6,7 @@
 (function (root) {
   const Wd = typeof module !== 'undefined' ? require('./world.js') : root.World;
   const S = typeof module !== 'undefined' ? require('./search.js') : root.Search;
+  const Gr = typeof module !== 'undefined' ? require('./ground.js') : root.Ground;
   const K = typeof module !== 'undefined' ? require('./stock.js') : root.Stock;
   const WAY_LIMIT = 30000;           // how many tiles a search for a way may look at
   const maps = new WeakMap();        // rooms -> their map (rooms are found anew whenever something is built)
@@ -112,7 +113,8 @@
   function reach(st, rooms, m, citizen, start, goal, within) {
     const w = st.w, sx = start % w, sy = Math.floor(start / w);
     const pass = (k) => !(within && Math.max(Math.abs(k % w - sx), Math.abs(Math.floor(k / w) - sy)) > within) && passable(st, rooms, m, citizen, k, goal);
-    return S.search(w, st.h, start, pass, goal == null ? null : (k) => k === goal, WAY_LIMIT, goal == null ? undefined : goal).prev;
+    const indoor = (k) => m.roomAt.has(k); // (residents prefer paths: with a goal the way is the CHEAPEST one, a step costs 1 / walking speed)
+    return S.search(w, st.h, start, pass, goal == null ? null : (k) => k === goal, WAY_LIMIT, goal == null ? undefined : goal, goal == null ? undefined : Gr.stepCost(st, indoor), Gr.MIN_COST).prev;
   }
   // where somebody belongs: their bed, else the Town Hall (null: nowhere yet)
   function anchor(st, rooms, c) {
@@ -316,12 +318,14 @@
       }
     }
     // walk along the path, tile by tile
-    let left = SPEED * dt;
+    let left = SPEED * dt; const indoor = (k) => m.roomAt.has(k);
     while (left > 0 && c.path.length) {
       const next = c.path[0];
       if (!passable(st, rooms, m, c, next, c.goal)) { c.path = []; c.x = Math.round(c.x); c.y = Math.round(c.y); return; } // the way changed: look again
       const tx = next % w, ty = Math.floor(next / w), d = Math.abs(tx - c.x) + Math.abs(ty - c.y);
-      if (d <= left) { c.x = tx; c.y = ty; left -= d; c.path.shift(); } else { c.x += Math.sign(tx - c.x) * Math.min(left, Math.abs(tx - c.x)); c.y += Math.sign(ty - c.y) * Math.min(left, Math.abs(ty - c.y)); left = 0; }
+      const fast = Gr.speed(st, next, indoor), need = d / fast; // (a path is faster, sand and a layer of snow or leaves slower)
+      if (need <= left) { Gr.clear(st, next, indoor); c.x = tx; c.y = ty; left -= need; c.path.shift(); } // (walking over snow or leaves clears them)
+      else { const run = left * fast; c.x += Math.sign(tx - c.x) * Math.min(run, Math.abs(tx - c.x)); c.y += Math.sign(ty - c.y) * Math.min(run, Math.abs(ty - c.y)); left = 0; }
     }
     if (!c.path.length && c.goal != null) arrive(c);
   }

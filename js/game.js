@@ -31,6 +31,8 @@
     ['Smeltery', '1 iron ore makes 1 iron, 1 gold ore makes 1 gold. Glass and the smeltery burn coal: 1 coal heats 8 items.'],
     ['Food', 'as in Warrenwick: grain keeps 60 days, meals 15, cured food 540; a damp chest (water close by) loses food twice as fast. Checked once a day at 06:00. The cook salts what lies above 12 fresh meals: 1 meal + 1 salt (from the miner) = 1 cured. Salt is for curing, not for every dish. Without salt the cook smokes with coal (1 meal + 1 coal = 1 smoked meal), and grinds grain above 24 into flour (keeps 540 days; cooked when the grain is gone). Together at most 6 items per hour. Work blocks (sawmill, glassblower, smeltery, blacksmith, weaver) take ORDERS as in RimWorld: select the block, choose product and amount, add an order (times, until that many are in stock, or forever); orders are done from the top, a paused one or one without ingredients is skipped. As in RimWorld, a chest shows small icons with numbers of its three biggest piles, and a work block with somebody working shows a progress bar (the hour) and the icon of what it makes.'],
     ['Weaver', '3 flax make 1 cloth.'],
+    ['Paths', 'House > Dirt / Plank / Stone / Paved path: drag over open land (dirt is free, planks 1 planks, stone 1 stone, paved 2 stone). The higher the level the faster one walks (x1.3, 1.4, 1.5, 1.6); residents prefer paths unless the way round is much longer. Delete removes a path.'],
+    ['Snow and leaves', 'Snow settles after a day or two of snowfall; fallen leaves lie under broadleaf trees in autumn. Both slow walking (snow to 75 %, leaves to 90 %), never lie inside rooms, and are cleared by whoever walks over them. Sweep (House menu) or the Clear button on a selected tile clears them at once. Snow comes back when it snows again.'],
     ['Smith', 'the blacksmith: wooden axe or pickaxe 5 planks, stone one 3 stone + 2 planks, iron / gold one 3 iron / gold + 2 planks, diamond one 3 diamonds + 2 planks. The lumberjack needs an axe in a store, the miner a pickaxe: every pickaxe brings only what the one below it can: wooden = stone, coal, salt; stone also iron ore; iron also gold ore; gold also diamonds. Tools wear out with every use; the better the tool the longer it lasts and the faster it works (+15 % a step, as in Warrenwick; a wooden axe breaks after 50 trees, a wooden pickaxe after 70 hours of work, better ones after 2, 4, 6, 10 times as much). The toolsmith keeps 2 of each in stock.'],
     ['Workers', 'a crafting block in a closed room with a door gets a worker (7-17) who crafts from the workplace store beside it into a store; the lumberjack (in the open) fells the nearest tree within 30 tiles, the logs go into a store and a sapling grows into a tree again in a day; the miner brings per work day (numbers of Warrenwick) 24 stone, 4 coal and 3 salt with a wooden pickaxe, 3 iron ore with a stone one, 1 gold ore with an iron one, half a diamond with a gold one (a little more with better ones; snow, tundra and desert are rich in gold and diamonds). All need a store (a chest outside any home) within 30 tiles. The builder fetches what he lacks from the stores by himself.'],
     ['Where from', 'select a tree (logs), mountain (stone), mountain peak (ore), sand, soil (clay) or grass (flax) and press the button. What the builder lacks shows as a number at the left: select it and press Add.'],
@@ -39,6 +41,8 @@
   const TOOLS = [
     ...HOUSE.map(([id, label]) => ({ id, label, cell: { t: id }, menu: 'house' })),
     ...FURNITURE_MENU.flatMap(([group, list]) => list.map(([id, label]) => ({ id, label, cell: { t: 'item', kind: id }, menu: group }))),
+    ...['Dirt path', 'Plank path', 'Stone path', 'Paved path'].map((label, level) => ({ id: 'path' + level, label, cell: null, path: level, menu: 'house' })), // PATHS: placed at once from the bag (dirt is free), faster the higher the level
+    { id: 'sweep', label: 'Sweep', cell: null, sweep: true, menu: 'house' },       // drag over snow or fallen leaves to clear them
     { id: 'erase', label: 'Delete', cell: null },                              // removes what is only drawn
     { id: 'demolish', label: 'Demolish', cell: null, demolish: true },         // the builder tears down what stands
     { id: 'move', label: 'Move', cell: null, move: true },                      // drag a piece of furniture to another place
@@ -199,6 +203,17 @@
       }
     }
   }
+  const inRoomTest = (k) => inRoom.has(k);
+  const LEAF_COLOURS = ['#c8641e', '#d9962a', '#a8431c', '#e0b43c', '#8f5a1c'];
+  function drawCover(kind, x, y, px, py, v) { // snow: a white layer with a few blue-grey shadows; leaves: a handful of coloured leaves (fixed per tile)
+    const u = cs / 16;
+    if (kind === 'snow') {
+      ctx.fillStyle = 'rgba(246,250,255,0.92)'; ctx.fillRect(px, py, cs, cs);
+      for (let k = 0; k < 4; k++) { const h = scatter(x * 7 + k, y * 5 + k); ctx.fillStyle = 'rgba(190,208,230,0.7)'; ctx.fillRect(px + (h % 13) * u, py + ((h >>> 4) % 13) * u, 2 * u, u); }
+      return;
+    }
+    for (let k = 0; k < 7; k++) { const h = scatter(x * 11 + k * 3, y * 13 + k); ctx.fillStyle = LEAF_COLOURS[h % LEAF_COLOURS.length]; ctx.fillRect(px + ((h >>> 3) % 14) * u, py + ((h >>> 8) % 14) * u, 2 * u, 2 * u); }
+  }
   function drawGround(x, y) {
     const i = y * W + x, g = st.land.ground[i], px = ox + x * cs, py = oy + y * cs, v = scatter(x, y);
     const bridge = fl().cells[i] && fl().cells[i].t === 'bridge';
@@ -209,7 +224,9 @@
       const pic = g === World.ROCK && st.land.biome[i] === World.DESERT ? 'drock' : GROUND_PIC[g];
       Art.draw(ctx, 'ground', px, py, cs, { g: pic, v: v % 3, f: water ? (Math.floor(clock * 1.6 + (x + y) * 0.35) % 3) : 0 });
     }
-    if (g === World.GRASS && !fl().cells[i] && !st.land.tree[i]) World.flowersAt(st, i).forEach((f, k) => Art.draw(ctx, 'flower', px, py, cs, { f: f.kind, n: f.blooms, v: (v >>> (3 + k * 4)) % 4, second: k }));
+    if (!inRoom.has(i)) { const lv = Ground.pathAt(st, i); if (lv != null) Art.draw(ctx, 'path' + lv, px, py, cs); }
+    const cv = Ground.coverAt(st, i, inRoomTest); if (cv) drawCover(cv, x, y, px, py, v);
+    if (g === World.GRASS && !fl().cells[i] && !st.land.tree[i] && Ground.pathAt(st, i) == null) World.flowersAt(st, i).forEach((f, k) => Art.draw(ctx, 'flower', px, py, cs, { f: f.kind, n: f.blooms, v: (v >>> (3 + k * 4)) % 4, second: k }));
     const u = cs / 16, at = (xx, yy) => (xx < 0 || yy < 0 || xx >= W || yy >= H) ? g : st.land.ground[yy * W + xx];
     if (water) { // shallows and a line of foam where the water meets the land; a dark bank where the land lies above
       const land = (xx, yy) => !World.isWater(at(xx, yy)) && at(xx, yy) !== World.ICE;
@@ -642,6 +659,9 @@
       return;
     }
     if (tool.look) { if (first) pickAt(x, y); return; }
+    if (tool.sweep) { if (Ground.clear(st, y * W + x, inRoomTest)) refresh(); return; } // (a stroke over the ground clears what lies there)
+    if (tool.path != null) { placePath(x, y, first); return; }
+    if (tool.id === 'erase' && Ground.pathAt(st, y * W + x) != null) { Ground.removePath(st, y * W + x); refresh(); return; }
     if (tool.demolish) {
       if (!Builder.demolish(st, 0, x, y, first) && first && Builder.drafts(st).some((d) => d.i === Builder.occupant(st, 0, x, y))) showHint('That is only drawn - use Delete.'); else refresh();
       return;
@@ -649,6 +669,17 @@
     if (tool.cell && tool.cell.t === 'window' && isSide(x, y)) { showHint('No windows in side walls - a door is fine there.'); return; }
     if (!Builder.draw(st, 0, x, y, tool.cell)) { if (first) showHint(!tool.cell ? 'That is built or ordered - use Demolish.' : whyNot(tool.cell, x, y)); return; }
     refresh();
+  }
+  function placePath(x, y, first) { // a path costs goods from the bag (free in creative mode); a better one replaces a worse one
+    const i = y * W + x, level = tool.path, p = Ground.PATHS[level];
+    if (Ground.pathAt(st, i) === level) return;
+    if (!Ground.canPath(st, i)) { if (first) showHint(inRoom.has(i) ? 'Floors are in rooms already.' : 'A path goes on open land: not on water, mountains, trees or buildings.'); return; }
+    if (!st.creative) {
+      const lack = Object.entries(p.cost).find(([g, n]) => Goods.have(st, g) < n);
+      if (lack) { if (first) showHint(p.name + ' needs ' + Goods.list(p.cost) + ' from your bag.'); return; }
+      for (const [g, n] of Object.entries(p.cost)) Goods.take(st, g, n);
+    }
+    if (Ground.setPath(st, i, level)) refresh();
   }
   function whyNot(cell, x, y) {
     const tiles = Builder.footprint(cell, x, y).filter(([tx, ty]) => tx >= 0 && ty >= 0 && tx < W && ty < H).map(([tx, ty]) => ty * W + tx);
@@ -736,6 +767,11 @@
     if (!thing && st.land.tree[i]) lines.push((st.chop[i] ? 'Marked for felling. ' : '') + 'Fell it yourself (button), or mark it with Demolish for the builder.');
     if (h && h.why) lines.push(h.why);
     else if (h) { lines.push('Gives ' + h.n + ' ' + Goods.name(h.good).toLowerCase() + (DIGS_LEFT(h, i) || '') + '.'); buttons.push({ label: h.verb + ': ' + h.n + ' ' + Goods.name(h.good).toLowerCase(), act: 'collect' }); }
+    if (!thing && !st.floors[0].cells[i]) { // ground: a path, snow or leaves
+      const lv = Ground.pathAt(st, i), cv = Ground.coverAt(st, i, inRoomTest);
+      if (lv != null) { lines.push(Ground.PATHS[lv].name + ': walking x' + Ground.PATHS[lv].speed + ' (residents prefer paths, unless the way round is much longer).'); buttons.push({ label: 'Remove path', act: 'rmpath' }); }
+      if (cv) { lines.push((cv === 'snow' ? 'Snow lies here: walking is slowed to ' + Ground.SNOW_SLOWDOWN * 100 + ' %' : 'Fallen leaves lie here: walking is slowed to ' + Ground.LEAF_SLOWDOWN * 100 + ' %') + '. Whoever walks over it clears it' + (cv === 'snow' ? ' (until it snows again).' : '.')); buttons.push({ label: 'Clear it', act: 'sweep', arg: 1 }, { label: 'Clear 3 x 3', act: 'sweep', arg: 3 }); }
+    }
     if (c && c.kind === 'chest' && p && Goods.isStore(st, rooms, i)) buttons.push({ label: 'Put in what you carry', act: 'putall', off: !Object.keys(Goods.me(st).inv).length }, { label: 'Take everything', act: 'takeall', off: !Stock.total(st, i) });
     const station = c && !p ? null : c && Goods.STATIONS[c.kind];
     if (station && c.kind === 'blacksmith') lines.push('Tools worn out so far: ' + (st.broken || 0) + '. Every use wears a tool (a tree felled, an hour of mining); a better tool lasts longer and works faster.');
@@ -778,6 +814,8 @@
     else if (act === 'takeall' && picked && picked.tile != null) { const n = Goods.takeAll(st, picked.tile); showHint(n ? 'You take ' + n + ' goods into your bag.' : 'The store is empty.'); }
     else if (act === 'collect' && picked && picked.tile != null) { const r = Goods.harvest(st, picked.tile); showHint(r.why || 'You collect ' + r.n + ' ' + low(r.good) + '.'); }
     else if (act === 'craft') { const made = Goods.craft(st, arg.s, arg.id, arg.n), r = Goods.STATIONS[arg.s].recipes.find((q) => q.id === arg.id); showHint(made ? 'Made ' + Goods.list(Object.fromEntries(Object.entries(r.to).map(([g, k]) => [g, k * made]))) + '.' : 'You lack the goods.'); }
+    else if (act === 'sweep' && picked && picked.tile != null) { let n = 0; const r = (arg - 1) / 2, cx = picked.tile % W, cy = Math.floor(picked.tile / W); for (let dy = -r; dy <= r; dy++) for (let dx = -r; dx <= r; dx++) if (cx + dx >= 0 && cy + dy >= 0 && cx + dx < W && cy + dy < H && Ground.clear(st, (cy + dy) * W + cx + dx, inRoomTest)) n++; showHint(n ? 'Cleared ' + n + ' tile' + (n > 1 ? 's' : '') + '.' : 'Nothing to clear.'); }
+    else if (act === 'rmpath' && picked && picked.tile != null) { Ground.removePath(st, picked.tile); showHint('Path removed.'); }
     else if (act === 'billrec' && picked) picked.rec = (picked.rec || 0) + 1;
     else if (act === 'billamt' && picked) picked.amt = (picked.amt || 0) + 1;
     else if (act === 'bill' && picked && picked.tile != null) { const c = fl().cells[picked.tile], b = c && Goods.addBill(st, picked.tile, c.kind, arg.good, arg.mode, arg.n); showHint(b ? 'Order added: ' + Goods.billText(b) + '.' : 'No more than ' + Goods.MAX_BILLS + ' orders.'); }
