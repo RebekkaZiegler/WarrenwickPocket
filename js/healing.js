@@ -68,6 +68,7 @@
       } else if (h === DAILY_HOUR && st.time >= (c.immuneUntil || 0) && !isHealer(st, c) && !c.guest) {
         const hunger = 1 - Math.max(0, Math.min(100, C().fedOf(c))) / 100; let p = SICK_BASE + SICK_HUNGER * hunger * hunger;
         if (st.time - st.illStart < GRACE_HOURS) p *= GRACE_FACTOR; else p += Cl().illness(c, st);
+        p *= (typeof module !== 'undefined' ? require('./mood.js') : root.Mood).illFactor(st, c); // (sad people fall ill more easily)
         p *= (typeof module !== 'undefined' ? require('./hygiene.js') : root.Hygiene).illFactor(st, rooms, c); // (a toilet and a shower or tub at home: less illness) // (no fitting clothes or no shoes: cold and heat make him ill, clothing.js)
         if (rnd(st) < p) fallIll(st, c, climateDisease(st, c), say, hunger > 0.6 ? ' (hunger)' : '');
       } else if (st.time >= (c.immuneUntil || 0) && !isHealer(st, c) && !c.guest && !c.child && !C().sleeping(c) && st.time - st.illStart >= GRACE_HOURS) weatherIll(st, rooms, c, h, say);

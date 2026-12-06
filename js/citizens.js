@@ -238,12 +238,13 @@
     }
     return best;
   }
-  function eatMeal(st, c) {
+  function eatMeal(st, rooms, c) {
     c.goal = null; c.path = [];
     let food = 'meals'; if (c.mealFrom != null) { food = K.takeMeal(st, c.mealFrom); if (!food) { c.wait = 2; return; } } // (somebody else was quicker)
     const gain = K.nutrition(food) * K.POINT_FED, price = Math.max(1, Math.round(mealPrice(st) * gain / 100)); // (what he pays follows what it fills: a plain meal MEAL_PRICE)
     if (c.mealFrom == null || c.mealPay) { c.money -= price; st.colony.money += price; st.colony.meals = (st.colony.meals || 0) + 1; }
-    c.fed = Math.min(100, fedOf(c) + gain); (typeof module !== 'undefined' ? require('./healing.js') : root.Healing).eatCheck(st, c, food, c.mealFrom, null); // (a small chance that it was spoiled: food poisoning) c.state = 'eating'; c.wait = 2;
+    c.fed = Math.min(100, fedOf(c) + gain); (typeof module !== 'undefined' ? require('./healing.js') : root.Healing).eatCheck(st, c, food, c.mealFrom, null); // (a small chance that it was spoiled: food poisoning)
+    (typeof module !== 'undefined' ? require('./mood.js') : root.Mood).ate(st, rooms, c, food); c.state = 'eating'; c.wait = 2;
   }
   // where the worker stands during the shift (beside the block, in its room), or null when it is not his time
   function shiftSpot(st, rooms, m, c, hour) {
@@ -309,7 +310,7 @@
       } else {
         if (c.state === 'eating' && c.wait > 0) { c.wait -= dt; return; }
         const meal = mealSpot(st, rooms, m, c, hour);
-        if (meal != null) { if (here === meal) { eatMeal(st, c); return; } c.goal = meal; return; }
+        if (meal != null) { if (here === meal) { eatMeal(st, rooms, c); return; } c.goal = meal; return; }
         const sp = shiftSpot(st, rooms, m, c, hour);
         if (sp != null) { if (here === sp) { c.state = 'working'; c.x = Math.round(c.x); c.y = Math.round(c.y); return; } c.goal = sp; return; }
         if (c.state === 'working' || c.state === 'eating') { c.state = 'up'; c.wait = 0.5; }
@@ -368,6 +369,6 @@
     st.guests = st.guests.filter((g) => !g.gone);
   }
 
-  const api = { chestKind, K, MEAL_PRICE, HUNGRY_AT, fedOf, JOBS, WAGE, assignJobs, FRIEND_MIN, FAR_HOME, assignFriends, HOUSE_MAX, houseInfo, SLEEP_FROM, SLEEP_TO, NAMES, people, asleepTime, sleeping: (c) => c.state === 'asleep' || c.state === 'camping', beds, bedKinds, assign, assignInns, bedOf, besideBed, random, update, mayEnter, map, reach, passable };
+  const api = { eatMeal, chestKind, K, MEAL_PRICE, HUNGRY_AT, fedOf, JOBS, WAGE, assignJobs, FRIEND_MIN, FAR_HOME, assignFriends, HOUSE_MAX, houseInfo, SLEEP_FROM, SLEEP_TO, NAMES, people, asleepTime, sleeping: (c) => c.state === 'asleep' || c.state === 'camping', beds, bedKinds, assign, assignInns, bedOf, besideBed, random, update, mayEnter, map, reach, passable };
   if (typeof module !== 'undefined') module.exports = api; else root.Citizens = api;
 })(typeof window !== 'undefined' ? window : globalThis);

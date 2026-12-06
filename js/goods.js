@@ -257,7 +257,7 @@
   function billsOf(st, tile) { return ((st.bills = st.bills || {})[tile]) || []; }
   // BUILDING LEVELS (Warrenwick: hut level 1..5, recipes are never taught, they are blocked behind the level only): a leveled block starts at 1; the player upgrades it for materials from the bag
   // (placeholder costs: Warrenwick pays with the blueprint's materials). Only the Baker has levelled recipes so far; the others stay at their one level.
-  const MAX_LEVEL = 5, LEVELED = { warehouse: true, laundry: true, weaver: true, kitchen: true, beekeeper: true, baker: true, planter: true, shepherd: true, cowboy: true, chickenherder: true, swineherder: true }; // (herders: 2 adults per level)
+  const MAX_LEVEL = 5, LEVELED = { house: true, warehouse: true, laundry: true, weaver: true, kitchen: true, beekeeper: true, baker: true, planter: true, shepherd: true, cowboy: true, chickenherder: true, swineherder: true }; // (herders: 2 adults per level)
   const levelOf = (st, tile) => (st.levels && st.levels[tile]) || 1;
   const upgradeCost = (level, st) => { const pct = st && st.tuning && st.tuning['upgrade.costPct'] != null ? st.tuning['upgrade.costPct'] : 100, f = (n) => (pct === 0 ? 0 : Math.max(1, Math.round(n * pct / 100))), o = { wood: f(3 * level), stone: f(2 * level) }; for (const k of Object.keys(o)) if (!o[k]) delete o[k]; return o; }; // (creative tuning: upgrade.costPct)
   const usable = (st, tile, q) => (q.level || 1) <= levelOf(st, tile);
