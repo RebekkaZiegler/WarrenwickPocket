@@ -3,7 +3,8 @@
 // All pictures come from Art (js/art.js): default = drawn with shapes, exchangeable by a theme (?theme=name loads themes/name/theme.json).
 (function () {
   const W = World.W, H = World.H;
-  const SAVE = 'warrenwick-pocket-v7'; // (a new map: games saved on an earlier one start afresh - they were test games)
+  const SAVE = 'warrenwick-pocket-v8'; // (games saved under an earlier key start afresh and the old save is deleted: Rebekka 2026-12-06 - they were test games, and the many new systems (goods, economy, sadness, house levels) do not fit them)
+  const OLD_SAVES = ['warrenwick-pocket-v7'];
   // the build menu: HOUSE (walls, windows, doors) and FURNITURE with its groups; Delete, Demolish and Zone are always there
   const HOUSE = [['wall', 'Wall'], ['window', 'Window'], ['door', 'Door'], ['bridge', 'Bridge']];
   const FURNITURE_MENU = [
@@ -74,6 +75,7 @@
     return setup(s);
   }
   function load() {
+    try { for (const k of OLD_SAVES) localStorage.removeItem(k); } catch (e) { /* no storage */ }
     try {
       const s = JSON.parse(localStorage.getItem(SAVE) || 'null');
       if (s && s.w === W && s.h === H && s.floors.length === 1) { Builder.unpack(s); s.builder.inv = s.builder.inv || {}; return setup(World.attach(s)); }

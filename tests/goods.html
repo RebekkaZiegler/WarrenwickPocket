@@ -2,7 +2,7 @@
 <script>
 // the real game in the browser, by clicks: what the builder lacks shows as a number at the left; select it and press Add (creative: free);
 // a tree is felled from its card into the bag; with creative OFF the material comes from the bag; the sawmill makes planks from logs.
-const KEY = 'warrenwick-pocket-v7', before = localStorage.getItem(KEY); localStorage.removeItem(KEY);
+const KEY = 'warrenwick-pocket-v8', before = localStorage.getItem(KEY); localStorage.removeItem(KEY);
 const f = document.getElementById('f');
 f.onload = () => setTimeout(() => { try {
   const w = f.contentWindow, doc = w.document, g = w.__game, B = w.Builder, Wd = w.World, st = g.st, out = []; window.__out = out;

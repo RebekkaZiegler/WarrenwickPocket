@@ -2,7 +2,7 @@
 <iframe id="f" style="width:760px;height:900px;border:0;display:block"></iframe><pre id="out" style="color:#888">waiting</pre>
 <script>
 // one fixed scene to judge the graphics: a stone house with furniture, residents, trees, a lake. #night at night, #forest / #desert / #snow elsewhere
-const KEY = 'warrenwick-pocket-v7', before = localStorage.getItem(KEY); localStorage.removeItem(KEY);
+const KEY = 'warrenwick-pocket-v8', before = localStorage.getItem(KEY); localStorage.removeItem(KEY);
 const f = document.getElementById('f');
 f.onload = () => setTimeout(() => { try {
   const w = f.contentWindow, g = w.__game, B = w.Builder, Wd = w.World, st = g.st, hash = location.hash.slice(1) || 'village';

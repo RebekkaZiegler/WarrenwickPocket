@@ -2,7 +2,7 @@
 <script>
 // the real game in the browser, by clicks: Town Hall + tavern with guest beds + bedroom; settlers come, invite in the window,
 // a visitor is recruited, guests pay. URL #panel leaves the window open, #night ends at night.
-const KEY = 'warrenwick-pocket-v7', before = localStorage.getItem(KEY); localStorage.removeItem(KEY);
+const KEY = 'warrenwick-pocket-v8', before = localStorage.getItem(KEY); localStorage.removeItem(KEY);
 const f = document.getElementById('f');
 f.onload = () => setTimeout(() => { try {
   const w = f.contentWindow, doc = w.document, g = w.__game, B = w.Builder, OX = w.World.START.x - 6, OY = w.World.START.y - 7, d = (x, y, c) => B.draw(g.st, 0, x + OX, y + OY, c), out = []; window.__out = out;
