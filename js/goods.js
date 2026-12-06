@@ -196,15 +196,15 @@
   const isStore = (st, rooms, k) => { const q = C.chestKind(st, rooms, k).kind; return q === 'public' || q === 'hall' || q === 'warehouse'; }; // (a warehouse shelf is paid for from the treasury: Warehouse.charge)
   const Wh = () => (typeof module !== 'undefined' ? require('./warehouse.js') : root.Warehouse);
   const here = (st) => Math.round(st.builder.y) * st.w + Math.round(st.builder.x);
-  // the builder fetches the materials his orders lack from the stores within reach (the same as Add, but by itself). Returns how many.
-  function fetch(st, rooms) {
-    let got = 0;
+  // THE COURIER brings the builder the materials his orders lack from the stores within reach (the builder fetches nothing himself: Rebekka 2026-12-06); the treasury pays (warehouse.js pay). Up to `limit` goods. Returns how many.
+  function fetch(st, rooms, limit) {
+    let got = 0; const cap = limit == null ? Infinity : limit;
     for (const [g, short] of Object.entries(needs(st))) {
       let left = short;
-      while (left > 0) {
+      while (left > 0 && got < cap) {
         const k = K.nearest(st, rooms, here(st), (c) => isStore(st, rooms, c) && (K.contents(st, c)[g] || 0) > 0);
         if (k == null) break;
-        const aff = Wh().charge(st, rooms, k, g, Math.min(left, K.contents(st, k)[g] || 0)); if (!aff) break; // (the treasury must afford a warehouse shelf)
+        const aff = Wh().pay(st, rooms, k, g, Math.min(left, cap - got, K.contents(st, k)[g] || 0)); if (!aff) break; // (the treasury must afford them)
         const n = K.remove(st, k, g, aff); if (!n) break;
         const inv = st.builder.inv || (st.builder.inv = {}); inv[g] = (inv[g] || 0) + n; left -= n; got += n;
       }

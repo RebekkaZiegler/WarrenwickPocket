@@ -783,6 +783,7 @@
     if (c && p && Herding.HUTS[c.kind]) lines.push(...Herding.info(st, rooms, i));
     if (c && p && c.kind === 'fisherman') lines.push(...Fishing.info(st, rooms, i));
     if (c && p && c.kind === 'florist') lines.push('Picks up to ' + Dyeing.FLOWERS_PER_HOUR + ' wild flowers an hour within ' + Dyeing.FLOWER_RADIUS + ' tiles (poppy, dandelion, cornflower, daisy; orchid, hibiscus, heliconia, bromeliad in the rainforest) into a store. The dyer uses them as pigments. Picked so far: ' + ((st.florists && st.florists[i]) || 0) + '.');
+    if (c && p && Warehouse.isShop(st, i)) lines.push('Purse: ' + Math.floor(Warehouse.purseOf(st, i).money) + ' coins (the workshop pays for the inputs the courier brings from the warehouse, and is paid when the courier buys its product; the treasury gave ' + Warehouse.PURSE_START + ' to start).');
     if (c && p && c.kind === 'warehouse') lines.push(...Warehouse.info(st, rooms, i));
     if (c && p && c.kind === 'laundry') lines.push(...Laundry.info(st, rooms, i));
     if (c && p && c.kind === 'dyer') lines.push('Dyes 3 wool with 1 pigment: flower POWDER (flowers from the florist wilt in 6 days; the dyer grinds them into powder, which keeps 360 days, whenever he has nothing more urgent) or a mineral (coal = black, iron ore = brown, gold ore = gold, diamond = teal). Weavers of level 2 and 3 sew coloured, trimmed and embroidered clothes from it.');
@@ -1060,7 +1061,6 @@
     if (playing) setHour(hour + dt / HOUR_SECONDS);
     liveOn(dt, playing ? dt / HOUR_SECONDS : 0); // (moving the slider does not count as time passing)
     if ((saveIn -= dt) <= 0) { saveIn = 5; save(); }
-    if (st.unaffordable && (fetchIn -= dt) <= 0) { fetchIn = 1; if (Goods.fetch(st, rooms)) refresh(); }
     const was = Builder.pending(st).length, stuck = st.stuck || 0, waiting = st.unaffordable || 0;
     if (!st.builder.resting) Builder.step(st, dt, inRoomTest); // (at night he sleeps)
     for (const e of st.events) if (e.cell && e.cell.t === 'item') pops[e.i] = clock;
