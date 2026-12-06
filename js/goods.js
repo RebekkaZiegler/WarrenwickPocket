@@ -26,6 +26,7 @@
   SOURCE.sugar = 'The planter turns sugar cane into sugar (1 : 1, up to 32). Only the rainforest grows sugar cane.';
   NAMES.sugarbeet = 'Sugar beet'; SOURCE.sugarbeet = 'A planter grows it in temperate and tundra land (not in winter): it is made into sugar like sugar cane.';
   Object.assign(NAMES, { bamboo: 'Bamboo', cactus: 'Cactus', kelp: 'Kelp', paper: 'Paper' }); Object.assign(SOURCE, { bamboo: 'A planter grows it in the rainforest. No use yet.', cactus: 'A planter grows it in the desert. No use yet.', kelp: 'A planter grows it where there is water within 14 tiles (not in the snow). No use yet.', paper: 'The planter makes it from sugar cane (3 -> 3, up to 16) once there is enough sugar. No use yet.' });
+  Object.assign(NAMES, { wool_clothes: 'Wool clothes', shoes: 'Shoes' }); Object.assign(SOURCE, { wool_clothes: 'Weave it at a Weaver block (3 wool -> 1; he keeps 8).', shoes: 'Make them at a Weaver block (1 leather -> 1 pair; he keeps 8).' });
   Object.assign(NAMES, { honey: 'Honey', honeycomb: 'Honeycomb' }); Object.assign(SOURCE, { honey: 'A beekeeper gets a bottle from every ready hive (needs a glass bottle). A MEDICINE on its own (3 honey cure any disease at the hospital) and an ingredient of medicine and of smallpox cures. Never spoils.', honeycomb: 'A beekeeper set to honeycomb gets 3 from every ready hive. No use yet.' });
   for (const d of ['influenza', 'measles', 'smallpox']) { NAMES['medicine_' + d] = 'Medicine for ' + d; SOURCE['medicine_' + d] = 'The alchemist brews it from one cure set + 1 honey. The healer cures with it (twice as efficient as the raw items) and the patient is protected against ' + d + ' for 45 days. Never spoils.'; }
   NAMES.golden_bread = 'Golden bread'; SOURCE.golden_bread = 'Bake it at a Baker block of level 5 (8 durum + 1 gold -> 4 golden bread; needs fuel).';
@@ -70,7 +71,7 @@
     glassblower: { name: 'Glassblower', recipes: [{ id: 'glass', from: { sand: 1 }, to: { glass: 1 } }] },
     smeltery: { name: 'Smeltery', recipes: [{ id: 'iron', from: { ore: 1 }, to: { iron: 1 } }, { id: 'gold', from: { goldore: 1 }, to: { gold: 1 } }] },
     blacksmith: { name: 'Blacksmith', recipes: [{ id: 'axe', from: { wood: 5 }, to: { axe: 1 } }, { id: 'axe_stone', from: { stone: 3, wood: 2 }, to: { axe_stone: 1 } }, { id: 'axe_iron', from: { iron: 3, wood: 2 }, to: { axe_iron: 1 } }, { id: 'axe_gold', from: { gold: 3, wood: 2 }, to: { axe_gold: 1 } }, { id: 'axe_diamond', from: { diamond: 3, wood: 2 }, to: { axe_diamond: 1 } }, { id: 'pickaxe', from: { wood: 5 }, to: { pickaxe: 1 } }, { id: 'pickaxe_stone', from: { stone: 3, wood: 2 }, to: { pickaxe_stone: 1 } }, { id: 'pickaxe_iron', from: { iron: 3, wood: 2 }, to: { pickaxe_iron: 1 } }, { id: 'pickaxe_gold', from: { gold: 3, wood: 2 }, to: { pickaxe_gold: 1 } }, { id: 'pickaxe_diamond', from: { diamond: 3, wood: 2 }, to: { pickaxe_diamond: 1 } }] },
-    weaver: { name: 'Weaver', recipes: [{ id: 'cloth', from: { flax: 3 }, to: { cloth: 1 } }] },
+    weaver: { name: 'Weaver', recipes: [{ id: 'cloth', from: { flax: 3 }, to: { cloth: 1 } }, { id: 'wool_clothes', from: { wool: 3 }, to: { wool_clothes: 1 }, cap: 8 }, { id: 'shoes', from: { leather: 1 }, to: { shoes: 1 }, cap: 8 }] }, // (weaving.gd: wool clothes 3 wool, shoes 1 leather)
     // the baker (cooking.gd, level 1): 3 wheat -> bread dough -> 5 bread; 2 durum -> 2 flatbread. "keep": on its own the baker leaves this much of a good (the grain for the meals and the dough reserve of 24), an order ignores it
     // "cap": on its own the baker stops when the stores hold this many of the product (cooking.gd: no recipe hoards all the ingredients); he makes the kind of which there is least.
     // The dough is skipped: a recipe makes the baked food at once (3 wheat -> dough -> 5 bread; manchet dough 2 -> 2 breads; a batter or a raw pie -> one cake / pie).
@@ -249,7 +250,7 @@
           if (b.paused || (b.mode === 'times' && b.left <= 0) || (b.mode === 'until' && inStores(st, rooms, b.good) >= b.n)) continue;
           const q = all.find((z) => outOf(z) === b.good); if (q && can(q)) { cur = b; r = q; break; }
         }
-      } else r = kind === 'blacksmith' ? all.find((q) => inStores(st, rooms, Object.keys(q.to)[0]) < TOOL_STOCK && can(q)) : kind === 'baker' ? all.filter((q) => can(q, true)).sort((x, y) => held(outOf(x)) - held(outOf(y)))[0] : all.find((q) => can(q, true)); // (a smeltery smelts what is there: iron ore first, then gold ore)
+      } else r = kind === 'blacksmith' ? all.find((q) => inStores(st, rooms, Object.keys(q.to)[0]) < TOOL_STOCK && can(q)) : kind === 'baker' || kind === 'weaver' ? all.filter((q) => can(q, true)).sort((x, y) => held(outOf(x)) - held(outOf(y)))[0] : all.find((q) => can(q, true)); // (a smeltery smelts what is there: iron ore first, then gold ore)
       if (!r) break;
       if (FUEL[kind]) { // fuel for the batch: a coal heats 8 items (the baker: or a log / plank, 1.5 items each); what is left carries over to the next batch
         const need = r.to[Object.keys(r.to)[0]];

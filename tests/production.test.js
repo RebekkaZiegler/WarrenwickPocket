@@ -45,6 +45,12 @@ for (const [kind, from, to] of [['glassblower', { sand: 4 }, { glass: 2 }], ['sm
   P.produce(w.st, rooms);
   for (const [g, n] of Object.entries(to)) assert.strictEqual(say(w)[g], n, kind + ' made ' + n + ' ' + g + ' in an hour');
 }
+// ---- the weaver also makes wool clothes (3 wool) and shoes (1 leather): he picks what the stores hold the least of; 8 of each is enough
+{ const w = world(false); w.f.cells[at(2, 3)] = { t: 'item', kind: 'weaver' }; w.f.plan[at(2, 3)] = { t: 'item', kind: 'weaver' }; const rooms = w.rooms(); worker(w, at(2, 3));
+  K.put(w.st, w.shop, 'flax', 3); K.put(w.st, w.shop, 'wool', 3); K.put(w.st, w.shop, 'leather', 1);
+  for (let n = 0; n < 3; n++) P.produce(w.st, rooms); assert.deepStrictEqual([say(w).cloth, say(w).wool_clothes, say(w).shoes], [1, 1, 1], 'one hour each: cloth, wool clothes, shoes: ' + JSON.stringify(say(w)));
+  assert.ok(!say(w).wool && !say(w).leather && !say(w).flax, 'the materials were used'); assert.strictEqual(G.name('wool_clothes'), 'Wool clothes'); assert.strictEqual(G.name('shoes'), 'Shoes');
+  K.put(w.st, w.shop, 'wool', 3); K.put(w.st, w.shop, 'leather', 1); K.put(w.st, w.shop, 'shoes', 7); for (let n = 0; n < 2; n++) P.produce(w.st, rooms); assert.strictEqual(say(w).shoes, 8, 'shoes stop at 8'); assert.strictEqual(say(w).wool_clothes, 2); assert.strictEqual(say(w).leather, 1, 'the leather is left'); }
 // ---- the lumberjack: the nearest tree, logs into a store, a sapling on the stump, a tree again after 24 hours; no store, no felling
 {
   const w = world(true), rooms = w.rooms(); worker(w, at(20, 3)); K.put(w.st, w.open, 'axe', 1);
