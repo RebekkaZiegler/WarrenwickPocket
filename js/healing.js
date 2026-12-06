@@ -101,6 +101,7 @@
       const best = LIST.filter((d) => doses(st, rooms, d) < STOCK && hasAll(st, rooms, brewNeed(d))).sort((a, b) => doses(st, rooms, a) - doses(st, rooms, b))[0]; if (!best) break;
       takeAll(st, rooms, brewNeed(best)); K().deposit(st, rooms, tile, medicineOf(best), 1, store(st, rooms)); made++; st.brewed = (st.brewed || 0) + 1;
     }
+    if (!made) { const Dy = typeof module !== 'undefined' ? require('./dyeing.js') : root.Dyeing; st.ground = (st.ground || 0) + Dy.grind(st, rooms, tile); } // (nothing urgent to brew: he grinds flowers into powder by the way)
     return made;
   }
   const sickList = (st) => adults(st).filter((c) => c.sick);

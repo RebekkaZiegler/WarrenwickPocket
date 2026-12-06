@@ -110,7 +110,7 @@
       { id: 'ramen', from: {dried_kelp:1,garlic:1,onion:1,raw_noodle:1,soy_sauce:2}, to: { ramen: 1 }, level: 4, cap: 6 },
       { id: 'sushi_roll', from: {cooked_rice:1,fish:1,garlic:1,dried_kelp:1,onion:1}, to: { sushi_roll: 1 }, level: 4, cap: 6 }] },
     weaver: { name: 'Weaver', recipes: [{ id: 'cloth', from: { flax: 3 }, to: { cloth: 1 } }, { id: 'wool_clothes', from: { wool: 3 }, to: { wool_clothes: 1 }, cap: 8 }, { id: 'linen_clothes', from: { flax: 3 }, to: { linen_clothes: 1 }, cap: 8 }, { id: 'shoes', from: { leather: 1 }, to: { shoes: 1 }, cap: 8 }].concat(Dy.weaverRecipes()) }, // (level 2: trimmed + dyed wool clothes, level 3: embroidered; dyeing.js)
-    dyer: { name: 'Dyer', recipes: Dy.dyerRecipes().concat([{ id: 'soap', from: { meat: 1, coal: 1 }, to: { soap: 2 }, cap: 12 }]) }, // (weaving.gd: wool clothes 3 wool, shoes 1 leather)
+    dyer: { name: 'Dyer', recipes: Dy.dyerRecipes().concat(Dy.grindRecipes(), [{ id: 'soap', from: { meat: 1, coal: 1 }, to: { soap: 2 }, cap: 12 }]) }, // (weaving.gd: wool clothes 3 wool, shoes 1 leather)
     // the baker (cooking.gd, level 1): 3 wheat -> bread dough -> 5 bread; 2 durum -> 2 flatbread. "keep": on its own the baker leaves this much of a good (the grain for the meals and the dough reserve of 24), an order ignores it
     // "cap": on its own the baker stops when the stores hold this many of the product (cooking.gd: no recipe hoards all the ingredients); he makes the kind of which there is least.
     // The dough is skipped: a recipe makes the baked food at once (3 wheat -> dough -> 5 bread; manchet dough 2 -> 2 breads; a batter or a raw pie -> one cake / pie).
@@ -297,7 +297,7 @@
           if (b.paused || (b.mode === 'times' && b.left <= 0) || (b.mode === 'until' && inStores(st, rooms, b.good) >= b.n)) continue;
           const q = all.find((z) => outOf(z) === b.good); if (q && can(q)) { cur = b; r = q; break; }
         }
-      } else r = kind === 'blacksmith' ? all.find((q) => inStores(st, rooms, Object.keys(q.to)[0]) < TOOL_STOCK && can(q)) : kind === 'baker' || kind === 'weaver' || kind === 'dyer' || kind === 'kitchen' ? all.filter((q) => can(q, true) && wanted(q)).sort((x, y) => held(outOf(x)) - held(outOf(y)))[0] : all.find((q) => can(q, true)); // (a smeltery smelts what is there: iron ore first, then gold ore)
+      } else r = kind === 'blacksmith' ? all.find((q) => inStores(st, rooms, Object.keys(q.to)[0]) < TOOL_STOCK && can(q)) : kind === 'baker' || kind === 'weaver' || kind === 'dyer' || kind === 'kitchen' ? ((l) => (l.some((q) => !q.idle) ? l.filter((q) => !q.idle) : l).sort((x, y) => held(outOf(x)) - held(outOf(y)))[0])(all.filter((q) => can(q, true) && wanted(q))) : all.find((q) => can(q, true)); // (a smeltery smelts what is there: iron ore first, then gold ore)
       if (!r) break;
       if (FUEL[kind]) { // fuel for the batch: a coal heats 8 items (the baker: or a log / plank, 1.5 items each); what is left carries over to the next batch
         const need = r.to[Object.keys(r.to)[0]];
@@ -383,6 +383,7 @@
   const SHELF_DAYS = { grain: 60, meals: 15, cured: 540, smoked: 540, flour: 540 }, DAMP_FACTOR = 2, DAMP_RADIUS = 3, SPOIL_HOUR = 6;
   for (let i = 0; i < Cr.NAMES.length; i++) if (Cr.isCrop(Cr.goodOf(i))) SHELF_DAYS[Cr.goodOf(i)] = 60; // (every raw crop keeps 60 days like grain)
   for (const g of Cr.VEGETABLES.concat(Cr.FRUIT_CROPS)) { SHELF_DAYS['pickled_' + g] = 540; SHELF_DAYS['dried_' + g] = 540; } // (vinegar keeps for ever: no entry)
+  for (const f of Dy.FLOWERS) { SHELF_DAYS['flower_' + f] = Dy.FLOWER_SHELF_DAYS; SHELF_DAYS[Dy.powderOf(f)] = Dy.POWDER_SHELF_DAYS; } // (flowers wilt in 6 days, powder keeps 360)
   for (const g of ['butter', 'cheddar', 'feta', 'cream_cheese']) SHELF_DAYS[g] = 60; // (raw food: dairy and eggs; yoghurt and everything baked are cooked food)
   for (const g of ['cooked_rice', 'chicken_broth', 'tortillas'].concat(["stew_trencher","steak_dinner","schnitzel","lamb_stew","hand_pie","fish_dinner","eggplant_dolma","borscht","pita_hummus","spicy_eggplant","stuffed_pepper","stuffed_pita","tacos","ramen","sushi_roll"])) SHELF_DAYS[g] = 15; // (cooked food; bowls, cornmeal, raw noodles and soy sauce keep)
   for (const g of ['yoghurt', 'cookie', 'mintchoco_cheesecake', 'lembas_scone', 'sugary_bread', 'manchet_bread', 'muffin', 'pumpkin_pie', 'milky_bread', 'cake', 'mushroom_pizza', 'cheese_pizza', 'plain_cheesecake']) SHELF_DAYS[g] = 15;

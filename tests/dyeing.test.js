@@ -21,8 +21,8 @@ assert.strictEqual(G.name('dyed_wool_red'), 'Dyed wool (red)'); assert.strictEqu
 Wd.flowersAt = realFlowers;
 // ---- the dyer: 3 wool + 1 pigment = 3 dyed wool; minerals work too
 { const w = world(); w.st.creative = true; const has = (g) => K.contents(w.st, w.chest)[g] || 0;
-  K.put(w.st, w.chest, 'wool', 6); K.put(w.st, w.chest, 'flower_poppy', 1); K.put(w.st, w.chest, 'coal', 1); G.work(w.st, w.rooms, 'dyer', { job: w.dyer }); assert.strictEqual(has('dyed_wool_red') + has('dyed_wool_black'), 3, 'one batch an hour'); G.work(w.st, w.rooms, 'dyer', { job: w.dyer });
-  assert.strictEqual(has('dyed_wool_red'), 3); assert.strictEqual(has('dyed_wool_black'), 3); assert.strictEqual(has('wool'), 0); assert.strictEqual(has('flower_poppy'), 0); assert.strictEqual(has('coal'), 0); }
+  K.put(w.st, w.chest, 'wool', 6); K.put(w.st, w.chest, 'powder_poppy', 1); K.put(w.st, w.chest, 'coal', 1); G.work(w.st, w.rooms, 'dyer', { job: w.dyer }); assert.strictEqual(has('dyed_wool_red') + has('dyed_wool_black'), 3, 'one batch an hour'); G.work(w.st, w.rooms, 'dyer', { job: w.dyer });
+  assert.strictEqual(has('dyed_wool_red'), 3); assert.strictEqual(has('dyed_wool_black'), 3); assert.strictEqual(has('wool'), 0); assert.strictEqual(has('powder_poppy'), 0); assert.strictEqual(has('coal'), 0); }
 // ---- the weaver: level 1 plain only, level 2 trim + dyed, level 3 embroidery
 { const w = world(); const names = (lv) => { w.st.levels = { [w.weaver]: lv }; return G.recipesAt(w.st, 'weaver', w.weaver).map((q) => Object.keys(q.to)[0]); };
   assert.ok(!names(1).some((g) => /_t\d/.test(g))); assert.ok(names(2).includes('wool_clothes_red_t2') && names(2).includes('linen_clothes_t2') && !names(2).includes('wool_clothes_red_t3')); assert.ok(names(3).includes('wool_clothes_red_t3') && names(3).includes('wool_clothes_t3'));
@@ -36,5 +36,13 @@ Wd.flowersAt = realFlowers;
   assert.strictEqual(Cl.look({ clothes: 'wool' }).tier, 1); }
 // ---- the card: coloured recipes are summed up, the others stay
 { const w = world(); w.st.levels = { [w.weaver]: 3 }; const recs = G.recipesAt(w.st, 'weaver', w.weaver), sp = Dy.cardSplit(recs); assert.strictEqual(sp.coloured.length, 24); assert.strictEqual(sp.shown.length + sp.coloured.length, recs.length); assert.ok(sp.shown.length <= 12, 'a short list: ' + sp.shown.length); assert.ok(sp.shown.some((q) => q.to.wool_clothes_t3)); }
+// ---- flowers WILT (6 days), powder keeps (360); the dyer grinds flowers by the way, but only when nothing more urgent can be made; the alchemist too
+{ const w = world(); const has = (g) => K.contents(w.st, w.chest)[g] || 0; assert.strictEqual(G.SHELF_DAYS.flower_poppy, 6); assert.strictEqual(G.SHELF_DAYS.powder_poppy, 360);
+  K.put(w.st, w.chest, 'flower_poppy', 10); K.put(w.st, w.chest, 'powder_daisy', 10); for (let d = 0; d < 60; d++) G.spoil(w.st, 1); assert.ok(has('flower_poppy') < 10, 'flowers wilt'); assert.ok(has('powder_daisy') >= 8, 'powder keeps for months: ' + has('powder_daisy')); assert.ok(has('flower_poppy') <= 1, 'the flowers are gone after two months'); }
+{ const w = world(); const has = (g) => K.contents(w.st, w.chest)[g] || 0; K.put(w.st, w.chest, 'flower_poppy', 5); K.put(w.st, w.chest, 'flower_daisy', 2);
+  G.work(w.st, w.rooms, 'dyer', { job: w.dyer }); assert.strictEqual(has('powder_poppy') + has('powder_daisy'), 1, 'idle dyer: grinds one a batch'); for (let h = 0; h < 12; h++) G.work(w.st, w.rooms, 'dyer', { job: w.dyer }); assert.strictEqual(has('flower_poppy') + has('flower_daisy'), 0, 'all ground in the end'); assert.ok(has('powder_poppy') + has('powder_daisy') <= 20);
+  // an urgent dye order comes first: wool + powder + coal on hand -> he dyes, he does not grind
+  K.put(w.st, w.chest, 'flower_poppy', 3); K.put(w.st, w.chest, 'wool', 3); K.put(w.st, w.chest, 'coal', 1); const before = has('flower_poppy'); G.work(w.st, w.rooms, 'dyer', { job: w.dyer }); assert.strictEqual(has('dyed_wool_black') + has('dyed_wool_red') + has('dyed_wool_white'), 3, 'dyeing first'); assert.strictEqual(has('flower_poppy'), before, 'no grinding while there is something to dye'); }
+{ const w = world(); const has = (g) => K.contents(w.st, w.chest)[g] || 0; w.st.floors[0].cells[at(15, 6)] = { t: 'item', kind: 'alchemist' }; K.put(w.st, w.chest, 'flower_orchid', 4); const He = require('../js/healing.js'); assert.strictEqual(He.brew(w.st, w.rooms, at(15, 6)), 0); assert.strictEqual(has('powder_orchid'), 3, 'the idle alchemist grinds 3 an hour'); }
 Wd.biomeAt = realBiome;
 console.log('RESULT: PASS (florist picks flowers, dyer dyes with flowers and minerals, weaver levels 2/3, residents wear coloured and detailed clothes)');

@@ -784,7 +784,7 @@
     if (c && p && c.kind === 'fisherman') lines.push(...Fishing.info(st, rooms, i));
     if (c && p && c.kind === 'florist') lines.push('Picks up to ' + Dyeing.FLOWERS_PER_HOUR + ' wild flowers an hour within ' + Dyeing.FLOWER_RADIUS + ' tiles (poppy, dandelion, cornflower, daisy; orchid, hibiscus, heliconia, bromeliad in the rainforest) into a store. The dyer uses them as pigments. Picked so far: ' + ((st.florists && st.florists[i]) || 0) + '.');
     if (c && p && c.kind === 'laundry') lines.push(...Laundry.info(st, rooms, i));
-    if (c && p && c.kind === 'dyer') lines.push('Dyes 3 wool with 1 pigment: a flower from the florist or a mineral (coal = black, iron ore = brown, gold ore = gold, diamond = teal). Weavers of level 2 and 3 sew coloured, trimmed and embroidered clothes from it.');
+    if (c && p && c.kind === 'dyer') lines.push('Dyes 3 wool with 1 pigment: flower POWDER (flowers from the florist wilt in 6 days; the dyer grinds them into powder, which keeps 360 days, whenever he has nothing more urgent) or a mineral (coal = black, iron ore = brown, gold ore = gold, diamond = teal). Weavers of level 2 and 3 sew coloured, trimmed and embroidered clothes from it.');
     if (c && p && c.kind === 'beekeeper') { lines.push(...Beekeeping.info(st, rooms, i)); buttons.push({ label: 'Collects: ' + Beekeeping.apiary(st, i).collect + ' (change)', act: 'beecollect' }); }
     if (c && p && (c.kind === 'hospital' || c.kind === 'alchemist')) lines.push(...Healing.info(st, rooms, i));
     if (c && p && c.kind === 'planter') { lines.push(...Planting.info(st, i)); Planting.fields(st, i).forEach((q, k) => buttons.push({ label: 'Field ' + (k + 1) + ': ' + (q ? Planting.PLANT_NAMES[q] : 'empty') + ' (change)', act: 'planterfield', arg: k })); }

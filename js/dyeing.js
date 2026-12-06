@@ -15,6 +15,8 @@
   const FIBRES = ['wool', 'linen'], TIERS = [1, 2, 3], TIER_NAMES = { 1: '', 2: 'trimmed ', 3: 'embroidered ' };
   const FLOWER_RADIUS = 12, FLOWERS_PER_HOUR = 3, FLOWER_KEEP = 12;
   const dyed = (c) => 'dyed_wool_' + c;
+  const powderOf = (f) => 'powder_' + f, FLOWER_SHELF_DAYS = 6, POWDER_SHELF_DAYS = 360, POWDER_KEEP = 10, GRIND_PER_HOUR = 3;
+  const pigmentOf = (c) => { const p = COLOURS[c][2]; return p.indexOf('flower_') === 0 ? powderOf(p.slice(7)) : p; }; // (a plant dye is used as POWDER, a mineral as it is)
   const garmentId = (fibre, colour, tier) => fibre + '_clothes' + (colour ? '_' + colour : '') + (tier > 1 ? '_t' + tier : '');
   // every garment good: [{ id, fibre, colour, tier }]
   const GARMENTS = [];
@@ -27,12 +29,14 @@
   const garmentName = (g) => cap((g.colour ? COLOURS[g.colour][0].toLowerCase() + ' ' : '') + g.fibre + ' clothes' + (g.tier > 1 ? ' (' + TIER_NAMES[g.tier].trim() + ')' : ''));
   // recipes for the weaver (level 2: trim and dyed wool; level 3: embroidery) and the dyer
   const weaverRecipes = () => GARMENTS.filter((g) => g.tier > 1).map((g) => ({ id: g.id, from: g.colour ? { [dyed(g.colour)]: 3 } : g.fibre === 'wool' ? { wool: 3 } : { flax: 3 }, to: { [g.id]: 1 }, level: g.tier, cap: 4 }));
-  const dyerRecipes = () => Object.entries(COLOURS).map(([c, v]) => ({ id: dyed(c), from: { wool: 3, [v[2]]: 1 }, to: { [dyed(c)]: 3 }, cap: 12 }));
+  const dyerRecipes = () => Object.entries(COLOURS).map(([c, v]) => ({ id: dyed(c), from: { wool: 3, [pigmentOf(c)]: 1 }, to: { [dyed(c)]: 3 }, cap: 12 }));
+  // the grinding of flowers into powder: done by the dyer and the alchemist only when they have nothing more urgent (idle: true)
+  const grindRecipes = () => FLOWERS.map((f) => ({ id: powderOf(f), from: { ['flower_' + f]: 1 }, to: { [powderOf(f)]: 1 }, cap: POWDER_KEEP, idle: true }));
   // names and where-from texts for goods.js
   function names() {
     const N = {}, S = {};
-    for (const f of FLOWERS) { N['flower_' + f] = cap(f); S['flower_' + f] = 'A florist picks it where it grows wild. A PIGMENT: the dyer dyes wool with it.'; }
-    for (const [c, v] of Object.entries(COLOURS)) { N[dyed(c)] = 'Dyed wool (' + v[0].toLowerCase() + ')'; S[dyed(c)] = 'The dyer dyes 3 wool with 1 ' + ({ coal: 'coal', ore: 'iron ore', goldore: 'gold ore', diamond: 'diamond' }[v[2]] || v[2].replace('flower_', '')) + ': 3 ' + v[0].toLowerCase() + ' wool. A level 2 weaver makes coloured clothes of it.'; }
+    for (const f of FLOWERS) { N['flower_' + f] = cap(f); S['flower_' + f] = 'A florist picks it where it grows wild. It WILTHERS after ' + FLOWER_SHELF_DAYS + ' days: the dyer and the alchemist grind it into powder when they have nothing more urgent to do.'.replace('WILTHERS', 'wilts'); N[powderOf(f)] = cap(f) + ' powder'; S[powderOf(f)] = 'Ground ' + f + ' flowers (the dyer or the alchemist, when idle): keeps ' + POWDER_SHELF_DAYS + ' days. The pigment the dyer dyes wool with.'; }
+    for (const [c, v] of Object.entries(COLOURS)) { N[dyed(c)] = 'Dyed wool (' + v[0].toLowerCase() + ')'; S[dyed(c)] = 'The dyer dyes 3 wool with 1 ' + ({ coal: 'coal', ore: 'iron ore', goldore: 'gold ore', diamond: 'diamond' }[v[2]] || v[2].replace('flower_', '') + ' powder') + ': 3 ' + v[0].toLowerCase() + ' wool. A level 2 weaver makes coloured clothes of it.'; }
     for (const g of GARMENTS) if (g.tier > 1) { N[g.id] = garmentName(g); S[g.id] = 'A weaver of level ' + g.tier + (g.tier === 2 ? ' sews it with a small trim' : ' embroiders it') + ' from ' + (g.colour ? '3 ' + COLOURS[g.colour][0].toLowerCase() + ' wool' : g.fibre === 'wool' ? '3 wool' : '3 flax') + '. Residents change into it when their clothes are worn out or do not fit the weather.'; }
     return { N, S };
   }
@@ -62,6 +66,17 @@
   }
   // the card of a block lists every recipe with buttons; the 24 coloured garments would drown it, so they are summed up in one line (they stay available as ORDERS and in the worker's automatic work)
   function cardSplit(recs) { const coloured = (q) => { const g = parse(Object.keys(q.to)[0]); return !!(g && g.colour); }; return { shown: recs.filter((q) => !coloured(q)), coloured: recs.filter(coloured) }; }
-  const api = { cardSplit, COLOURS, FLOWERS, FIBRES, TIERS, FLOWER_RADIUS, FLOWERS_PER_HOUR, FLOWER_KEEP, dyed, garmentId, GARMENTS, parse, garments, garmentName, weaverRecipes, dyerRecipes, names, detail, look, florist };
+  // grinding by the way (the alchemist): up to GRIND_PER_HOUR flowers from the stores into powder, the kinds he holds fewest powder of first; returns how many
+  function grind(st, rooms, tile, max) {
+    const K = typeof module !== 'undefined' ? require('./stock.js') : root.Stock, C = typeof module !== 'undefined' ? require('./citizens.js') : root.Citizens, ok = (k) => C.chestKind(st, rooms, k).kind === 'public';
+    const held = (g) => K.chests(st, rooms).reduce((n, k) => n + (ok(k) ? (K.contents(st, k)[g] || 0) : 0), 0); let n = 0;
+    while (n < (max == null ? GRIND_PER_HOUR : max)) {
+      const f = FLOWERS.filter((x) => held('flower_' + x) > 0 && held(powderOf(x)) < POWDER_KEEP).sort((a, b) => held(powderOf(a)) - held(powderOf(b)))[0]; if (!f) break;
+      const chest = K.nearest(st, rooms, tile, (k) => ok(k) && (K.contents(st, k)['flower_' + f] || 0) > 0); if (chest == null) break;
+      if (K.deposit(st, rooms, tile, powderOf(f), 1, ok).n < 1) break; K.remove(st, chest, 'flower_' + f, 1); n++;
+    }
+    return n;
+  }
+  const api = { powderOf, pigmentOf, grindRecipes, grind, FLOWER_SHELF_DAYS, POWDER_SHELF_DAYS, POWDER_KEEP, GRIND_PER_HOUR, cardSplit, COLOURS, FLOWERS, FIBRES, TIERS, FLOWER_RADIUS, FLOWERS_PER_HOUR, FLOWER_KEEP, dyed, garmentId, GARMENTS, parse, garments, garmentName, weaverRecipes, dyerRecipes, names, detail, look, florist };
   if (typeof module !== 'undefined') module.exports = api; else root.Dyeing = api;
 })(typeof window !== 'undefined' ? window : globalThis);
