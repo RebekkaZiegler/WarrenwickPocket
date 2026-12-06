@@ -517,7 +517,7 @@
     for (const [d, col] of [['influenza', '#7ac8d8'], ['measles', '#e8a0b8'], ['smallpox', '#a890d8']]) MORE['g_medicine_' + d] = () => outline(mk(16, 16, (r) => { r(6, 2, 4, 3, '#8a6a42'); r(5, 5, 6, 9, col); r(5, 5, 6, 2, '#ffffff'); r(6, 8, 1, 4, '#ffffff'); r(7, 9, 3, 1, '#c82a2a'); r(8, 8, 1, 3, '#c82a2a'); }), OL);
     MORE.g_candle = () => outline(mk(16, 16, (r) => { r(5, 12, 6, 2, '#c9a24a'); r(7, 5, 2, 7, '#fff6e0'); r(6, 4, 4, 2, '#e8dcb8'); r(7, 1, 2, 3, '#ff9a3a'); r(7, 2, 2, 1, '#ffe070'); }), OL);
     MORE.candle_out = () => outline(mk(16, 22, (r) => { r(5, 19, 6, 2, '#c9a24a'); r(7, 15, 2, 4, '#c9a24a'); r(6, 14, 4, 2, '#a88438'); r(7, 12, 2, 2, '#8a7a5a'); r(7, 11, 1, 1, '#3a2a1a'); }), OL);
-    { const D = root.Dyeing; // the goods of the florist, the dyer and the finer weaver
+    { const D = typeof module !== 'undefined' ? require('./dyeing.js') : root.Dyeing; // the goods of the florist, the dyer and the finer weaver
       const FCOL = { poppy: '#d8402a', dandelion: '#f0d030', cornflower: '#4a6ad8', daisy: '#f4f4f0', orchid: '#a860c8', hibiscus: '#f06a98', heliconia: '#f08a2a', bromeliad: '#6ab84a' };
       for (const f of D.FLOWERS) MORE['g_powder_' + f] = () => outline(mk(16, 16, (r) => { r(3, 10, 10, 3, FCOL[f]); r(4, 8, 8, 2, FCOL[f]); r(6, 6, 4, 2, FCOL[f]); r(4, 10, 3, 1, 'rgba(255,255,255,0.4)'); r(10, 11, 2, 1, 'rgba(0,0,0,0.2)'); }), OL);
       for (const f of D.FLOWERS) MORE['g_flower_' + f] = () => outline(mk(16, 16, (r) => { r(7, 8, 2, 7, '#4a8a3a'); r(4, 3, 3, 3, FCOL[f]); r(9, 3, 3, 3, FCOL[f]); r(6, 1, 4, 3, FCOL[f]); r(6, 5, 4, 3, FCOL[f]); r(7, 4, 2, 2, '#f8e060'); }), OL);

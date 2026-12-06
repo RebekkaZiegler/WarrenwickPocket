@@ -54,6 +54,16 @@
     }
     return n;
   }
+  // what the resident's card says about the next wash: where, what it costs, what it does to the garment (null without worn clothes)
+  function quote(st, rooms, c) {
+    if (!c || c.guest || c.child || !c.clothes) return [];
+    const dirt = Math.round(c.dirt || 0), at = tn(st, 'laundry.washAt'), ls = laundries(st); if (!ls.length) return ['Dirt ' + dirt + ' of 100. There is no laundry in town: nobody can wash his clothes.'];
+    const open = ls.filter((t) => staffed(st, t)); if (!open.length) return ['Dirt ' + dirt + ' of 100. The laundry has no launderer on the job.'];
+    const near = open.sort((a, b) => Math.hypot(c.x - (a % st.w), c.y - Math.floor(a / st.w)) - Math.hypot(c.x - (b % st.w), c.y - Math.floor(b / st.w)))[0], lv = lvOf(st, near), price = tn(st, 'laundry.price');
+    const soap = (stateOf(st, near).soapLeft || 0) > 0 || K().chests(st, rooms).some((k) => C().chestKind(st, rooms, k).kind === 'public' && (K().contents(st, k).soap || 0) > 0), tier = tierOf(c);
+    const loss = Math.round(lifeOf(tier, st) * (soap ? WEAR_SOAP : WEAR)[lv] * tn(st, 'laundry.wearPct') / 100 * resistOf(tier, st));
+    return ['Dirt ' + dirt + ' of 100: ' + (dirt >= at ? 'goes to the ' + LEVEL_NAMES[lv].toLowerCase() + ' at ' + tn(st, 'laundry.hour') + ':00' + ((c.money || 0) >= price ? '' : ' - but he cannot pay yet') : 'washed from ' + at) + ' for ' + price + ' coins' + (soap ? ' (with soap)' : ' (no soap in stock)') + '; the wash costs about ' + loss + ' of the ' + Math.round(c.clothesDays || 0) + ' days it has left.'];
+  }
   function info(st, rooms, tile) {
     const lv = lvOf(st, tile), s = stateOf(st, tile), out = [];
     out.push(LEVEL_NAMES[lv] + ': washes ' + Math.max(1, Math.round(CAPACITY[lv] * tn(st, 'laundry.capacityPct') / 100)) + ' garments a day for ' + tn(st, 'laundry.price') + ' coins each (' + tn(st, 'laundry.hour') + ':00, garments with dirt of ' + tn(st, 'laundry.washAt') + ' or more). Removes ' + Math.round(CLEAN[lv] * 100) + ' % of the dirt, with soap ' + Math.round(CLEAN_SOAP[lv] * 100) + ' %.');
@@ -61,6 +71,6 @@
     out.push(staffed(st, tile) ? 'Washed so far: ' + s.washed + ' garments, ' + s.income + ' coins.' : 'No launderer on the job: nothing is washed.');
     return out;
   }
-  const api = { WASH_HOUR, WASH_AT, PRICE, SOAP_WASHES, LEVEL_NAMES, CAPACITY, CLEAN, CLEAN_SOAP, WEAR, WEAR_SOAP, LIFE, RESIST, tierOf, lifeOf, resistOf, isLaundry, laundries, staffed, stateOf, wash, daily, info };
+  const api = { WASH_HOUR, WASH_AT, PRICE, SOAP_WASHES, LEVEL_NAMES, CAPACITY, CLEAN, CLEAN_SOAP, WEAR, WEAR_SOAP, LIFE, RESIST, tierOf, lifeOf, resistOf, quote, isLaundry, laundries, staffed, stateOf, wash, daily, info };
   if (typeof module !== 'undefined') module.exports = api; else root.Laundry = api;
 })(typeof window !== 'undefined' ? window : globalThis);
