@@ -20,6 +20,10 @@
   NAMES.flatbread = 'Flatbread'; SOURCE.flatbread = 'Bake it at a Baker block (2 durum -> 2 flatbread; needs fuel). Cooked food: keeps 15 days.';
   Object.assign(NAMES, { wool: 'Wool', milk: 'Milk', egg: 'Egg', meat: 'Meat', leather: 'Leather' });
   Object.assign(SOURCE, { wool: 'A shepherd gets it from sheep and llamas (every 24 hours per adult). No use yet.', milk: 'A cowhand gets it from cows, goats, reindeer and camels (every 12 hours per adult).', egg: 'A chicken herder gets it from chickens, cassowaries and penguins (every 8 hours per adult).', meat: 'A herder butchers the surplus of his herd (needs an axe in a store). All meat is one kind. Raw: the cook makes meals of it.', leather: 'Every butchered animal gives 1 leather. No use yet.' });
+  Object.assign(NAMES, { butter: 'Butter', cheddar: 'Cheddar', feta: 'Feta', yoghurt: 'Yoghurt', cream_cheese: 'Cream cheese', manchet_bread: 'Manchet bread', muffin: 'Muffin', pumpkin_pie: 'Pumpkin pie', milky_bread: 'Milky bread', cake: 'Cake', mushroom_pizza: 'Mushroom pizza', cheese_pizza: 'Cheese pizza', plain_cheesecake: 'Cheesecake', sugar: 'Sugar' });
+  for (const g of ['butter', 'cheddar', 'feta', 'yoghurt', 'cream_cheese']) SOURCE[g] = 'The cook makes it from milk by the way (butter 6 milk -> 3, cheddar 4 -> 2, feta 2 -> 1, yoghurt 2 -> 2, cream cheese 4 -> 2); he keeps 8 of each.';
+  for (const g of ['manchet_bread', 'muffin', 'pumpkin_pie', 'milky_bread', 'cake', 'mushroom_pizza', 'cheese_pizza', 'plain_cheesecake']) SOURCE[g] = 'Bake it at a Baker block' + ({ pumpkin_pie: ' of level 3', milky_bread: ' of level 4', cake: ' of level 4', mushroom_pizza: ' of level 4', cheese_pizza: ' of level 4', plain_cheesecake: ' of level 4' }[g] || '') + ' (needs fuel; the ingredients are on its card).';
+  SOURCE.sugar = 'The planter turns sugar cane into sugar.';
   NAMES.golden_bread = 'Golden bread'; SOURCE.golden_bread = 'Bake it at a Baker block of level 5 (8 durum + 1 gold -> 4 golden bread; needs fuel).';
   NAMES.vinegar = 'Vinegar'; SOURCE.vinegar = 'The cook makes it from fruit above 12 fresh ones (1 fruit = 10 vinegar, up to 30): it keeps for ever.';
   for (const g of Cr.VEGETABLES.concat(Cr.FRUIT_CROPS)) { const n = NAMES[g] || g; NAMES['pickled_' + g] = 'Pickled ' + n.toLowerCase(); NAMES['dried_' + g] = 'Dried ' + n.toLowerCase();
@@ -64,8 +68,18 @@
     blacksmith: { name: 'Blacksmith', recipes: [{ id: 'axe', from: { wood: 5 }, to: { axe: 1 } }, { id: 'axe_stone', from: { stone: 3, wood: 2 }, to: { axe_stone: 1 } }, { id: 'axe_iron', from: { iron: 3, wood: 2 }, to: { axe_iron: 1 } }, { id: 'axe_gold', from: { gold: 3, wood: 2 }, to: { axe_gold: 1 } }, { id: 'axe_diamond', from: { diamond: 3, wood: 2 }, to: { axe_diamond: 1 } }, { id: 'pickaxe', from: { wood: 5 }, to: { pickaxe: 1 } }, { id: 'pickaxe_stone', from: { stone: 3, wood: 2 }, to: { pickaxe_stone: 1 } }, { id: 'pickaxe_iron', from: { iron: 3, wood: 2 }, to: { pickaxe_iron: 1 } }, { id: 'pickaxe_gold', from: { gold: 3, wood: 2 }, to: { pickaxe_gold: 1 } }, { id: 'pickaxe_diamond', from: { diamond: 3, wood: 2 }, to: { pickaxe_diamond: 1 } }] },
     weaver: { name: 'Weaver', recipes: [{ id: 'cloth', from: { flax: 3 }, to: { cloth: 1 } }] },
     // the baker (cooking.gd, level 1): 3 wheat -> bread dough -> 5 bread; 2 durum -> 2 flatbread. "keep": on its own the baker leaves this much of a good (the grain for the meals and the dough reserve of 24), an order ignores it
-    baker: { name: 'Baker', recipes: [{ id: 'bread', from: { grain: 3 }, to: { bread: 5 }, keep: { grain: 24 } }, { id: 'flatbread', from: { durum: 2 }, to: { flatbread: 2 } },
-      { id: 'golden_bread', from: { durum: 8, gold: 1 }, to: { golden_bread: 4 }, level: 5 }] }, // (cooking.gd: level 5)
+    // "cap": on its own the baker stops when the stores hold this many of the product (cooking.gd: no recipe hoards all the ingredients); he makes the kind of which there is least.
+    // The dough is skipped: a recipe makes the baked food at once (3 wheat -> dough -> 5 bread; manchet dough 2 -> 2 breads; a batter or a raw pie -> one cake / pie).
+    baker: { name: 'Baker', recipes: [{ id: 'bread', from: { grain: 3 }, to: { bread: 5 }, keep: { grain: 24 } }, { id: 'flatbread', from: { durum: 2 }, to: { flatbread: 2 }, cap: 8 },
+      { id: 'manchet_bread', from: { durum: 2, butter: 1 }, to: { manchet_bread: 2 } },
+      { id: 'muffin', from: { durum: 1, butter: 1, sugar: 1, egg: 1, berries: 1 }, to: { muffin: 1 } },
+      { id: 'pumpkin_pie', from: { pumpkin: 1, sugar: 1, egg: 1 }, to: { pumpkin_pie: 1 }, level: 3, cap: 2 },
+      { id: 'milky_bread', from: { durum: 8, milk: 1 }, to: { milky_bread: 4 }, level: 4, cap: 8 },
+      { id: 'cake', from: { grain: 3, milk: 3, sugar: 2, egg: 1 }, to: { cake: 1 }, level: 4, cap: 2 },
+      { id: 'mushroom_pizza', from: { durum: 2, tomato: 2, garlic: 1, cheddar: 1, mushroom: 2 }, to: { mushroom_pizza: 1 }, level: 4, cap: 8 },
+      { id: 'cheese_pizza', from: { durum: 3, tomato: 2, garlic: 1, cheddar: 1 }, to: { cheese_pizza: 2 }, level: 4, cap: 8 },
+      { id: 'plain_cheesecake', from: { cream_cheese: 2, durum: 1, butter: 1, sugar: 1, egg: 2 }, to: { plain_cheesecake: 1 }, level: 4, cap: 4 },
+      { id: 'golden_bread', from: { durum: 8, gold: 1 }, to: { golden_bread: 4 }, level: 5, cap: 8 }] }, // (cooking.gd: level 5)
   };
   // how many times could this recipe be done with the bag?
   function canCraft(st, station, id) {
@@ -220,14 +234,14 @@
     for (let t = 0; t < RATE[kind]; t++) {
       // (the toolsmith picks the first tool that the stores lack and that he can make from what is there; the others have one recipe)
       const held = (g) => K.chests(st, rooms).reduce((n, k) => n + (public_(k) ? (K.contents(st, k)[g] || 0) : 0), 0);
-      const can = (q, auto) => Object.entries(q.from).every(([g, n]) => K.chests(st, rooms).some((k) => public_(k) && (K.contents(st, k)[g] || 0) >= n)) && (!auto || !q.keep || Object.entries(q.keep).every(([g, n]) => held(g) >= n + q.from[g]));
+      const can = (q, auto) => Object.entries(q.from).every(([g, n]) => K.chests(st, rooms).some((k) => public_(k) && (K.contents(st, k)[g] || 0) >= n)) && (!auto || !q.keep || Object.entries(q.keep).every(([g, n]) => held(g) >= n + q.from[g])) && (!auto || !q.cap || held(outOf(q)) < q.cap);
       const bills = billsOf(st, tile); let cur = null, r = null;
       if (bills.length || (st.billed && st.billed[tile])) {
         for (const b of bills) {
           if (b.paused || (b.mode === 'times' && b.left <= 0) || (b.mode === 'until' && inStores(st, rooms, b.good) >= b.n)) continue;
           const q = all.find((z) => outOf(z) === b.good); if (q && can(q)) { cur = b; r = q; break; }
         }
-      } else r = kind === 'blacksmith' ? all.find((q) => inStores(st, rooms, Object.keys(q.to)[0]) < TOOL_STOCK && can(q)) : all.find((q) => can(q, true)); // (a smeltery smelts what is there: iron ore first, then gold ore)
+      } else r = kind === 'blacksmith' ? all.find((q) => inStores(st, rooms, Object.keys(q.to)[0]) < TOOL_STOCK && can(q)) : kind === 'baker' ? all.filter((q) => can(q, true)).sort((x, y) => held(outOf(x)) - held(outOf(y)))[0] : all.find((q) => can(q, true)); // (a smeltery smelts what is there: iron ore first, then gold ore)
       if (!r) break;
       if (FUEL[kind]) { // fuel for the batch: a coal heats 8 items (the baker: or a log / plank, 1.5 items each); what is left carries over to the next batch
         const need = r.to[Object.keys(r.to)[0]];
@@ -313,6 +327,8 @@
   const SHELF_DAYS = { grain: 60, meals: 15, cured: 540, smoked: 540, flour: 540 }, DAMP_FACTOR = 2, DAMP_RADIUS = 3, SPOIL_HOUR = 6;
   for (let i = 0; i < Cr.NAMES.length; i++) if (Cr.isCrop(Cr.goodOf(i))) SHELF_DAYS[Cr.goodOf(i)] = 60; // (every raw crop keeps 60 days like grain)
   for (const g of Cr.VEGETABLES.concat(Cr.FRUIT_CROPS)) { SHELF_DAYS['pickled_' + g] = 540; SHELF_DAYS['dried_' + g] = 540; } // (vinegar keeps for ever: no entry)
+  for (const g of ['butter', 'cheddar', 'feta', 'cream_cheese']) SHELF_DAYS[g] = 60; // (raw food: dairy and eggs; yoghurt and everything baked are cooked food)
+  for (const g of ['yoghurt', 'manchet_bread', 'muffin', 'pumpkin_pie', 'milky_bread', 'cake', 'mushroom_pizza', 'cheese_pizza', 'plain_cheesecake']) SHELF_DAYS[g] = 15;
   SHELF_DAYS.meat = 60; SHELF_DAYS.egg = 60; SHELF_DAYS.milk = 60; SHELF_DAYS.bread = 15; SHELF_DAYS.flatbread = 15; SHELF_DAYS.golden_bread = 15; // (baked: cooked food)
   const SHELF = {}, ROT = {}; for (const g of Object.keys(SHELF_DAYS)) { SHELF[g] = SHELF_DAYS[g] * 24; ROT[g] = 1 / SHELF_DAYS[g]; } // ROT: the part that goes bad per DAY
   function damp(st, i) {
@@ -410,10 +426,22 @@
     }
     return made;
   }
+  // DAIRY (cooking.gd, the cook's craft): milk -> butter (6 -> 3), cheddar (4 -> 2), feta (2 -> 1), yoghurt (2 -> 2), cream cheese (4 -> 2); he makes the product of which there is least until the stores hold DAIRY_STOCK 8 of it
+  const DAIRY = [{ out: 'butter', milk: 6, n: 3 }, { out: 'cheddar', milk: 4, n: 2 }, { out: 'feta', milk: 2, n: 1 }, { out: 'yoghurt', milk: 2, n: 2 }, { out: 'cream_cheese', milk: 4, n: 2 }], DAIRY_STOCK = 8;
+  function dairy(st, rooms, budget) {
+    const p = pantry(st, rooms); let made = 0;
+    while (made < budget) {
+      const r = DAIRY.filter((d) => p.total(d.out) < DAIRY_STOCK && p.total('milk') >= d.milk).sort((a, b) => p.total(a.out) - p.total(b.out))[0]; if (!r) break;
+      if (p.chests.reduce((n, k) => n + K.CAP - K.total(st, k), 0) < r.n) break;
+      p.take('milk', r.milk); p.give(r.out, r.n); made++; st[r.out + 'Made'] = (st[r.out + 'Made'] || 0) + r.n;
+    }
+    return made;
+  }
   // ONE hour of preserving "by the way": at most CURE_BATCH items per hour (6 at full speed), in the original's order: vinegar, salt, pickles, smoking, drying, then flour
   function preserve(st, rooms, tile) {
     let left = CURE_BATCH;
-    left -= vinegar(st, rooms, left);
+    left -= dairy(st, rooms, left);
+    if (left > 0) left -= vinegar(st, rooms, left);
     if (left > 0) left -= cure(st, rooms, tile, left);
     if (left > 0) left -= pickle(st, rooms, left);
     if (left > 0) left -= smoke(st, rooms, tile, left);
@@ -432,6 +460,6 @@
     }
   }
 
-  const api = { SHELF, SHELF_DAYS, RICH, billsOf, addBill, clearBills, removeBill, pauseBill, billText, MAX_BILLS, spoil, damp, cure, smoke, flour, MAX_LEVEL, LEVELED, levelOf, upgradeCost, upgrade, recipesAt, vinegar, pickle, dry, preserve, WHEAT_RESERVE, ROT, RESERVE_FRESH, SPOIL_HOUR, MINERALS, FUEL, TOOLS, bestTool, wear, worn, fetch, putAll, takeAll, isStore, work, workshop, lumberjack, mine, hourly, RATE, LUMBER_RANGE, SAPLING_HOURS, stockNeeds, giveChest, WANT_MEALS, WANT_GRAIN, NAMES, SOURCE, name, list, me, have, add, take, harvestInfo, harvest, STATIONS, canCraft, craft, needs, give };
+  const api = { SHELF, SHELF_DAYS, RICH, billsOf, addBill, clearBills, removeBill, pauseBill, billText, MAX_BILLS, spoil, damp, cure, smoke, flour, dairy, DAIRY_STOCK, MAX_LEVEL, LEVELED, levelOf, upgradeCost, upgrade, recipesAt, vinegar, pickle, dry, preserve, WHEAT_RESERVE, ROT, RESERVE_FRESH, SPOIL_HOUR, MINERALS, FUEL, TOOLS, bestTool, wear, worn, fetch, putAll, takeAll, isStore, work, workshop, lumberjack, mine, hourly, RATE, LUMBER_RANGE, SAPLING_HOURS, stockNeeds, giveChest, WANT_MEALS, WANT_GRAIN, NAMES, SOURCE, name, list, me, have, add, take, harvestInfo, harvest, STATIONS, canCraft, craft, needs, give };
   if (typeof module !== 'undefined') module.exports = api; else root.Goods = api;
 })(typeof window !== 'undefined' ? window : globalThis);

@@ -445,6 +445,17 @@
     MORE.g_bread = () => outline(mk(16, 16, (r) => { r(2, 6, 12, 7, '#c88a3a'); r(3, 5, 10, 2, '#d9a050'); r(2, 12, 12, 1, '#8a5a22'); r(5, 7, 1, 3, '#a8692a'); r(8, 7, 1, 3, '#a8692a'); r(11, 7, 1, 3, '#a8692a'); }), OL);
     MORE.g_golden_bread = () => outline(mk(16, 16, (r) => { r(2, 6, 12, 7, '#e0b030'); r(3, 5, 10, 2, '#f6d860'); r(2, 12, 12, 1, '#a07818'); r(5, 7, 1, 3, '#c09020'); r(8, 7, 1, 3, '#c09020'); r(11, 7, 1, 3, '#c09020'); r(4, 6, 2, 1, '#fff6b0'); }), OL);
     MORE.g_flatbread = () => outline(mk(16, 16, (r) => { r(2, 8, 12, 4, '#e0b868'); r(3, 7, 10, 1, '#e8c680'); r(4, 9, 2, 1, '#b8863c'); r(9, 10, 2, 1, '#b8863c'); }), OL);
+    // dairy and baked foods: a few shapes in the colours of the food
+    const sh = { jar: (r, a, b) => { r(4, 4, 8, 2, '#8a5a2a'); r(3, 6, 10, 8, a); r(3, 6, 10, 1, b); r(5, 9, 6, 3, b); },
+      round: (r, a, b) => { r(2, 8, 12, 5, a); r(3, 6, 10, 3, b); r(4, 5, 8, 1, b); r(2, 12, 12, 1, '#00000030'); r(5, 7, 2, 1, '#ffffff66'); },
+      loaf: (r, a, b) => { r(2, 7, 12, 6, a); r(3, 5, 10, 3, b); r(5, 6, 1, 3, a); r(8, 6, 1, 3, a); r(11, 6, 1, 3, a); },
+      wedge: (r, a, b) => { r(2, 9, 12, 4, a); r(4, 7, 9, 2, b); r(6, 5, 6, 2, b); r(5, 10, 2, 2, b); r(10, 9, 2, 2, b); },
+      disc: (r, a, b) => { r(2, 5, 12, 8, '#d8a860'); r(3, 6, 10, 6, a); r(5, 7, 2, 2, b); r(9, 8, 2, 2, b); r(7, 10, 2, 1, b); r(4, 10, 2, 1, '#ffffff66'); },
+      cake: (r, a, b) => { r(2, 8, 12, 5, a); r(2, 6, 12, 3, b); r(4, 4, 1, 3, '#d82a1a'); r(8, 4, 1, 3, '#d82a1a'); r(11, 4, 1, 3, '#d82a1a'); } };
+    for (const [g, shape, a, b] of [['butter', 'jar', '#f2d860', '#f8eaa0'], ['cream_cheese', 'jar', '#f6f2e6', '#ffffff'], ['yoghurt', 'jar', '#f0f0f4', '#a8c8e8'], ['cheddar', 'wedge', '#e8a830', '#f4c850'], ['feta', 'wedge', '#f4f0e0', '#ffffff'],
+      ['manchet_bread', 'loaf', '#b87a3a', '#d89850'], ['milky_bread', 'loaf', '#e0b878', '#f4d8a0'], ['muffin', 'round', '#a8682a', '#c88a44'], ['pumpkin_pie', 'round', '#d89040', '#e8a850'], ['plain_cheesecake', 'round', '#f2e0a0', '#f8eec0'],
+      ['cake', 'cake', '#c88a5a', '#f0e8f0'], ['mushroom_pizza', 'disc', '#e8b040', '#8a6a4a'], ['cheese_pizza', 'disc', '#f0c050', '#d82a1a']]) MORE['g_' + g] = () => outline(mk(16, 16, (r) => sh[shape](r, a, b)), OL);
+    MORE.g_sugar = () => outline(mk(16, 16, (r) => { r(4, 6, 8, 8, '#f4f4f4'); r(4, 6, 8, 2, '#ffffff'); r(5, 4, 6, 2, '#d8d8d8'); r(6, 9, 1, 1, '#c8c8c8'); r(9, 11, 1, 1, '#c8c8c8'); }), OL);
     MORE.g_wool = () => outline(mk(16, 16, (r) => { r(3, 5, 10, 8, '#f4f0e6'); r(4, 4, 8, 2, '#ffffff'); r(2, 7, 2, 4, '#e8e4d8'); r(12, 7, 2, 4, '#e8e4d8'); r(5, 8, 2, 2, '#d8d4c6'); r(9, 9, 2, 2, '#d8d4c6'); }), OL);
     MORE.g_milk = () => outline(mk(16, 16, (r) => { r(5, 2, 6, 3, '#a8a8b0'); r(4, 5, 8, 9, '#f6f6f6'); r(4, 5, 8, 1, '#ffffff'); r(5, 8, 6, 3, '#4a78c8'); r(11, 6, 1, 7, '#d8d8de'); }), OL);
     MORE.g_egg = () => outline(mk(16, 16, (r) => { r(5, 4, 6, 9, '#f2e4c4'); r(6, 3, 4, 1, '#f2e4c4'); r(6, 13, 4, 1, '#d8c498'); r(6, 5, 2, 2, '#fff8e4'); r(9, 9, 2, 3, '#d8c498'); }), OL);
