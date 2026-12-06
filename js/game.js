@@ -14,7 +14,7 @@
     ['Storage', [['bookshelf', 'Books'], ['chest', 'Chest']]],
     ['Light', [['lamp', 'Lamp'], ['candle', 'Candle'], ['fireplace', 'Fireplace']]],
     ['Decor', [['plant', 'Plant'], ['rug', 'Rug'], ['vase', 'Flowers'], ['clock', 'Clock']]],
-    ['Craft', [['sawmill', 'Sawmill'], ['glassblower', 'Glass'], ['smeltery', 'Smeltery'], ['weaver', 'Weaver'], ['baker', 'Baker'], ['shepherd', 'Sheep'], ['cowboy', 'Cows'], ['chickenherder', 'Chickens'], ['swineherder', 'Pigs'], ['lumberjack', 'Logger'], ['miner', 'Miner'], ['blacksmith', 'Smith']]],
+    ['Craft', [['sawmill', 'Sawmill'], ['glassblower', 'Glass'], ['smeltery', 'Smeltery'], ['weaver', 'Weaver'], ['baker', 'Baker'], ['shepherd', 'Sheep'], ['cowboy', 'Cows'], ['chickenherder', 'Chickens'], ['swineherder', 'Pigs'], ['planter', 'Planter'], ['lumberjack', 'Logger'], ['miner', 'Miner'], ['blacksmith', 'Smith']]],
   ];
   // what every block needs (shown under the build menu while the Blocks group is open)
   const BLOCK_RULES = [
@@ -283,7 +283,7 @@
 
   // RIMWORLD-STYLE STORAGE AND WORK (Rebekka 2026-12-05): a chest shows small icons of what is in it, each with its number (the three biggest piles, "+" when there are more);
   // a work block with somebody working at it shows a progress bar (the hour of work: it fills until the next batch is made) and the icon of what it makes.
-  const MAKES = { farm: 'grain', kitchen: 'meals', lumberjack: 'log', miner: 'stone', shepherd: 'wool', cowboy: 'milk', chickenherder: 'egg', swineherder: 'meat' };
+  const MAKES = { farm: 'grain', kitchen: 'meals', lumberjack: 'log', miner: 'stone', shepherd: 'wool', cowboy: 'milk', chickenherder: 'egg', swineherder: 'meat', planter: 'sugar' };
   const makesOf = (kind) => MAKES[kind] || (Goods.STATIONS[kind] && Object.keys(Goods.STATIONS[kind].recipes[0].to)[0]) || null;
   function goodIcon(g, px, py, size) {
     const pic = Art.sprite('g_' + g, { t: 0 }); if (!pic) return;
@@ -779,8 +779,9 @@
     if (station && c.kind === 'blacksmith') lines.push('Tools worn out so far: ' + (st.broken || 0) + '. Every use wears a tool (a tree felled, an hour of mining); a better tool lasts longer and works faster.');
     const recs = station ? Goods.recipesAt(st, c.kind, i) : [];
     if (c && p && Herding.HUTS[c.kind]) lines.push(...Herding.info(st, rooms, i));
+    if (c && p && c.kind === 'planter') { lines.push(...Planting.info(st, i)); Planting.fields(st, i).forEach((q, k) => buttons.push({ label: 'Field ' + (k + 1) + ': ' + (q ? Planting.PLANT_NAMES[q] : 'empty') + ' (change)', act: 'planterfield', arg: k })); }
     if (c && p && Goods.LEVELED[c.kind]) { const lv = Goods.levelOf(st, i), later = station ? station.recipes.filter((q) => (q.level || 1) === lv + 1) : [], cost = Goods.upgradeCost(lv);
-      lines.push('Level ' + lv + ' of ' + Goods.MAX_LEVEL + (lv < Goods.MAX_LEVEL ? '. Level ' + (lv + 1) + ' costs ' + Goods.list(cost) + (later.length ? ' and unlocks ' + later.map((q) => Goods.name(Object.keys(q.to)[0]).toLowerCase()).join(', ') : Herding.HUTS[c.kind] ? ' and lets him keep ' + Herding.PER_LEVEL + ' more adults' : ' (no new recipe yet: they come with the goods they need: sugar, honey, cocoa)') + '.' : '.'));
+      lines.push('Level ' + lv + ' of ' + Goods.MAX_LEVEL + (lv < Goods.MAX_LEVEL ? '. Level ' + (lv + 1) + ' costs ' + Goods.list(cost) + (later.length ? ' and unlocks ' + later.map((q) => Goods.name(Object.keys(q.to)[0]).toLowerCase()).join(', ') : c.kind === 'planter' ? ' and adds one more field' : Herding.HUTS[c.kind] ? ' and lets him keep ' + Herding.PER_LEVEL + ' more adults' : ' (no new recipe yet: they come with the goods they need: sugar, honey, cocoa)') + '.' : '.'));
       if (lv < Goods.MAX_LEVEL) buttons.push({ label: 'Upgrade to level ' + (lv + 1), act: 'upgrade', off: !st.creative && Object.entries(cost).some(([g, n]) => Goods.have(st, g) < n) }); }
     if (station) for (const r of recs) {
       const n = Goods.canCraft(st, c.kind, r.id);
@@ -825,6 +826,7 @@
     else if (act === 'rmpath' && picked && picked.tile != null) { Ground.removePath(st, picked.tile); showHint('Path removed.'); }
     else if (act === 'farmcrop' && picked && picked.tile != null) { const all = Crops.forBiome(Crops.farmBiome(st, picked.tile)), cur = Crops.cropOf(st, picked.tile), nx = all[(all.indexOf(cur) + 1) % all.length]; Crops.setCrop(st, picked.tile, nx); showHint('The farm now grows ' + Crops.NAMES[nx].toLowerCase() + '.'); }
     else if (act === 'upgrade' && picked && picked.tile != null) { const c = fl().cells[picked.tile], r = c && Goods.upgrade(st, picked.tile, c.kind); showHint(r.why || 'The ' + c.kind + ' is now level ' + r.level + '.'); }
+    else if (act === 'planterfield' && picked && picked.tile != null) Planting.cycle(st, picked.tile, arg);
     else if (act === 'billrec' && picked) picked.rec = (picked.rec || 0) + 1;
     else if (act === 'billamt' && picked) picked.amt = (picked.amt || 0) + 1;
     else if (act === 'bill' && picked && picked.tile != null) { const c = fl().cells[picked.tile], b = c && Goods.addBill(st, picked.tile, c.kind, arg.good, arg.mode, arg.n); showHint(b ? 'Order added: ' + Goods.billText(b) + '.' : 'No more than ' + Goods.MAX_BILLS + ' orders.'); }

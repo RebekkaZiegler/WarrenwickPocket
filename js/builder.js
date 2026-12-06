@@ -24,7 +24,7 @@
     counter: { wood: 2, stone: 1 }, sink: { wood: 2, stone: 1, iron: 1 }, barrel: { wood: 2, iron: 1 }, chest: { wood: 2, iron: 1 },
     house: { wood: 3 }, farm: { wood: 3 }, kitchen: { wood: 3, iron: 1 }, townhall: { wood: 5 }, tavernbar: { wood: 4, iron: 1 },
     candle: { wax: 1, iron: 1 }, fireplace: { stone: 4 }, vase: { clay: 2 }, clock: { wood: 3, iron: 1, glass: 1 },
-    sawmill: { log: 4 }, glassblower: { wood: 3, stone: 2 }, smeltery: { stone: 6 }, weaver: { wood: 4 }, baker: { wood: 3, stone: 2 }, shepherd: { wood: 4 }, cowboy: { wood: 4 }, chickenherder: { wood: 4 }, swineherder: { wood: 4 }, lumberjack: { wood: 3 }, blacksmith: { wood: 4, stone: 3 }, miner: { wood: 3, stone: 2 }, // (the work blocks where the player crafts; the sawmill is built of logs, so the first planks can be made)
+    sawmill: { log: 4 }, glassblower: { wood: 3, stone: 2 }, smeltery: { stone: 6 }, weaver: { wood: 4 }, baker: { wood: 3, stone: 2 }, planter: { wood: 4 }, shepherd: { wood: 4 }, cowboy: { wood: 4 }, chickenherder: { wood: 4 }, swineherder: { wood: 4 }, lumberjack: { wood: 3 }, blacksmith: { wood: 4, stone: 3 }, miner: { wood: 3, stone: 2 }, // (the work blocks where the player crafts; the sawmill is built of logs, so the first planks can be made)
   };
   // GOODS: "wood" is planks. Trees give LOGS; they go to the player's bag (st.me.inv), the sawmill turns them into planks. With st.strict the builder
   // only builds what he has the materials for (the game sets it; plain logic tests build for free): they come from the player (js/goods.js).
