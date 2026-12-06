@@ -9,11 +9,16 @@
 (function (root) {
   const K = () => (typeof module !== 'undefined' ? require('./stock.js') : root.Stock);
   const C = () => (typeof module !== 'undefined' ? require('./citizens.js') : root.Citizens);
+  const Wx = () => (typeof module !== 'undefined' ? require('./weather.js') : root.Weather);
+  const Wd = () => (typeof module !== 'undefined' ? require('./world.js') : root.World);
+  const SNIFFLES_SHARE = 0.35, RAIN_SICK = 0.01, HEAT_SICK = 0.004, HEAT_FROM = 11, HEAT_TO = 16;
   const Cl = () => (typeof module !== 'undefined' ? require('./clothing.js') : root.Clothing);
   const DISEASES = {
     influenza: { rarity: 100, name: 'Influenza', cure: { carrot: 1, potato: 1 } },
     measles: { rarity: 10, name: 'Measles', cure: { herbs: 1, peppermint: 1 } },
     smallpox: { rarity: 1, name: 'Smallpox', cure: { honey: 1, apple: 1 } },
+    sniffles: { rarity: 0, name: 'Sniffles', cure: { peppermint: 1 } },         // never at random: the cold and wet weather (peppermint cures it)
+    heat_syncope: { rarity: 0, name: 'Heat syncope', cure: { aloe: 1 } },       // never at random: the midday sun in the hot lands (aloe cures it)
   };
   const LIST = Object.keys(DISEASES), medicineOf = (d) => 'medicine_' + d;
   const SICK_BASE = 0.01, SICK_HUNGER = 0.25, GRACE_HOURS = 240, GRACE_FACTOR = 0.1, SICK_MIN = 48, SICK_MAX = 96, SELF_IMMUNE = 60, CURE_IMMUNE = 120, MED_PROTECT = 1080;
@@ -34,6 +39,16 @@
     c.sick = true; c.disease = d; c.sickLeft = SICK_MIN + rnd(st) * (SICK_MAX - SICK_MIN); st.illCount = (st.illCount || 0) + 1;
     if (say) say(c.name + ' fell ill with ' + DISEASES[d].name.toLowerCase() + (why || '') + '.'); return true;
   }
+  // the weather (hunger.gd): of the daily illnesses 35 % are sniffles in the cold climate (wool) and heat syncope in the hot one (linen); outside in the rain / snow he may catch sniffles
+  // (1 % an hour, x2 in the cold, x0.5 in the heat); outside in the midday sun (11-16 o'clock, no rain) in the hot lands heat syncope (0.4 % an hour)
+  function climateDisease(st, c) { const req = Cl().required(st, c); if (req === 'wool' && rnd(st) < SNIFFLES_SHARE) return 'sniffles'; if (req === 'linen' && rnd(st) < SNIFFLES_SHARE) return 'heat_syncope'; return null; }
+  const outside = (st, rooms, c) => !C().map(st, rooms).roomAt.has(Math.floor(c.y) * st.w + Math.floor(c.x));
+  function weatherIll(st, rooms, c, h, say) {
+    if (!outside(st, rooms, c)) return;
+    const b = Wd().biomeAt(st, Math.floor(c.y) * st.w + Math.floor(c.x)), w = Wx().look(st, b), req = Cl().required(st, c), wet = w.rain + w.snow > 0.25;
+    if (wet) { if (rnd(st) < RAIN_SICK * (req === 'wool' ? 2 : req === 'linen' ? 0.5 : 1)) fallIll(st, c, 'sniffles', say, ' (caught in the rain)'); }
+    else if (h >= HEAT_FROM && h < HEAT_TO && req === 'linen' && w.rain <= 0.25 && rnd(st) < HEAT_SICK) fallIll(st, c, 'heat_syncope', say, ' (the midday heat)');
+  }
   // every game hour: the sick get better by themselves in time (not while they starve); at 06:00 the dice fall for new illness
   function hourly(st, rooms, h, say) {
     if (st.illStart == null) st.illStart = st.time;
@@ -44,8 +59,8 @@
       } else if (h === DAILY_HOUR && st.time >= (c.immuneUntil || 0) && !isHealer(st, c) && !c.guest) {
         const hunger = 1 - Math.max(0, Math.min(100, C().fedOf(c))) / 100; let p = SICK_BASE + SICK_HUNGER * hunger * hunger;
         if (st.time - st.illStart < GRACE_HOURS) p *= GRACE_FACTOR; else p += Cl().illness(c); // (no fitting clothes or no shoes: cold and heat make him ill, clothing.js)
-        if (rnd(st) < p) fallIll(st, c, null, say, hunger > 0.6 ? ' (hunger)' : '');
-      }
+        if (rnd(st) < p) fallIll(st, c, climateDisease(st, c), say, hunger > 0.6 ? ' (hunger)' : '');
+      } else if (st.time >= (c.immuneUntil || 0) && !isHealer(st, c) && !c.guest && !c.child && !C().sleeping(c) && st.time - st.illStart >= GRACE_HOURS) weatherIll(st, rooms, c, h, say);
     }
   }
   // the doses of medicine in the stores, and what one cure needs
