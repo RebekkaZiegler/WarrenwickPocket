@@ -50,7 +50,7 @@ Source: `ColonySim/scripts/cooking.gd` (read 2026-12-04). Pocket today knows ONE
 Preparations (made by the chef, nobody eats them): bowl (3 planks -> 4), cooked rice (rice + bowl), chicken broth (garlic + onion + meat + 2 bowls -> 2), cornmeal (4 corn -> 3), tortillas (2 cornmeal -> 2), raw noodle (1 durum), soy sauce (1 soy).
 
 ## Questions to settle together (nothing is built from this yet)
-1. Which crops does Pocket's farm grow besides grain? (vegetables and fruit unlock pickling, drying, vinegar and most dishes)
+1. DECIDED 2026-12-06 (Rebekka: "alles was es auch im 3d spiel gab"): the farm grows every field crop of the 3D game, by biome (js/crops.js). Next: pickling, drying, vinegar from these crops; baker and chef lines.
 2. Meat and fish: hunting, fishing, herding? (they unlock curing and smoking as in the original)
 3. Which dishes first: the simple baker line (bread, flatbread, cookies) or the chef line?
 4. Does Pocket keep the generic "meal" next to real dishes, or are real dishes the only food?

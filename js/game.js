@@ -305,7 +305,7 @@
     const frac = hour - Math.floor(hour), bw = cs * 0.8, bh = Math.max(4, Math.round(cs * 0.12)), px = ox + x * cs + (cs - bw) / 2, py = oy + y * cs - Math.round(cs * 0.5);
     ctx.fillStyle = 'rgba(20,14,8,0.8)'; ctx.fillRect(px - 1, py - 1, bw + 2, bh + 2);
     ctx.fillStyle = '#6fcf6a'; ctx.fillRect(px, py, bw * frac, bh);
-    const g = makesOf(kind); if (g) goodIcon(g, px - Math.round(cs * 0.3), py - Math.round(cs * 0.09), Math.round(cs * 0.3));
+    const gr = kind === 'farm' ? Crops.growing(st, i) : null, g = gr ? gr.good : makesOf(kind); if (g) goodIcon(g, px - Math.round(cs * 0.3), py - Math.round(cs * 0.09), Math.round(cs * 0.3));
   }
   // WEATHER (Warrenwick's numbers, js/weather.js): rain, snow, fog, clouds and lightning are drawn OUTSIDE only - not on a room tile (the roof keeps it off) and not on walls
   const DROPS = 260, hash01 = (n) => { const h = Math.sin(n * 127.1 + 311.7) * 43758.5453; return h - Math.floor(h); };
@@ -757,13 +757,15 @@
     }
     if (c && c.kind === 'chest' && p) { const q = Citizens.chestKind(st, rooms, i).kind; lines.push(q === 'home' ? 'Belongs to the residents of this house.' : q === 'hall' ? "The town's store: happy, well supplied households donate meals here for people in need (no home, or no money)." : 'A workplace store: meals from it are sold for ' + Citizens.MEAL_PRICE + '; farm and kitchen put their goods here.'); }
     if (c && c.kind === 'chest') lines.push('Holds ' + (Stock.text(st, [i]) || 'nothing') + ' (' + Stock.total(st, i) + ' of ' + Stock.CAP + ').');
+    const buttons = [];
     if (c && p && Citizens.JOBS[c.kind]) {
       const j = Citizens.JOBS[c.kind], worker = people().find((q) => q.job === i), r0 = roomOf(x, y);
       lines.push(capital(j.name) + ' (' + j.from + ':00-' + j.to + ':00): ' + (worker ? worker.name : 'nobody yet') + '.');
       if (!worker) lines.push(j.outdoor ? (r0 ? 'This block has to stand in the open, not in a room.' : 'Waits for an adult without a job.') : !r0 || r0.needsDoor ? 'Needs a closed room with a door.' : j.needs && !r0.items[j.needs] ? 'Needs a ' + j.needs + ' in the same room.' : 'Waits for an adult without a job.');
+      if (c.kind === 'farm') { const gr = Crops.growing(st, i), all = Crops.forBiome(Crops.farmBiome(st, i)); lines.push(gr.crop == null ? gr.why : 'Grows ' + Crops.NAMES[gr.crop].toLowerCase() + (gr.why ? ' - ' + gr.why : ' (3 an hour).') + ' This land allows: ' + all.map((q) => Crops.NAMES[q].toLowerCase()).join(', ') + '.'); if (all.length > 1) buttons.push({ label: 'Next crop: ' + Crops.NAMES[all[(all.indexOf(gr.crop) + 1) % all.length]], act: 'farmcrop' }); }
       if (['farm', 'kitchen', 'lumberjack', 'miner', ...Object.keys(Goods.STATIONS)].includes(c.kind)) lines.push(Stock.nearest(st, rooms, i, () => true) == null ? 'No chest within ' + Stock.RANGE + ' tiles: nothing is stored.' : 'Stores in the nearest chest.');
     }
-    const buttons = [], h = !thing ? Goods.harvestInfo(st, i) : null;
+    const h = !thing ? Goods.harvestInfo(st, i) : null;
     if (!thing && st.land.tree[i]) lines.push((st.chop[i] ? 'Marked for felling. ' : '') + 'Fell it yourself (button), or mark it with Demolish for the builder.');
     if (h && h.why) lines.push(h.why);
     else if (h) { lines.push('Gives ' + h.n + ' ' + Goods.name(h.good).toLowerCase() + (DIGS_LEFT(h, i) || '') + '.'); buttons.push({ label: h.verb + ': ' + h.n + ' ' + Goods.name(h.good).toLowerCase(), act: 'collect' }); }
@@ -816,6 +818,7 @@
     else if (act === 'craft') { const made = Goods.craft(st, arg.s, arg.id, arg.n), r = Goods.STATIONS[arg.s].recipes.find((q) => q.id === arg.id); showHint(made ? 'Made ' + Goods.list(Object.fromEntries(Object.entries(r.to).map(([g, k]) => [g, k * made]))) + '.' : 'You lack the goods.'); }
     else if (act === 'sweep' && picked && picked.tile != null) { let n = 0; const r = (arg - 1) / 2, cx = picked.tile % W, cy = Math.floor(picked.tile / W); for (let dy = -r; dy <= r; dy++) for (let dx = -r; dx <= r; dx++) if (cx + dx >= 0 && cy + dy >= 0 && cx + dx < W && cy + dy < H && Ground.clear(st, (cy + dy) * W + cx + dx, inRoomTest)) n++; showHint(n ? 'Cleared ' + n + ' tile' + (n > 1 ? 's' : '') + '.' : 'Nothing to clear.'); }
     else if (act === 'rmpath' && picked && picked.tile != null) { Ground.removePath(st, picked.tile); showHint('Path removed.'); }
+    else if (act === 'farmcrop' && picked && picked.tile != null) { const all = Crops.forBiome(Crops.farmBiome(st, picked.tile)), cur = Crops.cropOf(st, picked.tile), nx = all[(all.indexOf(cur) + 1) % all.length]; Crops.setCrop(st, picked.tile, nx); showHint('The farm now grows ' + Crops.NAMES[nx].toLowerCase() + '.'); }
     else if (act === 'billrec' && picked) picked.rec = (picked.rec || 0) + 1;
     else if (act === 'billamt' && picked) picked.amt = (picked.amt || 0) + 1;
     else if (act === 'bill' && picked && picked.tile != null) { const c = fl().cells[picked.tile], b = c && Goods.addBill(st, picked.tile, c.kind, arg.good, arg.mode, arg.n); showHint(b ? 'Order added: ' + Goods.billText(b) + '.' : 'No more than ' + Goods.MAX_BILLS + ' orders.'); }

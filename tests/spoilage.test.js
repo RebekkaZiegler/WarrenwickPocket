@@ -15,7 +15,7 @@ const hours = (w, n) => { for (let h = 0; h < n; h++) P.update(w.st, w.rooms(), 
 // ---- spoilage with the numbers of Warrenwick: ONCE a day at 06:00; grain (raw) 60 days, meals (dishes) 15 days, cured (preserved) 540 days; a fraction carries over; what is gone is counted
 {
   const w = world(); w.st.time = 0; w.st.stock = w.st.stock || {}; w.st.stock[w.shop] = { meals: 30, grain: 60, cured: 54 }; // (set directly: a chest holds only 20)
-  assert.deepStrictEqual(G.SHELF_DAYS, { grain: 60, meals: 15, cured: 540, smoked: 540, flour: 540 });
+  assert.strictEqual(G.SHELF_DAYS.grain, 60); assert.strictEqual(G.SHELF_DAYS.meals, 15); assert.strictEqual(G.SHELF_DAYS.cured, 540); assert.strictEqual(G.SHELF_DAYS.smoked, 540); assert.strictEqual(G.SHELF_DAYS.flour, 540); assert.strictEqual(G.SHELF_DAYS.potato, 60, 'every raw crop keeps 60 days'); assert.strictEqual(G.SHELF_DAYS.flax, undefined, 'flax does not rot');
   hours(w, 5); assert.strictEqual(K.contents(w.st, w.shop).meals, 30, 'nothing before 06:00');
   hours(w, 1); assert.strictEqual(K.contents(w.st, w.shop).meals, 28, 'at 06:00 the day counts: 30 / 15 = 2 meals');
   const s = K.contents(w.st, w.shop); assert.strictEqual(s.grain, 59, '60 / 60 = 1 grain'); assert.strictEqual(s.cured, 54 - 0, '54 / 540 = 0.1: a fraction, nothing yet');

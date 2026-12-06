@@ -421,6 +421,15 @@
     g_meals: () => outline(mk(16, 16, (r) => { r(2, 9, 12, 4, '#e8e4dc'); r(2, 12, 12, 1, '#b8b4aa'); r(4, 5, 8, 5, '#c97a3a'); r(5, 4, 6, 2, '#e09a4a'); r(6, 6, 2, 1, '#f2c070'); r(9, 7, 2, 1, '#8a4a22'); }), OL),
     g_wax: () => outline(mk(16, 16, (r) => { r(3, 6, 10, 7, '#e8c25a'); r(3, 6, 10, 2, '#f6dc86'); r(3, 12, 10, 1, '#b8923a'); r(6, 8, 1, 3, '#d8aa44'); r(9, 8, 1, 3, '#d8aa44'); }), OL),
   });
+  // the harvested crops of the farm (every crop of the original except wheat): a tuft of leaves in the plant's own colour with its fruit, the colours of crops.gd
+  (function () {
+    const Cr = root.Crops || (typeof require !== 'undefined' ? require('./crops.js') : null); if (!Cr) return;
+    Cr.NAMES.forEach((n, i) => { const g = Cr.goodOf(i); if (g === 'grain' || g === 'flax') return; const leaf = '#' + Cr.LEAF[i], fruit = '#' + Cr.FRUIT[i];
+      MORE['g_' + g] = () => outline(mk(16, 16, (r) => {
+        r(7, 8, 2, 6, leaf); r(3, 6, 4, 3, leaf); r(9, 5, 4, 3, leaf); r(5, 3, 3, 3, leaf); r(2, 13, 12, 1, '#8a6a2a');
+        r(4, 9, 3, 3, fruit); r(9, 9, 3, 3, fruit); r(6, 5, 3, 3, fruit); r(5, 10, 1, 1, '#ffffff55'); r(10, 10, 1, 1, '#ffffff55');
+      }), OL); });
+  })();
   const ANIMATED = { candle: 6, fireplace: 6, clock: 1.2 }; // frames per second of the two-frame pictures
 
   // residents: four looks (hair, shirt, trousers or skirt); frame 1 = the other step. "sleeper" lies in the bed (head on the pillow)

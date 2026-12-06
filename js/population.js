@@ -12,6 +12,7 @@
   const Wd = typeof module !== 'undefined' ? require('./world.js') : root.World;
   const S = typeof module !== 'undefined' ? require('./search.js') : root.Search;
   const Wx = typeof module !== 'undefined' ? require('./weather.js') : root.Weather;
+  const Cr = typeof module !== 'undefined' ? require('./crops.js') : root.Crops;
   const Gr = typeof module !== 'undefined' ? require('./ground.js') : root.Ground;
   const START_MONEY = 1000, PRICE_BASE = 200, PRICE_GROWTH = 1.5, GROUP = 2, DELAY_HOURS = 24, START_SETTLERS = 3;
   const ROOM_PRICE = 12, PLAN_HOUR = 6, LEAVE_HOUR = 8, ARRIVE_FROM = 16, ARRIVE_TO = 19.5, GUEST_CHANCE = 0.55;
@@ -330,10 +331,11 @@
       if (c.job == null || c.child || c.state !== 'working') continue;
       const cell = st.floors[0].cells[c.job], kind = cell && cell.kind;
       const store = (k) => C.chestKind(st, rooms, k).kind === 'public'; // (goods of the work go to a workplace store, never into somebody's home)
-      if (kind === 'farm') Stock.deposit(st, rooms, c.job, 'grain', GRAIN_PER_HOUR, store);
+      if (kind === 'farm') { const gr = Cr.growing(st, c.job); if (gr.good) Stock.deposit(st, rooms, c.job, gr.good, GRAIN_PER_HOUR, store); } // (the crop the farm is set to; nothing in winter or in the snow)
       else if (kind !== 'kitchen') G.work(st, rooms, kind, c);
       else if (kind === 'kitchen') {
-        const got = { n: 0, chest: Stock.nearest(st, rooms, c.job, (k) => store(k) && (Stock.contents(st, k).grain || 0) > 0) };
+        const raw = (k) => Cr.EDIBLE.find((g) => (Stock.contents(st, k)[g] || 0) > 0), got = { n: 0, chest: Stock.nearest(st, rooms, c.job, (k) => store(k) && raw(k)) }; // (grain first, then every other edible crop)
+        if (got.chest != null) got.good = raw(got.chest);
         if (got.chest == null) got.chest = Stock.nearest(st, rooms, c.job, (k) => store(k) && (Stock.contents(st, k).flour || 0) > 0), got.good = 'flour'; // (grain first, flour when the grain is gone)
         if (got.chest != null) got.n = Stock.remove(st, got.chest, got.good || 'grain', MEALS_PER_HOUR);
         if (got.n) { const put = Stock.deposit(st, rooms, c.job, 'meals', got.n, store); if (put.n < got.n) Stock.put(st, got.chest, got.good || 'grain', got.n - put.n); } // (no room for the meals: the grain stays)
