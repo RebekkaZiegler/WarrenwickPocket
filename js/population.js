@@ -14,6 +14,8 @@
   const Wx = typeof module !== 'undefined' ? require('./weather.js') : root.Weather;
   const Hr = typeof module !== 'undefined' ? require('./herding.js') : root.Herding;
   const Pl = typeof module !== 'undefined' ? require('./planting.js') : root.Planting;
+  const Bk = typeof module !== 'undefined' ? require('./beekeeping.js') : root.Beekeeping;
+  const He = typeof module !== 'undefined' ? require('./healing.js') : root.Healing;
   const Cr = typeof module !== 'undefined' ? require('./crops.js') : root.Crops;
   const Gr = typeof module !== 'undefined' ? require('./ground.js') : root.Ground;
   const START_MONEY = 1000, PRICE_BASE = 200, PRICE_GROWTH = 1.5, GROUP = 2, DELAY_HOURS = 24, START_SETTLERS = 3;
@@ -336,6 +338,9 @@
       if (kind === 'farm') { const gr = Cr.growing(st, c.job); if (gr.good) Stock.deposit(st, rooms, c.job, gr.good, GRAIN_PER_HOUR, store); } // (the crop the farm is set to; nothing in winter or in the snow)
       else if (Hr.HUTS[kind]) Hr.work(st, rooms, c.job);
       else if (kind === 'planter') Pl.work(st, rooms, c.job);
+      else if (kind === 'beekeeper') Bk.work(st, rooms, c.job);
+      else if (kind === 'hospital') He.treat(st, rooms, c.job);
+      else if (kind === 'alchemist') He.brew(st, rooms, c.job);
       else if (kind !== 'kitchen') G.work(st, rooms, kind, c);
       else if (kind === 'kitchen') {
         const raw = (k) => Cr.EDIBLE.find((g) => (Stock.contents(st, k)[g] || 0) > 0), got = { n: 0, chest: Stock.nearest(st, rooms, c.job, (k) => store(k) && raw(k)) }; // (grain first, then every other edible crop)
@@ -372,7 +377,7 @@
     friendships(st, rooms);
     if (h === DONATE_HOUR) donations(st, rooms, say);
     produce(st, rooms);
-    G.hourly(st, h); Hr.hour(st); // (the herds grow up, rest and ripen their products)
+    G.hourly(st, h); Hr.hour(st); Bk.hour(st); He.hourly(st, rooms, h, say); // (the herds grow up, rest and ripen their products)
     Wx.hourly(st, h); // (the weather of every biome, one step)
     Gr.hourly(st);    // (swept spots get snow again when it snows)
     hunger(st);
