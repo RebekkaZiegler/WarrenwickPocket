@@ -2,7 +2,7 @@
 // he looks whether his clothes fit the weather: cold biomes (snow, tundra) want WOOL all year, hot ones (desert, rainforest) LINEN, temperate land wool in winter, linen in summer and either in spring and autumn.
 // A misfitting or worn-out garment is changed for a fitting one from a store (wool clothes / linen clothes from the weaver), shoes likewise (leather shoes); the first ten days of a colony nobody lacks anything
 // (settlers come with their clothes). Warrenwick: no fitting clothes = sad (1.0 a day), no shoes = a little sadder (0.5). Pocket has no sadness yet, so the cost is ILLNESS (healing.js): +5 % a day without
-// fitting clothes, +2 % without shoes (placeholders). Not here: clothes drawn on the residents, dyeing, buying clothes.
+// fitting clothes, +2 % without shoes (placeholders). The garment and the shoes are DRAWN on the resident (look(): wool = warm beige tunic with a brown collar, linen = pale tunic with a stripe, shoes = dark boots, no shoes = bare feet). Not here: dyeing, buying clothes.
 (function (root) {
   const K = () => (typeof module !== 'undefined' ? require('./stock.js') : root.Stock);
   const C = () => (typeof module !== 'undefined' ? require('./citizens.js') : root.Citizens);
@@ -34,6 +34,7 @@
   }
   // every game hour: at 06:00 all residents take care of their clothes
   function hourly(st, rooms, h) { if (h !== DAILY_HOUR) return; for (const c of st.citizens) morning(st, rooms, c); }
+  const look = (c) => ({ cloth: c.clothes === 'wool' || c.clothes === 'linen' ? c.clothes : '', shoes: !!c.shoes }); // what the picture shows
   const illness = (c) => (c.unclothed ? ILL_UNCLOTHED : 0) + (c.unshod ? ILL_UNSHOD : 0);
   function text(st, c) {
     const out = [], req = required(st, c);
@@ -42,6 +43,6 @@
     out.push(c.shoes ? 'Wears shoes (' + Math.max(0, Math.round(c.shoesDays)) + ' days left).' : c.unshod ? 'Has no shoes: falls ill a little more easily.' : 'Has no shoes yet.');
     return out;
   }
-  const api = { CLOTHES_DAYS, SHOES_DAYS, GRACE_HOURS, ILL_UNCLOTHED, ILL_UNSHOD, GARMENT, required, fits, morning, hourly, illness, text };
+  const api = { CLOTHES_DAYS, SHOES_DAYS, GRACE_HOURS, ILL_UNCLOTHED, ILL_UNSHOD, GARMENT, required, fits, morning, hourly, look, illness, text };
   if (typeof module !== 'undefined') module.exports = api; else root.Clothing = api;
 })(typeof window !== 'undefined' ? window : globalThis);

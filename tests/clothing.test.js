@@ -31,4 +31,6 @@ const season = (st, day) => { st.time = (day - Wx.START_DAY) * 24 + 6; };
 // ---- the weaver also makes linen clothes (3 flax)
 { const r = G.STATIONS.weaver.recipes.find((q) => q.id === 'linen_clothes'); assert.ok(r && r.from.flax === 3 && r.to.linen_clothes === 1 && r.cap === 8); assert.strictEqual(G.name('linen_clothes'), 'Linen clothes'); }
 Wd.biomeAt = realBiome;
-console.log('RESULT: PASS (clothes: weather, change every morning, wear, grace, illness, linen clothes)');
+// ---- what is drawn on the resident
+{ const Cl2 = require('../js/clothing.js'); assert.deepStrictEqual(Cl2.look({ clothes: 'wool', shoes: true }), { cloth: 'wool', shoes: true }); assert.deepStrictEqual(Cl2.look({ clothes: 'linen' }), { cloth: 'linen', shoes: false }); assert.deepStrictEqual(Cl2.look({ clothes: '', shoes: false }), { cloth: '', shoes: false }); assert.deepStrictEqual(Cl2.look({}), { cloth: '', shoes: false }); }
+console.log('RESULT: PASS (clothes: weather, change every morning, wear, grace, illness, linen clothes, drawn on the resident)');

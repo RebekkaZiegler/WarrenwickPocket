@@ -509,13 +509,15 @@
     for (const x of [5, 10]) { r(x, 9, 2, 3, '#23140e'); r(x, 9, 1, 1, '#ffffff'); }
     r(4, 12, 1, 1, '#e8907a'); r(12, 12, 1, 1, '#e8907a');
   }
-  function villagerSprite(look, frame) {
-    const [hair, shirt, legs] = LOOKS[look % LOOKS.length];
+  function villagerSprite(look, frame, cloth, shoes) {
+    let [hair, shirt, legs] = LOOKS[look % LOOKS.length]; if (cloth === 'wool') shirt = '#c9b08a'; else if (cloth === 'linen') shirt = '#e8e0c8'; // (the garment he wears: the shirt's colour)
+    const foot = shoes ? '#35200f' : '#f0b98c'; // (boots, or bare feet)
     return outline(mk(17, 26, (r) => {
-      r(5, 22, 3, frame ? 2 : 3, '#35200f'); r(9, 22, 3, frame ? 3 : 2, '#35200f'); r(5, 20, 3, 2, legs); r(9, 20, 3, 2, shade(legs, -0.2));
+      r(5, 22, 3, frame ? 2 : 3, foot); r(9, 22, 3, frame ? 3 : 2, foot); r(5, 20, 3, 2, legs); r(9, 20, 3, 2, shade(legs, -0.2));
       r(4, 14, 9, 7, shirt); r(4, 14, 9, 1, shade(shirt, 0.25)); r(11, 15, 2, 6, shade(shirt, -0.25)); r(4, 19, 9, 1, shade(shirt, -0.4));
       r(2, 15, 2, 4, shade(shirt, -0.1)); r(13, 15, 2, 4, shade(shirt, -0.3)); r(2, 19, 2, 2, '#f0b98c'); r(13, 19, 2, 2, '#d89c72');
-      if (look === 4) { r(4, 14, 9, 1, '#e8b43a'); r(8, 15, 1, 6, '#e8b43a'); }
+      if (cloth === 'wool') r(4, 14, 9, 2, '#7a5a38'); else if (cloth === 'linen') { r(4, 17, 9, 1, '#b8a888'); r(4, 15, 9, 1, '#f6f0e0'); }
+      else if (look === 4) { r(4, 14, 9, 1, '#e8b43a'); r(8, 15, 1, 6, '#e8b43a'); }
       head(r, '#f4c096');
       r(4, 2, 9, 4, hair); r(3, 3, 11, 4, hair); r(2, 5, 2, 7, hair); r(13, 5, 2, 7, hair); r(5, 1, 6, 1, hair);
       r(4, 7, 3, 1, hair); r(10, 7, 2, 1, hair); r(5, 2, 4, 1, shade(hair, 0.4)); r(4, 3, 2, 1, shade(hair, 0.4)); r(12, 5, 2, 3, shade(hair, -0.25));
@@ -663,7 +665,7 @@
     if (id === 'grass') key += (o.v || 0) % 3;
     else if (id === 'stove') key += ((o.t || 0) * 6 | 0) % 2;
     else if (id === 'builder') key += o.frame || 0;
-    else if (id === 'villager') key += (o.look || 0) + '_' + (o.frame || 0);
+    else if (id === 'villager') key += (o.look || 0) + '_' + (o.frame || 0) + '_' + (o.cloth || '') + (o.shoes ? 's' : 'b');
     else if (id === 'sleeper') key += o.look || 0;
     else if (id === 'meadow') key += o.col + '_' + (o.v || 0);
     else if (id === 'ground') key += o.g + (o.v || 0) + '_' + (o.f || 0);
@@ -697,7 +699,7 @@
       case 'plant': c = plantSprite(); break;
       case 'rug': c = rugSprite(); break;
       case 'lamp': c = lampSprite(); break;
-      case 'villager': c = villagerSprite(o.look || 0, o.frame || 0); break;
+      case 'villager': c = villagerSprite(o.look || 0, o.frame || 0, o.cloth, o.shoes); break;
       case 'sleeper': c = sleeperSprite(o.look || 0); break;
       case 'builder': c = builderSprite(o.frame || 0); break;
       default: if (!MORE[id]) return null; c = MORE[id](ANIMATED[id] ? ((o.t || 0) * ANIMATED[id] | 0) % 2 : 0);

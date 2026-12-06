@@ -441,7 +441,7 @@
     if (r.state === 'camping') { drawLying('villager', { look: r.look, frame: 0 }, px, py, size); zzz(); return; }
     ctx.fillStyle = 'rgba(30,20,10,0.3)'; ctx.beginPath(); ctx.ellipse(px + cs * 0.5, py + cs * 0.93, cs * 0.28 * size, cs * 0.09 * size, 0, 0, 7); ctx.fill();
     ctx.save(); ctx.translate(px + cs * 0.5, py + cs); ctx.scale(size, size); ctx.translate(-(px + cs * 0.5), -(py + cs)); // a child is smaller
-    Art.draw(ctx, 'villager', px, py, cs, { look: r.look, frame: r.path.length ? Math.floor(clock * 6 + r.id) % 2 : 0 });
+    Art.draw(ctx, 'villager', px, py, cs, Object.assign({ look: r.look, frame: r.path.length ? Math.floor(clock * 6 + r.id) % 2 : 0 }, Clothing.look(r)));
     ctx.restore();
   }
   // who lives here, who visits and what they are doing
