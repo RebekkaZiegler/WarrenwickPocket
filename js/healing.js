@@ -9,6 +9,7 @@
 (function (root) {
   const K = () => (typeof module !== 'undefined' ? require('./stock.js') : root.Stock);
   const C = () => (typeof module !== 'undefined' ? require('./citizens.js') : root.Citizens);
+  const Cl = () => (typeof module !== 'undefined' ? require('./clothing.js') : root.Clothing);
   const DISEASES = {
     influenza: { rarity: 100, name: 'Influenza', cure: { carrot: 1, potato: 1 } },
     measles: { rarity: 10, name: 'Measles', cure: { herbs: 1, peppermint: 1 } },
@@ -42,7 +43,7 @@
         if (c.sickLeft <= 0) { c.sick = false; c.disease = ''; c.immuneUntil = st.time + SELF_IMMUNE; if (say) say(c.name + ' is well again.'); }
       } else if (h === DAILY_HOUR && st.time >= (c.immuneUntil || 0) && !isHealer(st, c) && !c.guest) {
         const hunger = 1 - Math.max(0, Math.min(100, C().fedOf(c))) / 100; let p = SICK_BASE + SICK_HUNGER * hunger * hunger;
-        if (st.time - st.illStart < GRACE_HOURS) p *= GRACE_FACTOR;
+        if (st.time - st.illStart < GRACE_HOURS) p *= GRACE_FACTOR; else p += Cl().illness(c); // (no fitting clothes or no shoes: cold and heat make him ill, clothing.js)
         if (rnd(st) < p) fallIll(st, c, null, say, hunger > 0.6 ? ' (hunger)' : '');
       }
     }

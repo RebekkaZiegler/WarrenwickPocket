@@ -1,0 +1,47 @@
+// CLOTHES AND SHOES (pure logic) - Warrenwick's scripts/weaving.gd (Rebekka's idea, IDEAS.md "Clothes"): every resident wears ONE garment that lasts 40 days and a pair of shoes that lasts 60 days. Every morning (06:00)
+// he looks whether his clothes fit the weather: cold biomes (snow, tundra) want WOOL all year, hot ones (desert, rainforest) LINEN, temperate land wool in winter, linen in summer and either in spring and autumn.
+// A misfitting or worn-out garment is changed for a fitting one from a store (wool clothes / linen clothes from the weaver), shoes likewise (leather shoes); the first ten days of a colony nobody lacks anything
+// (settlers come with their clothes). Warrenwick: no fitting clothes = sad (1.0 a day), no shoes = a little sadder (0.5). Pocket has no sadness yet, so the cost is ILLNESS (healing.js): +5 % a day without
+// fitting clothes, +2 % without shoes (placeholders). Not here: clothes drawn on the residents, dyeing, buying clothes.
+(function (root) {
+  const K = () => (typeof module !== 'undefined' ? require('./stock.js') : root.Stock);
+  const C = () => (typeof module !== 'undefined' ? require('./citizens.js') : root.Citizens);
+  const Wd = () => (typeof module !== 'undefined' ? require('./world.js') : root.World);
+  const Wx = () => (typeof module !== 'undefined' ? require('./weather.js') : root.Weather);
+  const CLOTHES_DAYS = 40, SHOES_DAYS = 60, GRACE_HOURS = 240, ILL_UNCLOTHED = 0.05, ILL_UNSHOD = 0.02, DAILY_HOUR = 6;
+  const GARMENT = { wool: 'wool_clothes', linen: 'linen_clothes' };
+  const store = (st, rooms) => (k) => C().chestKind(st, rooms, k).kind === 'public';
+  const takeOne = (st, rooms, g) => { const k = K().chests(st, rooms).find((q) => store(st, rooms)(q) && (K().contents(st, q)[g] || 0) > 0); return k != null && K().remove(st, k, g, 1) > 0; };
+  const biomeOf = (st, c) => Wd().biomeAt(st, Math.max(0, Math.min(st.h - 1, Math.floor(c.y))) * st.w + Math.max(0, Math.min(st.w - 1, Math.floor(c.x))));
+  // what the weather asks for where he lives now: 'wool', 'linen' or 'either'
+  function required(st, c) {
+    const b = biomeOf(st, c); if (b === Wd().SNOW || b === Wd().TUNDRA) return 'wool'; if (b === Wd().DESERT || b === Wd().RAINFOREST) return 'linen';
+    const s = Wx().seasonOf(st); return s === Wx().WINTER ? 'wool' : s === Wx().SUMMER ? 'linen' : 'either';
+  }
+  const fits = (worn, req) => !!worn && (req === 'either' || worn === req);
+  const grace = (st) => st.illStart == null || st.time - st.illStart < GRACE_HOURS;
+  // one morning for one resident
+  function morning(st, rooms, c) {
+    if (c.clothes) { c.clothesDays = (c.clothesDays || 0) - 1; if (c.clothesDays <= 0) c.clothes = ''; }
+    const req = required(st, c);
+    if (!fits(c.clothes, req)) {
+      const kinds = req === 'either' ? (Wx().seasonOf(st) === Wx().SPRING ? ['linen', 'wool'] : ['wool', 'linen']) : [req];
+      for (const k of kinds) if (takeOne(st, rooms, GARMENT[k])) { c.clothes = k; c.clothesDays = CLOTHES_DAYS; break; }
+    }
+    if (c.shoes) { c.shoesDays = (c.shoesDays || 0) - 1; if (c.shoesDays <= 0) c.shoes = false; }
+    if (!c.shoes && takeOne(st, rooms, 'shoes')) { c.shoes = true; c.shoesDays = SHOES_DAYS; }
+    c.unshod = !c.shoes && !grace(st); c.unclothed = !fits(c.clothes, req) && !grace(st);
+  }
+  // every game hour: at 06:00 all residents take care of their clothes
+  function hourly(st, rooms, h) { if (h !== DAILY_HOUR) return; for (const c of st.citizens) morning(st, rooms, c); }
+  const illness = (c) => (c.unclothed ? ILL_UNCLOTHED : 0) + (c.unshod ? ILL_UNSHOD : 0);
+  function text(st, c) {
+    const out = [], req = required(st, c);
+    out.push(c.clothes ? 'Wears ' + c.clothes + ' clothes (' + Math.max(0, Math.round(c.clothesDays)) + ' days left).' : 'Wears no clothes of his own.');
+    if (c.unclothed) out.push('Has no clothes that fit the weather (' + (req === 'either' ? 'wool or linen' : req) + '): falls ill more easily.');
+    out.push(c.shoes ? 'Wears shoes (' + Math.max(0, Math.round(c.shoesDays)) + ' days left).' : c.unshod ? 'Has no shoes: falls ill a little more easily.' : 'Has no shoes yet.');
+    return out;
+  }
+  const api = { CLOTHES_DAYS, SHOES_DAYS, GRACE_HOURS, ILL_UNCLOTHED, ILL_UNSHOD, GARMENT, required, fits, morning, hourly, illness, text };
+  if (typeof module !== 'undefined') module.exports = api; else root.Clothing = api;
+})(typeof window !== 'undefined' ? window : globalThis);

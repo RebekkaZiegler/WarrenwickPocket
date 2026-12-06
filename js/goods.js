@@ -34,6 +34,7 @@
   NAMES.fishing_rod = 'Fishing rod'; SOURCE.fishing_rod = 'Craft it at a Blacksmith (3 planks + 2 flax). A fisherman needs one in a store; it wears (64 casts).';
   NAMES.book = 'Book'; SOURCE.book = 'A planter binds it from 1 leather + 3 paper (up to 8). No use yet (Warrenwick: the school and research use paper).';
   NAMES.dried_kelp = 'Dried kelp'; SOURCE.dried_kelp = 'Dry it at a Baker block (1 kelp -> 1; needs fuel; he keeps 8). An ingredient of ramen and sushi (the chef is not built yet). Never spoils.';
+  NAMES.linen_clothes = 'Linen clothes'; SOURCE.linen_clothes = 'Weave it at a Weaver block (3 flax -> 1; he keeps 8). Hot lands want linen. Residents wear one for 40 days.';
   Object.assign(NAMES, { wool_clothes: 'Wool clothes', shoes: 'Shoes' }); Object.assign(SOURCE, { wool_clothes: 'Weave it at a Weaver block (3 wool -> 1; he keeps 8).', shoes: 'Make them at a Weaver block (1 leather -> 1 pair; he keeps 8).' });
   Object.assign(NAMES, { honey: 'Honey', honeycomb: 'Honeycomb' }); Object.assign(SOURCE, { honey: 'A beekeeper gets a bottle from every ready hive (needs a glass bottle). A MEDICINE on its own (3 honey cure any disease at the hospital) and an ingredient of medicine and of smallpox cures. Never spoils.', honeycomb: 'A beekeeper set to honeycomb gets 3 from every ready hive. No use yet.' });
   for (const d of ['influenza', 'measles', 'smallpox']) { NAMES['medicine_' + d] = 'Medicine for ' + d; SOURCE['medicine_' + d] = 'The alchemist brews it from one cure set + 1 honey. The healer cures with it (twice as efficient as the raw items) and the patient is protected against ' + d + ' for 45 days. Never spoils.'; }
@@ -103,7 +104,7 @@
       { id: 'tacos', from: {chilli:1,garlic:1,tortillas:1,meat:1,tomato:1}, to: { tacos: 1 }, level: 4, cap: 6 },
       { id: 'ramen', from: {dried_kelp:1,garlic:1,onion:1,raw_noodle:1,soy_sauce:2}, to: { ramen: 1 }, level: 4, cap: 6 },
       { id: 'sushi_roll', from: {cooked_rice:1,fish:1,garlic:1,dried_kelp:1,onion:1}, to: { sushi_roll: 1 }, level: 4, cap: 6 }] },
-    weaver: { name: 'Weaver', recipes: [{ id: 'cloth', from: { flax: 3 }, to: { cloth: 1 } }, { id: 'wool_clothes', from: { wool: 3 }, to: { wool_clothes: 1 }, cap: 8 }, { id: 'shoes', from: { leather: 1 }, to: { shoes: 1 }, cap: 8 }] }, // (weaving.gd: wool clothes 3 wool, shoes 1 leather)
+    weaver: { name: 'Weaver', recipes: [{ id: 'cloth', from: { flax: 3 }, to: { cloth: 1 } }, { id: 'wool_clothes', from: { wool: 3 }, to: { wool_clothes: 1 }, cap: 8 }, { id: 'linen_clothes', from: { flax: 3 }, to: { linen_clothes: 1 }, cap: 8 }, { id: 'shoes', from: { leather: 1 }, to: { shoes: 1 }, cap: 8 }] }, // (weaving.gd: wool clothes 3 wool, shoes 1 leather)
     // the baker (cooking.gd, level 1): 3 wheat -> bread dough -> 5 bread; 2 durum -> 2 flatbread. "keep": on its own the baker leaves this much of a good (the grain for the meals and the dough reserve of 24), an order ignores it
     // "cap": on its own the baker stops when the stores hold this many of the product (cooking.gd: no recipe hoards all the ingredients); he makes the kind of which there is least.
     // The dough is skipped: a recipe makes the baked food at once (3 wheat -> dough -> 5 bread; manchet dough 2 -> 2 breads; a batter or a raw pie -> one cake / pie).
