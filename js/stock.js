@@ -40,8 +40,8 @@
     return chest == null ? { n: 0, chest: null } : { n: remove(st, chest, good, n), chest };
   }
   // meals: fresh ones and CURED ones (salted: they keep) both feed; the fresh ones go first
-  // (preserved food is eaten as it is: cured, smoked, and the pickled and dried crops)
-  const keeps = (g) => g === 'cured' || g === 'smoked' || g.startsWith('pickled_') || g.startsWith('dried_');
+  // (food that is eaten as it is: bread, flatbread, cured, smoked, and the pickled and dried crops)
+  const keeps = (g) => g === 'cured' || g === 'smoked' || g === 'bread' || g === 'flatbread' || g.startsWith('pickled_') || g.startsWith('dried_');
   const meals = (st, i) => { const s = contents(st, i); let n = s.meals || 0; for (const g of Object.keys(s)) if (keeps(g)) n += s[g]; return n; };
   function takeMeal(st, chest) { if (remove(st, chest, 'meals', 1)) return 'meals'; for (const g of Object.keys(contents(st, chest))) if (keeps(g) && remove(st, chest, g, 1)) return g; return null; }
   const text = (st, tiles) => { const sum = {}; for (const k of tiles) for (const [g, n] of Object.entries(contents(st, k))) sum[g] = (sum[g] || 0) + n; return Object.entries(sum).map(([g, n]) => g + ' ' + n).join(', '); };

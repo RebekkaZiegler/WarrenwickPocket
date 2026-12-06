@@ -7,7 +7,7 @@ Source: `ColonySim/scripts/cooking.gd` (read 2026-12-04). Pocket today knows ONE
 |---|---|---|
 | Cook (furnace) | raw meat, cod, salmon, pufferfish, tropical fish -> cooked (0.2 h each); fuel: 1 coal cooks 8 items, 1 log/plank 1.5 | meat, fish, fish traps/hunting, fuel use at the kitchen |
 | Cook (dairy) | 6 milk -> 3 butter, 4 milk -> 2 cheddar, 2 milk -> 1 feta, 2 milk -> 2 yoghurt, 4 milk -> 2 cream cheese (keeps 8 of each) | cows, milk |
-| Baker | dough + furnace -> bread, cookies, muffins, cakes ... (recipes below) | wheat flour as ingredient, butter, eggs, honey, sugar |
+| Baker (Pocket: the cook bakes bread + flatbread, 2026-12-06) | dough + furnace -> bread, cookies, muffins, cakes ... (recipes below) | wheat flour as ingredient, butter, eggs, honey, sugar |
 | Chef (kitchen, level 4) | 15 dishes from stock (below) | vegetables, meat, eggs, bowls |
 | Cook, "by the way" | salt/smoke meat+fish, vinegar, pickle, dry, brew | DONE: salt, smoke, vinegar, pickle, dry (2026-12-06); missing: meat/fish, wine and beer |
 

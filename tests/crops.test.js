@@ -49,12 +49,12 @@ const realBiome = Wd.biomeAt; let biome = Wd.TEMPERATE; Wd.biomeAt = () => biome
   biome = Wd.TUNDRA; assert.ok(Cr.growing(st, farm).why, 'tundra too');
   biome = Wd.DESERT; for (let n = 0; n < 3; n++) P.produce(st, rooms()); assert.ok((K.contents(st, chest).grain || 0) + (K.contents(st, chest).meals || 0) >= 3, 'the desert has no winter');
 }
-// ---- ingredients (durum, pumpkin ...) are not eaten raw; they are kept, and rot like grain
+// ---- ingredients (pumpkin, chilli ...) are not eaten raw; they are kept, and rot like grain
 {
-  biome = Wd.TEMPERATE; const { st, rooms, chest, farm } = world(); Cr.setCrop(st, farm, 23);
+  biome = Wd.TEMPERATE; const { st, rooms, chest, farm } = world(); Cr.setCrop(st, farm, 4);
   run(st, rooms, 12, 40); for (let n = 0; n < 5; n++) P.produce(st, rooms());
-  assert.ok((K.contents(st, chest).durum || 0) >= 10 && !K.contents(st, chest).meals, 'durum piles up, nobody cooks it: ' + JSON.stringify(K.contents(st, chest)));
-  G.spoil(st, 60); assert.ok(!(K.contents(st, chest).durum), 'after 60 days it has rotted'); assert.ok(G.name('durum') === 'Durum' && G.name('bell_pepper') === 'Bell pepper');
+  assert.ok((K.contents(st, chest).pumpkin || 0) >= 10 && !K.contents(st, chest).meals, 'pumpkins pile up, nobody cooks it: ' + JSON.stringify(K.contents(st, chest)));
+  G.spoil(st, 60); assert.ok(!(K.contents(st, chest).pumpkin), 'after 60 days it has rotted'); assert.ok(G.name('durum') === 'Durum' && G.name('bell_pepper') === 'Bell pepper');
 }
 Wd.biomeAt = realBiome;
 console.log('RESULT: PASS (crops: lists by biome, the farm card choice, winter, snow, cooking, ingredients)');
