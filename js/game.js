@@ -290,6 +290,30 @@
     ctx.fillStyle = '#6fcf6a'; ctx.fillRect(px, py, bw * frac, bh);
     const g = makesOf(kind); if (g) goodIcon(g, px - Math.round(cs * 0.3), py - Math.round(cs * 0.09), Math.round(cs * 0.3));
   }
+  // WEATHER (Warrenwick's numbers, js/weather.js): rain, snow, fog, clouds and lightning are drawn OUTSIDE only - not on a room tile (the roof keeps it off) and not on walls
+  const DROPS = 260, hash01 = (n) => { const h = Math.sin(n * 127.1 + 311.7) * 43758.5453; return h - Math.floor(h); };
+  const outdoors = (x, y) => x >= 0 && y >= 0 && x < W && y < H && !inRoom.has(y * W + x) && !solidAt(x, y);
+  function weatherBiome() { const cx = Math.floor((vx0 + vx1) / 2), cy = Math.floor((vy0 + vy1) / 2), i = Math.max(0, Math.min(H - 1, cy)) * W + Math.max(0, Math.min(W - 1, cx)); return st.land && st.land.biome ? st.land.biome[i] : 0; }
+  function tint(rgba, y, x0, x1) { ctx.fillStyle = rgba; ctx.fillRect(ox + x0 * cs, oy + y * cs, (x1 - x0 + 1) * cs, cs); }
+  function weatherFx() {
+    const look = Weather.look(st, weatherBiome()); if (!(look.cloud || look.rain || look.snow || look.fog)) return;
+    const layers = [];
+    if (look.cloud) layers.push('rgba(36,46,66,' + (0.28 * look.cloud).toFixed(3) + ')');
+    if (look.fog) layers.push('rgba(226,231,236,' + (0.55 * look.fog).toFixed(3) + ')');
+    const flashAt = look.storm ? ((clock / 7) % 1) : 1, flash = look.storm && flashAt < 0.06 ? 0.55 * (1 - flashAt / 0.06) : 0; if (flash) layers.push('rgba(255,255,255,' + flash.toFixed(3) + ')');
+    for (const col of layers) for (let y = vy0; y <= vy1; y++) { // a row of open tiles in one go (no seams)
+      let x0 = null; for (let x = vx0; x <= vx1 + 1; x++) { const o = x <= vx1 && outdoors(x, y); if (o && x0 == null) x0 = x; else if (!o && x0 != null) { tint(col, y, x0, x - 1); x0 = null; } }
+    }
+    const rain = look.rain, snow = look.snow; if (!rain && !snow) return;
+    const n = Math.round(DROPS * (rain || snow)); ctx.save();
+    for (let k = 0; k < n; k++) {
+      const u = hash01(k), v = hash01(k + 999), sp = rain ? 520 + 220 * hash01(k + 5) : 50 + 40 * hash01(k + 5), sway = snow ? Math.sin(clock * 1.2 + k) * 14 : -60 * clock;
+      const px = (((u * cw + sway) % cw) + cw) % cw, py = (((v * ch + clock * sp) % ch) + ch) % ch;
+      if (!outdoors(Math.floor((px - ox) / cs), Math.floor((py - oy) / cs))) continue;
+      if (rain) { ctx.fillStyle = 'rgba(190,210,240,0.7)'; ctx.fillRect(px, py, 2, 9); } else { ctx.fillStyle = 'rgba(255,255,255,0.9)'; ctx.fillRect(px, py, 3, 3); }
+    }
+    ctx.restore();
+  }
   function render() {
     ctx.fillStyle = '#173f5c'; ctx.fillRect(0, 0, cw, ch);
     place();
@@ -341,6 +365,7 @@
       if (Math.floor(b.y + 0.5) === y) drawBuilder();
       for (const r of [...(st.citizens || []), ...(st.guests || [])]) if (Math.floor(r.y + 0.5) === y) drawResident(r);
     }
+    weatherFx();
     lighting();
     if (tool.zone) for (const rm of rooms) { // zone tool: private rooms purple, public ones green
       ctx.fillStyle = rm.zone === 'private' ? 'rgba(150,70,200,0.32)' : 'rgba(70,190,110,0.25)';
@@ -850,7 +875,7 @@
   function setHour(h) {
     hour = ((h % 24) + 24) % 24;
     const sl = document.getElementById('hour'); if (sl) sl.value = hour;
-    const hh = document.getElementById('hh'); if (hh) hh.textContent = String(Math.floor(hour)).padStart(2, '0') + ':' + String(Math.floor((hour % 1) * 60)).padStart(2, '0');
+    const hh = document.getElementById('hh'); if (hh) hh.textContent = String(Math.floor(hour)).padStart(2, '0') + ':' + String(Math.floor((hour % 1) * 60)).padStart(2, '0') + ' ' + Weather.SEASONS[Weather.seasonOf(st)] + ', ' + Weather.nameOf(st, weatherBiome());
     document.querySelectorAll('.timebtn').forEach((x) => x.classList.toggle('on', Math.abs(PRESET[x.dataset.t] - hour) < 0.01));
   }
   let tab = 'house', group = 'Blocks'; // which part of the menu is open
