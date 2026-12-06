@@ -59,4 +59,4 @@ Preparations (made by the chef, nobody eats them): bowl (3 planks -> 4), cooked 
 Same as Warrenwick: the building level blocks the recipes (L1 bread, flatbread, muffin, manchet; L2 cookies; L3 pumpkin pie, sugary bread; L4 cake, milky bread, mushroom pizza, cheesecake; L5 golden bread). Pocket has levels 1-5 on the Baker block now; what is baked today: bread + flatbread (L1) and golden bread (L5). The rest needs: butter, eggs, sugar (planter), honey (beekeeper), milk and cheese (cows), cocoa (tree fruit).
 
 ## Ingredient chains (2026-12-06, Rebekka: "alles der reihe nach")
-Done: eggs/milk/meat/wool/leather (herders), dairy (cook), sugar and paper (planter). Open: honey (beekeeper: sugary bread, lembas), cocoa (tree fruit: cookies, mint-choc cheesecake), trade for what the land lacks (sugar outside the rainforest), the chef's 15 dishes.
+Done: eggs/milk/meat/wool/leather (herders), dairy (cook), sugar and paper (planter). Open: honey (beekeeper: sugary bread, lembas), cocoa (tree fruit: cookies, mint-choc cheesecake), trade for what the land lacks (sugar in the desert and snow; temperate and tundra have sugar beet), the chef's 15 dishes.

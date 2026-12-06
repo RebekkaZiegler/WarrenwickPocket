@@ -24,6 +24,7 @@
   for (const g of ['butter', 'cheddar', 'feta', 'yoghurt', 'cream_cheese']) SOURCE[g] = 'The cook makes it from milk by the way (butter 6 milk -> 3, cheddar 4 -> 2, feta 2 -> 1, yoghurt 2 -> 2, cream cheese 4 -> 2); he keeps 8 of each.';
   for (const g of ['manchet_bread', 'muffin', 'pumpkin_pie', 'milky_bread', 'cake', 'mushroom_pizza', 'cheese_pizza', 'plain_cheesecake']) SOURCE[g] = 'Bake it at a Baker block' + ({ pumpkin_pie: ' of level 3', milky_bread: ' of level 4', cake: ' of level 4', mushroom_pizza: ' of level 4', cheese_pizza: ' of level 4', plain_cheesecake: ' of level 4' }[g] || '') + ' (needs fuel; the ingredients are on its card).';
   SOURCE.sugar = 'The planter turns sugar cane into sugar (1 : 1, up to 32). Only the rainforest grows sugar cane.';
+  NAMES.sugarbeet = 'Sugar beet'; SOURCE.sugarbeet = 'A planter grows it in temperate and tundra land (not in winter): it is made into sugar like sugar cane.';
   Object.assign(NAMES, { bamboo: 'Bamboo', cactus: 'Cactus', kelp: 'Kelp', paper: 'Paper' }); Object.assign(SOURCE, { bamboo: 'A planter grows it in the rainforest. No use yet.', cactus: 'A planter grows it in the desert. No use yet.', kelp: 'A planter grows it where there is water within 14 tiles (not in the snow). No use yet.', paper: 'The planter makes it from sugar cane (3 -> 3, up to 16) once there is enough sugar. No use yet.' });
   NAMES.golden_bread = 'Golden bread'; SOURCE.golden_bread = 'Bake it at a Baker block of level 5 (8 durum + 1 gold -> 4 golden bread; needs fuel).';
   NAMES.vinegar = 'Vinegar'; SOURCE.vinegar = 'The cook makes it from fruit above 12 fresh ones (1 fruit = 10 vinegar, up to 30): it keeps for ever.';
@@ -330,6 +331,7 @@
   for (const g of Cr.VEGETABLES.concat(Cr.FRUIT_CROPS)) { SHELF_DAYS['pickled_' + g] = 540; SHELF_DAYS['dried_' + g] = 540; } // (vinegar keeps for ever: no entry)
   for (const g of ['butter', 'cheddar', 'feta', 'cream_cheese']) SHELF_DAYS[g] = 60; // (raw food: dairy and eggs; yoghurt and everything baked are cooked food)
   for (const g of ['yoghurt', 'manchet_bread', 'muffin', 'pumpkin_pie', 'milky_bread', 'cake', 'mushroom_pizza', 'cheese_pizza', 'plain_cheesecake']) SHELF_DAYS[g] = 15;
+  SHELF_DAYS.sugarbeet = 60; // (a raw root)
   SHELF_DAYS.meat = 60; SHELF_DAYS.egg = 60; SHELF_DAYS.milk = 60; SHELF_DAYS.bread = 15; SHELF_DAYS.flatbread = 15; SHELF_DAYS.golden_bread = 15; // (baked: cooked food)
   const SHELF = {}, ROT = {}; for (const g of Object.keys(SHELF_DAYS)) { SHELF[g] = SHELF_DAYS[g] * 24; ROT[g] = 1 / SHELF_DAYS[g]; } // ROT: the part that goes bad per DAY
   function damp(st, i) {

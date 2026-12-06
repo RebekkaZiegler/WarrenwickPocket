@@ -14,8 +14,8 @@ function world() {
 }
 // ---- what grows where
 { const w = world(); assert.deepStrictEqual(Pl.natural(w.st, w.tile), ['sugarcane', 'bamboo'], 'the rainforest'); biome = Wd.DESERT; assert.deepStrictEqual(Pl.natural(w.st, w.tile), ['cactus']);
-  biome = Wd.TEMPERATE; assert.deepStrictEqual(Pl.natural(w.st, w.tile), [], 'temperate land without water: nothing'); assert.ok(/trade/.test(Pl.info(w.st, w.tile)[0]));
-  w.st.land = { ground: new Array(W * H).fill(Wd.GRASS) }; w.st.land.ground[at(20, 4)] = Wd.LAKE; assert.deepStrictEqual(Pl.natural(w.st, w.tile), ['kelp'], 'water within 14 tiles: kelp'); w.st.land.ground[at(20, 4)] = Wd.GRASS; w.st.land.ground[at(30, 4)] = Wd.LAKE; assert.deepStrictEqual(Pl.natural(w.st, w.tile), [], '16 tiles are too far');
+  biome = Wd.TEMPERATE; assert.deepStrictEqual(Pl.natural(w.st, w.tile), ['sugarbeet'], 'temperate land: sugar beet (Rebekka 2026-12-06)'); biome = Wd.TUNDRA; assert.deepStrictEqual(Pl.natural(w.st, w.tile), ['sugarbeet']); biome = Wd.SNOW; assert.deepStrictEqual(Pl.natural(w.st, w.tile), []); assert.ok(/trade/.test(Pl.info(w.st, w.tile)[0])); biome = Wd.TEMPERATE;
+  w.st.land = { ground: new Array(W * H).fill(Wd.GRASS) }; w.st.land.ground[at(20, 4)] = Wd.LAKE; assert.deepStrictEqual(Pl.natural(w.st, w.tile), ['sugarbeet', 'kelp'], 'water within 14 tiles: kelp too'); w.st.land.ground[at(20, 4)] = Wd.GRASS; w.st.land.ground[at(30, 4)] = Wd.LAKE; assert.deepStrictEqual(Pl.natural(w.st, w.tile), ['sugarbeet'], '16 tiles are too far');
   w.st.land.ground[at(20, 4)] = Wd.LAKE; biome = Wd.SNOW; assert.deepStrictEqual(Pl.natural(w.st, w.tile), [], 'frozen: no kelp in the snow'); biome = Wd.RAINFOREST; }
 // ---- the first look fills the field; the player's choice counts; fields = level
 { const w = world(); assert.deepStrictEqual(Pl.fields(w.st, w.tile), ['sugarcane'], 'one field at level 1, filled by himself'); assert.ok(Pl.cycle(w.st, w.tile, 0)); assert.deepStrictEqual(Pl.fields(w.st, w.tile), ['bamboo']); Pl.cycle(w.st, w.tile, 0); assert.deepStrictEqual(Pl.fields(w.st, w.tile), [null], 'empty'); Pl.cycle(w.st, w.tile, 0); assert.deepStrictEqual(Pl.fields(w.st, w.tile), ['sugarcane']);
@@ -29,6 +29,9 @@ function world() {
 // ---- level bonus, the job
 { const w = world(); w.st.creative = true; G.upgrade(w.st, w.tile, 'planter'); G.upgrade(w.st, w.tile, 'planter'); Pl.fields(w.st, w.tile); w.st.fields[w.tile] = ['bamboo', 'bamboo', null]; let n = 0; for (let h = 0; h < 5; h++) n += Pl.work(w.st, w.rooms, w.tile).plants; assert.strictEqual(n, Math.floor(2 * 3 * 1.3 * 5), 'two fields x 3 x 1.3 (level 3) an hour: ' + n); }
 { const w = world(); w.st.citizens.push(P.person(w.st, { x: 12, y: 5 })); for (let n = 0; n < 400; n++) C.update(w.st, w.rooms, 0.05, 12); assert.strictEqual(w.st.citizens[0].job, w.tile, 'the planter has his field'); P.produce(w.st, w.rooms); assert.ok(w.has('sugarcane') + w.has('sugar') >= 3, 'produced through the hourly step'); }
+// ---- sugar beet: the sugar of the cold lands; it rests in winter; beet and cane both become sugar
+{ biome = Wd.TEMPERATE; const w = world(); assert.deepStrictEqual(Pl.fields(w.st, w.tile), ['sugarbeet']); w.st.time = (60 - 30) * 24; Pl.work(w.st, w.rooms, w.tile); assert.strictEqual(w.has('sugarbeet') + w.has('sugar'), 3, 'spring: 3 beets, made into sugar'); const r = Pl.work(w.st, w.rooms, w.tile); assert.ok(r.sugar >= 3 && w.has('sugar') >= 3, 'beets -> sugar 1 : 1');
+  const v = world(); v.st.time = (165 - 30) * 24 + 5; for (let h = 0; h < 3; h++) Pl.work(v.st, v.rooms, v.tile); assert.strictEqual(v.has('sugarbeet') + v.has('sugar'), 0, 'winter: nothing is planted'); biome = Wd.RAINFOREST; assert.strictEqual(G.SHELF_DAYS.sugarbeet, 60); }
 // ---- sugar opens the baker's recipes
 { const w = world(); assert.strictEqual(G.name('sugar'), 'Sugar'); assert.ok(G.STATIONS.baker.recipes.some((q) => q.from.sugar)); }
 Wd.biomeAt = realBiome;
