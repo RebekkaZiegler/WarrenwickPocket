@@ -26,6 +26,11 @@
   SOURCE.sugar = 'The planter turns sugar cane into sugar (1 : 1, up to 32). Only the rainforest grows sugar cane.';
   NAMES.sugarbeet = 'Sugar beet'; SOURCE.sugarbeet = 'A planter grows it in temperate and tundra land (not in winter): it is made into sugar like sugar cane.';
   Object.assign(NAMES, { bamboo: 'Bamboo', cactus: 'Cactus', kelp: 'Kelp', paper: 'Paper' }); Object.assign(SOURCE, { bamboo: 'A planter grows it in the rainforest. No use yet.', cactus: 'A planter grows it in the desert. No use yet.', kelp: 'A planter grows it where there is water within 14 tiles (not in the snow). The baker dries it.', paper: 'The planter makes it from sugar cane (3 -> 3, up to 16) once there is enough sugar. No use yet.' });
+  for (const g of ["stew_trencher","steak_dinner","schnitzel","lamb_stew","hand_pie","fish_dinner","eggplant_dolma","bowl","cooked_rice","chicken_broth","borscht","pita_hummus","spicy_eggplant","stuffed_pepper","stuffed_pita","cornmeal","tortillas","raw_noodle","soy_sauce","tacos","ramen","sushi_roll"]) { NAMES[g] = NAMES[g] || (g[0].toUpperCase() + g.slice(1)).replace(/_/g, ' '); }
+  NAMES.cooked_rice = 'Cooked rice'; NAMES.raw_noodle = 'Raw noodle'; NAMES.soy_sauce = 'Soy sauce'; NAMES.chicken_broth = 'Chicken broth'; NAMES.stew_trencher = 'Stew trencher'; NAMES.steak_dinner = 'Steak dinner'; NAMES.lamb_stew = 'Lamb stew'; NAMES.hand_pie = 'Hand pie'; NAMES.fish_dinner = 'Fish dinner'; NAMES.eggplant_dolma = 'Eggplant dolma'; NAMES.pita_hummus = 'Pita hummus'; NAMES.spicy_eggplant = 'Spicy eggplant'; NAMES.stuffed_pepper = 'Stuffed pepper'; NAMES.stuffed_pita = 'Stuffed pita'; NAMES.sushi_roll = 'Sushi roll'; NAMES.fish = 'Fish';
+  for (const g of ["stew_trencher","steak_dinner","schnitzel","lamb_stew","hand_pie","fish_dinner","eggplant_dolma","borscht","pita_hummus","spicy_eggplant","stuffed_pepper","stuffed_pita","tacos","ramen","sushi_roll"]) SOURCE[g] = 'A dish of the chef: the Kitchen block of level 4 makes it (the ingredients are on its card; he keeps 6).';
+  for (const g of ["bowl","cooked_rice","chicken_broth","cornmeal","tortillas","raw_noodle","soy_sauce"]) SOURCE[g] = 'A preparation of the chef (nobody eats it): made at a level 4 Kitchen only when a dish needs it.';
+  SOURCE.fish = 'Pocket has no fishing yet: nothing makes fish, so fish dinner and sushi roll wait.';
   NAMES.book = 'Book'; SOURCE.book = 'A planter binds it from 1 leather + 3 paper (up to 8). No use yet (Warrenwick: the school and research use paper).';
   NAMES.dried_kelp = 'Dried kelp'; SOURCE.dried_kelp = 'Dry it at a Baker block (1 kelp -> 1; needs fuel; he keeps 8). An ingredient of ramen and sushi (the chef is not built yet). Never spoils.';
   Object.assign(NAMES, { wool_clothes: 'Wool clothes', shoes: 'Shoes' }); Object.assign(SOURCE, { wool_clothes: 'Weave it at a Weaver block (3 wool -> 1; he keeps 8).', shoes: 'Make them at a Weaver block (1 leather -> 1 pair; he keeps 8).' });
@@ -73,6 +78,30 @@
     glassblower: { name: 'Glassblower', recipes: [{ id: 'glass', from: { sand: 1 }, to: { glass: 1 } }] },
     smeltery: { name: 'Smeltery', recipes: [{ id: 'iron', from: { ore: 1 }, to: { iron: 1 } }, { id: 'gold', from: { goldore: 1 }, to: { gold: 1 } }] },
     blacksmith: { name: 'Blacksmith', recipes: [{ id: 'axe', from: { wood: 5 }, to: { axe: 1 } }, { id: 'axe_stone', from: { stone: 3, wood: 2 }, to: { axe_stone: 1 } }, { id: 'axe_iron', from: { iron: 3, wood: 2 }, to: { axe_iron: 1 } }, { id: 'axe_gold', from: { gold: 3, wood: 2 }, to: { axe_gold: 1 } }, { id: 'axe_diamond', from: { diamond: 3, wood: 2 }, to: { axe_diamond: 1 } }, { id: 'pickaxe', from: { wood: 5 }, to: { pickaxe: 1 } }, { id: 'pickaxe_stone', from: { stone: 3, wood: 2 }, to: { pickaxe_stone: 1 } }, { id: 'pickaxe_iron', from: { iron: 3, wood: 2 }, to: { pickaxe_iron: 1 } }, { id: 'pickaxe_gold', from: { gold: 3, wood: 2 }, to: { pickaxe_gold: 1 } }, { id: 'pickaxe_diamond', from: { diamond: 3, wood: 2 }, to: { pickaxe_diamond: 1 } }] },
+    // THE CHEF (cooking.gd chef_recipes, the jar's crafterrecipes/chef: 15 dishes, all building level 4): the cook's Kitchen block, once it is level 4, also makes these; 'prep' = a preparation nobody eats, made only when a dish needs it
+    kitchen: { name: 'Chef', recipes: [
+      { id: 'stew_trencher', from: {manchet_bread:1,tomato:1,cabbage:1,onion:2}, to: { stew_trencher: 1 }, level: 4, cap: 6 },
+      { id: 'steak_dinner', from: {garlic:2,onion:1,manchet_bread:1,meat:1,potato:2}, to: { steak_dinner: 1 }, level: 4, cap: 6 },
+      { id: 'schnitzel', from: {durum:2,manchet_bread:1,meat:1,egg:1,potato:1}, to: { schnitzel: 1 }, level: 4, cap: 6 },
+      { id: 'lamb_stew', from: {onion:1,garlic:1,carrot:2,potato:2,mushroom:1,cabbage:1,meat:2}, to: { lamb_stew: 1 }, level: 4, cap: 6 },
+      { id: 'hand_pie', from: {durum:2,garlic:1,mushroom:1,onion:1,meat:1}, to: { hand_pie: 1 }, level: 4, cap: 6 },
+      { id: 'fish_dinner', from: {garlic:2,cabbage:2,onion:1,fish:1,mushroom:1}, to: { fish_dinner: 1 }, level: 4, cap: 6 },
+      { id: 'eggplant_dolma', from: {eggplant:1,feta:1,garlic:1,tomato:1,durum:1,onion:1}, to: { eggplant_dolma: 1 }, level: 4, cap: 6 },
+      { id: 'bowl', from: {wood:3}, to: { bowl: 4 }, level: 4, cap: 8, prep: true },
+      { id: 'cooked_rice', from: {rice:1,bowl:1}, to: { cooked_rice: 1 }, level: 4, cap: 4, prep: true },
+      { id: 'chicken_broth', from: {garlic:1,onion:1,meat:1,bowl:2}, to: { chicken_broth: 2 }, level: 4, cap: 4, prep: true },
+      { id: 'borscht', from: {garlic:1,onion:1,chicken_broth:1,potato:1,beetroot:2,bowl:1}, to: { borscht: 1 }, level: 4, cap: 6 },
+      { id: 'pita_hummus', from: {flatbread:1,chickpea:2,eggplant:1,onion:1,garlic:1}, to: { pita_hummus: 1 }, level: 4, cap: 6 },
+      { id: 'spicy_eggplant', from: {chilli:2,eggplant:2,garlic:1,onion:1,bowl:1}, to: { spicy_eggplant: 1 }, level: 4, cap: 6 },
+      { id: 'stuffed_pepper', from: {cooked_rice:1,bell_pepper:1,tomato:1,carrot:1,garlic:1,eggplant:1}, to: { stuffed_pepper: 1 }, level: 4, cap: 6 },
+      { id: 'stuffed_pita', from: {flatbread:1,tomato:1,onion:1,eggplant:1,garlic:1}, to: { stuffed_pita: 1 }, level: 4, cap: 6 },
+      { id: 'cornmeal', from: {corn:4}, to: { cornmeal: 3 }, level: 4, cap: 8, prep: true },
+      { id: 'tortillas', from: {cornmeal:2}, to: { tortillas: 2 }, level: 4, cap: 8, prep: true },
+      { id: 'raw_noodle', from: {durum:1}, to: { raw_noodle: 1 }, level: 4, cap: 4, prep: true },
+      { id: 'soy_sauce', from: {soy:1}, to: { soy_sauce: 1 }, level: 4, cap: 4, prep: true },
+      { id: 'tacos', from: {chilli:1,garlic:1,tortillas:1,meat:1,tomato:1}, to: { tacos: 1 }, level: 4, cap: 6 },
+      { id: 'ramen', from: {dried_kelp:1,garlic:1,onion:1,raw_noodle:1,soy_sauce:2}, to: { ramen: 1 }, level: 4, cap: 6 },
+      { id: 'sushi_roll', from: {cooked_rice:1,fish:1,garlic:1,dried_kelp:1,onion:1}, to: { sushi_roll: 1 }, level: 4, cap: 6 }] },
     weaver: { name: 'Weaver', recipes: [{ id: 'cloth', from: { flax: 3 }, to: { cloth: 1 } }, { id: 'wool_clothes', from: { wool: 3 }, to: { wool_clothes: 1 }, cap: 8 }, { id: 'shoes', from: { leather: 1 }, to: { shoes: 1 }, cap: 8 }] }, // (weaving.gd: wool clothes 3 wool, shoes 1 leather)
     // the baker (cooking.gd, level 1): 3 wheat -> bread dough -> 5 bread; 2 durum -> 2 flatbread. "keep": on its own the baker leaves this much of a good (the grain for the meals and the dough reserve of 24), an order ignores it
     // "cap": on its own the baker stops when the stores hold this many of the product (cooking.gd: no recipe hoards all the ingredients); he makes the kind of which there is least.
@@ -186,7 +215,7 @@
 
   // ------------------------------------------------------------------ the workers (called every hour for whoever is working at a block)
   // crafting blocks: the worker turns goods of a workplace store into the product, into a workplace store (nothing if there is no input or no room)
-  const RATE = { sawmill: 2, glassblower: 2, smeltery: 2, weaver: 1, blacksmith: 1, baker: 1 };
+  const RATE = { kitchen: 1, sawmill: 2, glassblower: 2, smeltery: 2, weaver: 1, blacksmith: 1, baker: 1 };
   const FUEL = { glassblower: 8, smeltery: 8, baker: 8 }; // items one coal heats (Warrenwick: 1 coal smelts 8 items); without coal nothing is made
   const FUEL_ALT = { baker: { wood: 1.5, log: 1.5 } }; // the baker's furnace also burns planks and logs: 1.5 items each (cooking.gd)
   const TOOL_STOCK = 2; // the toolsmith makes a tool only while the stores hold fewer than this many of it (and it is not made for nothing)
@@ -217,10 +246,13 @@
   function billsOf(st, tile) { return ((st.bills = st.bills || {})[tile]) || []; }
   // BUILDING LEVELS (Warrenwick: hut level 1..5, recipes are never taught, they are blocked behind the level only): a leveled block starts at 1; the player upgrades it for materials from the bag
   // (placeholder costs: Warrenwick pays with the blueprint's materials). Only the Baker has levelled recipes so far; the others stay at their one level.
-  const MAX_LEVEL = 5, LEVELED = { beekeeper: true, baker: true, planter: true, shepherd: true, cowboy: true, chickenherder: true, swineherder: true }; // (herders: 2 adults per level)
+  const MAX_LEVEL = 5, LEVELED = { kitchen: true, beekeeper: true, baker: true, planter: true, shepherd: true, cowboy: true, chickenherder: true, swineherder: true }; // (herders: 2 adults per level)
   const levelOf = (st, tile) => (st.levels && st.levels[tile]) || 1;
   const upgradeCost = (level) => ({ wood: 3 * level, stone: 2 * level });
   const usable = (st, tile, q) => (q.level || 1) <= levelOf(st, tile);
+  // what the level 4 kitchen keeps for the chef: the cook turns only what is above this into meals
+  const rawNeed = (q, g, d) => (q.from[g] || 0) + Object.entries(q.from).reduce((n, [p, m]) => { const z = d < 4 && STATIONS.kitchen.recipes.find((y) => y.prep && y.to[p]); return n + (z && p !== g ? Math.ceil(m / z.to[p]) * rawNeed(z, g, d + 1) : 0); }, 0); // (what one batch of a recipe needs of g, preparations included)
+  const chefReserve = (st, tile, g) => levelOf(st, tile) < 4 ? 0 : Math.max(0, ...STATIONS.kitchen.recipes.map((q) => rawNeed(q, g, 0)));
   const recipesAt = (st, kind, tile) => STATIONS[kind].recipes.filter((q) => usable(st, tile, q));
   function upgrade(st, tile, kind) {
     const lv = levelOf(st, tile); if (!LEVELED[kind]) return { why: 'This block has only one level.' }; if (lv >= MAX_LEVEL) return { why: 'Already at the highest level.' };
@@ -247,13 +279,16 @@
       // (the toolsmith picks the first tool that the stores lack and that he can make from what is there; the others have one recipe)
       const held = (g) => K.chests(st, rooms).reduce((n, k) => n + (public_(k) ? (K.contents(st, k)[g] || 0) : 0), 0);
       const can = (q, auto) => Object.entries(q.from).every(([g, n]) => K.chests(st, rooms).some((k) => public_(k) && (K.contents(st, k)[g] || 0) >= n)) && (!auto || !q.keep || Object.entries(q.keep).every(([g, n]) => held(g) >= n + q.from[g])) && (!auto || !q.cap || held(outOf(q)) < q.cap);
+      // (a preparation is made only when a dish, or a preparation of a dish, that needs it could be made with what the stores hold)
+      const avail = (h, n, d) => { if (held(h) >= n) return true; const z = d < 4 && all.find((y) => y.prep && outOf(y) === h); if (!z) return false; const batches = Math.ceil((n - held(h)) / z.to[h]); return Object.entries(z.from).every(([g2, m]) => avail(g2, m * batches, d + 1)); }; // (in the stores, or a preparation that can be made from what is there)
+      const wanted = (q, depth) => { if (!q.prep) return true; const g = outOf(q), need = all.filter((z) => z.from[g] && z !== q && (depth || 0) < 4 && Object.entries(z.from).every(([h, n]) => h === g || avail(h, n, (depth || 0) + 1)) && wanted(z, (depth || 0) + 1)); return held(g) < Math.max(0, ...need.map((z) => z.from[g])) && need.length > 0; };
       const bills = billsOf(st, tile); let cur = null, r = null;
       if (bills.length || (st.billed && st.billed[tile])) {
         for (const b of bills) {
           if (b.paused || (b.mode === 'times' && b.left <= 0) || (b.mode === 'until' && inStores(st, rooms, b.good) >= b.n)) continue;
           const q = all.find((z) => outOf(z) === b.good); if (q && can(q)) { cur = b; r = q; break; }
         }
-      } else r = kind === 'blacksmith' ? all.find((q) => inStores(st, rooms, Object.keys(q.to)[0]) < TOOL_STOCK && can(q)) : kind === 'baker' || kind === 'weaver' ? all.filter((q) => can(q, true)).sort((x, y) => held(outOf(x)) - held(outOf(y)))[0] : all.find((q) => can(q, true)); // (a smeltery smelts what is there: iron ore first, then gold ore)
+      } else r = kind === 'blacksmith' ? all.find((q) => inStores(st, rooms, Object.keys(q.to)[0]) < TOOL_STOCK && can(q)) : kind === 'baker' || kind === 'weaver' || kind === 'kitchen' ? all.filter((q) => can(q, true) && wanted(q)).sort((x, y) => held(outOf(x)) - held(outOf(y)))[0] : all.find((q) => can(q, true)); // (a smeltery smelts what is there: iron ore first, then gold ore)
       if (!r) break;
       if (FUEL[kind]) { // fuel for the batch: a coal heats 8 items (the baker: or a log / plank, 1.5 items each); what is left carries over to the next batch
         const need = r.to[Object.keys(r.to)[0]];
@@ -340,6 +375,7 @@
   for (let i = 0; i < Cr.NAMES.length; i++) if (Cr.isCrop(Cr.goodOf(i))) SHELF_DAYS[Cr.goodOf(i)] = 60; // (every raw crop keeps 60 days like grain)
   for (const g of Cr.VEGETABLES.concat(Cr.FRUIT_CROPS)) { SHELF_DAYS['pickled_' + g] = 540; SHELF_DAYS['dried_' + g] = 540; } // (vinegar keeps for ever: no entry)
   for (const g of ['butter', 'cheddar', 'feta', 'cream_cheese']) SHELF_DAYS[g] = 60; // (raw food: dairy and eggs; yoghurt and everything baked are cooked food)
+  for (const g of ['cooked_rice', 'chicken_broth', 'tortillas'].concat(["stew_trencher","steak_dinner","schnitzel","lamb_stew","hand_pie","fish_dinner","eggplant_dolma","borscht","pita_hummus","spicy_eggplant","stuffed_pepper","stuffed_pita","tacos","ramen","sushi_roll"])) SHELF_DAYS[g] = 15; // (cooked food; bowls, cornmeal, raw noodles and soy sauce keep)
   for (const g of ['yoghurt', 'cookie', 'mintchoco_cheesecake', 'lembas_scone', 'sugary_bread', 'manchet_bread', 'muffin', 'pumpkin_pie', 'milky_bread', 'cake', 'mushroom_pizza', 'cheese_pizza', 'plain_cheesecake']) SHELF_DAYS[g] = 15;
   SHELF_DAYS.sugarbeet = 60; // (a raw root)
   SHELF_DAYS.meat = 60; SHELF_DAYS.egg = 60; SHELF_DAYS.milk = 60; SHELF_DAYS.bread = 15; SHELF_DAYS.flatbread = 15; SHELF_DAYS.golden_bread = 15; // (baked: cooked food)
@@ -473,6 +509,6 @@
     }
   }
 
-  const api = { SHELF, SHELF_DAYS, RICH, billsOf, addBill, clearBills, removeBill, pauseBill, billText, MAX_BILLS, spoil, damp, cure, smoke, flour, dairy, DAIRY_STOCK, MAX_LEVEL, LEVELED, levelOf, upgradeCost, upgrade, recipesAt, vinegar, pickle, dry, preserve, WHEAT_RESERVE, ROT, RESERVE_FRESH, SPOIL_HOUR, MINERALS, FUEL, TOOLS, bestTool, wear, worn, fetch, putAll, takeAll, isStore, work, workshop, lumberjack, mine, hourly, RATE, LUMBER_RANGE, SAPLING_HOURS, stockNeeds, giveChest, WANT_MEALS, WANT_GRAIN, NAMES, SOURCE, name, list, me, have, add, take, harvestInfo, harvest, STATIONS, canCraft, craft, needs, give };
+  const api = { SHELF, SHELF_DAYS, RICH, billsOf, addBill, clearBills, removeBill, pauseBill, billText, MAX_BILLS, spoil, damp, cure, smoke, flour, dairy, DAIRY_STOCK, MAX_LEVEL, LEVELED, levelOf, upgradeCost, upgrade, recipesAt, chefReserve, vinegar, pickle, dry, preserve, WHEAT_RESERVE, ROT, RESERVE_FRESH, SPOIL_HOUR, MINERALS, FUEL, TOOLS, bestTool, wear, worn, fetch, putAll, takeAll, isStore, work, workshop, lumberjack, mine, hourly, RATE, LUMBER_RANGE, SAPLING_HOURS, stockNeeds, giveChest, WANT_MEALS, WANT_GRAIN, NAMES, SOURCE, name, list, me, have, add, take, harvestInfo, harvest, STATIONS, canCraft, craft, needs, give };
   if (typeof module !== 'undefined') module.exports = api; else root.Goods = api;
 })(typeof window !== 'undefined' ? window : globalThis);

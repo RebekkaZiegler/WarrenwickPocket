@@ -52,7 +52,7 @@ Preparations (made by the chef, nobody eats them): bowl (3 planks -> 4), cooked 
 ## Questions to settle together (nothing is built from this yet)
 1. DECIDED 2026-12-06 (Rebekka: "alles was es auch im 3d spiel gab"): the farm grows every field crop of the 3D game, by biome (js/crops.js). Next: pickling, drying, vinegar from these crops; baker and chef lines.
 2. Meat and fish: hunting, fishing, herding? (they unlock curing and smoking as in the original)
-3. Which dishes first: the simple baker line (bread, flatbread, cookies) or the chef line?
+3. DONE 2026-12-06: baker line and chef line (Kitchen level 4); fish is the missing good.
 4. Does Pocket keep the generic "meal" next to real dishes, or are real dishes the only food?
 
 ## Baker levels in Pocket (2026-12-06)

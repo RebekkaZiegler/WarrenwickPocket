@@ -343,7 +343,8 @@
       else if (kind === 'alchemist') He.brew(st, rooms, c.job);
       else if (kind !== 'kitchen') G.work(st, rooms, kind, c);
       else if (kind === 'kitchen') {
-        const raw = (k) => Cr.EDIBLE.find((g) => (Stock.contents(st, k)[g] || 0) > 0), got = { n: 0, chest: Stock.nearest(st, rooms, c.job, (k) => store(k) && raw(k)) }; // (grain first, then every other edible crop)
+        G.work(st, rooms, 'kitchen', c); // (a level 4 kitchen: the chef first, his dishes are better than meals; nothing below that level)
+        const raw = (k) => Cr.EDIBLE.find((g) => (Stock.contents(st, k)[g] || 0) > G.chefReserve(st, c.job, g)), got = { n: 0, chest: Stock.nearest(st, rooms, c.job, (k) => store(k) && raw(k)) }; // (grain first, then every other edible crop)
         if (got.chest != null) got.good = raw(got.chest);
         if (got.chest == null) got.chest = Stock.nearest(st, rooms, c.job, (k) => store(k) && (Stock.contents(st, k).flour || 0) > 0), got.good = 'flour'; // (grain first, flour when the grain is gone)
         if (got.chest != null) got.n = Stock.remove(st, got.chest, got.good || 'grain', MEALS_PER_HOUR);

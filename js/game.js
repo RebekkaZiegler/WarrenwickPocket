@@ -792,7 +792,7 @@
       lines.push((tool ? Goods.name(Object.keys(r.to)[0]) + ' (lasts ' + tool.uses + ' uses, works x' + tool.speed + '): ' : '') + Goods.list(r.from) + ' -> ' + Goods.list(r.to) + '. In your bag: ' + Goods.list(Object.fromEntries(Object.keys(r.from).map((g) => [g, Goods.have(st, g)]))) + '.');
       buttons.push({ label: 'Craft 1', act: 'craft', arg: { s: c.kind, id: r.id, n: 1 }, off: n < 1 }, { label: 'Craft all' + (n ? ' (' + n + ')' : ''), act: 'craft', arg: { s: c.kind, id: r.id, n: 'all' }, off: n < 1 });
     }
-    if (station && p) { // ORDERS (bills) as in RimWorld: what the worker makes, how many, in this order
+    if (station && p && recs.length) { // ORDERS (bills) as in RimWorld: what the worker makes, how many, in this order
       const bl = Goods.billsOf(st, i), pk = picked || {}, rec = recs[(pk.rec || 0) % recs.length], good = Object.keys(rec.to)[0], amt = BILL_AMOUNTS[(pk.amt || 0) % BILL_AMOUNTS.length];
       lines.push(bl.length ? 'Orders (done from the top): ' + bl.map((b, k) => (k + 1) + ') ' + Goods.billText(b)).join('; ') + '.' : st.billed && st.billed[i] ? 'No orders: this block stands idle.' : 'No orders yet: the worker makes whatever he can. Add an order to choose what and how much.');
       if (recs.length > 1) buttons.push({ label: 'Order for: ' + Goods.name(good) + ' (next)', act: 'billrec' });
