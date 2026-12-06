@@ -7,7 +7,7 @@
 // nightstand wardrobe tub stool bench armchair counter sink barrel chest candle fireplace vase clock builder.
 (function (root) {
   const theme = { name: 'default', sprites: {} };
-  const IDS = ['floor', 'grass', 'wall', 'wall_low', 'window', 'window_low', 'door', 'bed', 'chair', 'table', 'stove', 'bookshelf', 'plant', 'rug', 'lamp', 'house', 'farm', 'kitchen', 'townhall', 'tavernbar', 'nightstand', 'wardrobe', 'tub', 'stool', 'bench', 'armchair', 'counter', 'sink', 'barrel', 'chest', 'candle', 'fireplace', 'vase', 'clock', 'builder', 'sawmill', 'glassblower', 'smeltery', 'weaver', 'lumberjack', 'miner', 'blacksmith'];
+  const IDS = ['floor', 'grass', 'wall', 'wall_low', 'window', 'window_low', 'door', 'bed', 'chair', 'table', 'stove', 'bookshelf', 'plant', 'rug', 'lamp', 'house', 'farm', 'kitchen', 'townhall', 'tavernbar', 'nightstand', 'wardrobe', 'tub', 'stool', 'bench', 'armchair', 'counter', 'sink', 'barrel', 'chest', 'candle', 'fireplace', 'vase', 'clock', 'builder', 'sawmill', 'glassblower', 'smeltery', 'weaver', 'lumberjack', 'miner', 'blacksmith', 'baker'];
   const TILE = 16;           // pixels of the default art per tile
   const WALL_PX = 14;        // a tall wall is this many pixels higher than its tile
   const LOW_PX = 4;          // the low (cutaway) wall
@@ -361,6 +361,11 @@
       r(3, 0, 5, 7, STONE.d); r(3, 0, 5, 1, STONE.m); r(1, 6, 14, 16, STONE.m); r(1, 6, 14, 2, STONE.h); for (let y = 10; y < 22; y += 4) r(1, y, 14, 1, STONE.d);
       r(4, 11, 8, 8, '#241410'); r(5, 13, 6, 6, '#ff6a1a'); r(6, 14, 4, 4, '#ffb040'); r(7, 15, 2, 2, '#fff0a0'); r(0, 22, 16, 3, STONE.l); r(0, 22, 16, 1, STONE.h);
       r(1, 21, 5, 2, '#aeb6c2'); r(1, 21, 5, 1, '#e8ecf2'); r(8, 21, 5, 2, '#9aa2b0'); r(8, 21, 5, 1, '#d4dae4');
+    }), OL),
+    baker: () => outline(mk(16, 22, (r) => { // a brick oven with a glowing mouth, a peel and loaves on top
+      r(1, 8, 14, 13, '#9a6a52'); r(1, 8, 14, 2, '#b88268'); for (let y = 11; y < 21; y += 3) r(1, y, 14, 1, '#7a4e3a'); r(3, 4, 10, 5, '#b88268'); r(3, 4, 10, 1, '#d4a088'); r(6, 1, 4, 4, '#7a4e3a');
+      r(4, 12, 8, 7, '#2a1a14'); r(5, 14, 6, 5, '#e8742a'); r(6, 15, 4, 3, '#f2c84a'); r(2, 20, 12, 1, '#5a3a2a');
+      r(4, 6, 3, 2, '#c88a3a'); r(8, 6, 3, 2, '#c88a3a'); r(4, 6, 3, 1, '#e0a858'); r(8, 6, 3, 1, '#e0a858');
     }), OL),
     weaver: () => outline(mk(16, 24, (r) => { // a loom: frame, taut threads and a strip of cloth
       r(1, 1, 2, 22, WOOD.d); r(13, 1, 2, 22, WOOD.d); r(1, 1, 14, 2, WOOD.m); r(1, 1, 14, 1, WOOD.h); r(1, 20, 14, 3, WOOD.m); r(1, 22, 14, 1, WOOD.d);

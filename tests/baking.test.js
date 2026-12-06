@@ -1,19 +1,29 @@
-// BAKING (Warrenwick cooking.gd, baker level 1): 3 grain -> 5 bread (only grain above the 24 the dough keeps), 2 durum -> 2 flatbread; both are cooked food (15 days) and are eaten as they are.
+// THE BAKER (Warrenwick cooking.gd, baker level 1): a Baker block in a room with a stove (an oven); 3 grain -> 5 bread (on its own only from the grain above the 24 the dough keeps; an order ignores that),
+// 2 durum -> 2 flatbread. Fuel as in the original: 1 coal heats 8 items, a log or plank 1.5. Bread and flatbread are cooked food (15 days) and are eaten as they are.
 const assert = require('assert');
-const R = require('../js/rooms.js'), B = require('../js/builder.js'), K = require('../js/stock.js'), G = require('../js/goods.js'), P = require('../js/population.js');
+const C = require('../js/citizens.js'), R = require('../js/rooms.js'), B = require('../js/builder.js'), K = require('../js/stock.js'), G = require('../js/goods.js'), P = require('../js/population.js');
 const W = 40, at = (x, y) => y * W + x;
-function world() {
+function world(opts) {
+  opts = opts || {};
   const st = B.newState(W, 14, 1), f = st.floors[0];
   const put = (x, y, c) => { f.cells[at(x, y)] = Object.assign({}, c); f.plan[at(x, y)] = Object.assign({}, c); };
   for (let x = 1; x <= 9; x++) for (let y = 1; y <= 7; y++) if (x === 1 || x === 9 || y === 1 || y === 7) put(x, y, { t: 'wall' });
-  put(4, 7, { t: 'door' }); put(2, 3, { t: 'item', kind: 'chest' }); put(2, 5, { t: 'item', kind: 'chest' }); put(4, 3, { t: 'item', kind: 'chest' }); P.init(st);
-  const a = at(2, 3), b = at(2, 5), c = at(4, 3);
-  return { st, rooms: R.findRooms(f), a, b, c, has: (g) => [a, b, c].reduce((n, k) => n + (K.contents(st, k)[g] || 0), 0) };
+  put(4, 7, { t: 'door' }); put(2, 3, { t: 'item', kind: 'chest' }); put(2, 5, { t: 'item', kind: 'chest' }); put(4, 3, { t: 'item', kind: 'chest' }); put(6, 3, { t: 'item', kind: 'baker' }); if (!opts.noStove) put(7, 3, { t: 'item', kind: 'stove' });
+  P.init(st); st.colony.started = true;
+  const a = at(2, 3), b = at(2, 5), c = at(4, 3), tile = at(6, 3);
+  return { st, f, rooms: R.findRooms(f), a, b, c, tile, has: (g) => [a, b, c].reduce((n, k) => n + (K.contents(st, k)[g] || 0), 0) };
 }
-{ const { st, rooms, a, has } = world(); K.put(st, a, 'grain', 20); assert.strictEqual(G.bake(st, rooms, 6), 0, 'below the dough reserve: no bread'); assert.strictEqual(has('bread'), 0); }
-{ const { st, rooms, a, b, has } = world(); K.put(st, a, 'grain', 20); K.put(st, b, 'grain', 10);
-  assert.strictEqual(G.bake(st, rooms, 6), 2, 'only 6 above the reserve: two batches'); assert.strictEqual(has('bread'), 10, '3 grain -> 5 bread'); assert.strictEqual(has('grain'), 24, 'the reserve stays'); assert.strictEqual(G.name('bread'), 'Bread'); }
-{ const { st, rooms, a, c, has } = world(); K.put(st, a, 'durum', 7);
-  assert.strictEqual(G.bake(st, rooms, 6), 3, 'durum in pairs'); assert.strictEqual(has('flatbread'), 6); assert.strictEqual(has('durum'), 1);
-  const k = [a, c].find((q) => (K.contents(st, q).flatbread || 0) > 0); assert.strictEqual(K.takeMeal(st, k), 'flatbread', 'flatbread is food'); assert.strictEqual(G.SHELF_DAYS.bread, 15); assert.strictEqual(G.SHELF_DAYS.flatbread, 15); }
-console.log('RESULT: PASS (baking: bread, flatbread, reserve, eaten as it is)');
+const bake = (w, cook) => G.workshop(w.st, w.rooms, 'baker', w.tile, cook || {});
+// ---- the grain reserve and the fuel
+{ const w = world(); K.put(w.st, w.a, 'grain', 20); K.put(w.st, w.a, 'coal', 0); assert.strictEqual(bake(w), 0, 'below the dough reserve: nothing on its own'); assert.strictEqual(w.has('bread'), 0); }
+{ const w = world(); K.put(w.st, w.a, 'grain', 14); K.put(w.st, w.b, 'grain', 14); assert.strictEqual(bake(w), 0, 'no fuel: no bread'); assert.strictEqual(w.has('bread'), 0);
+  K.put(w.st, w.c, 'coal', 1); const cook = {}; assert.strictEqual(bake(w, cook), 1); assert.strictEqual(w.has('bread'), 5, '3 grain -> 5 bread'); assert.strictEqual(w.has('grain'), 25); assert.strictEqual(cook.fuel, 3, 'a coal heats 8 items: 3 are left'); assert.strictEqual(w.has('coal'), 0); }
+{ const w = world(); K.put(w.st, w.a, 'grain', 14); K.put(w.st, w.b, 'grain', 14); K.put(w.st, w.c, 'wood', 4); bake(w); assert.strictEqual(w.has('bread'), 5, 'planks burn too'); assert.strictEqual(w.has('wood'), 0, '4 planks = 6 items of heat for the 5 breads'); }
+// ---- flatbread, orders
+{ const w = world(); K.put(w.st, w.a, 'durum', 3); K.put(w.st, w.c, 'coal', 1); bake(w); assert.strictEqual(w.has('flatbread'), 2, '2 durum -> 2 flatbread'); assert.strictEqual(w.has('durum'), 1);
+  const k = [w.a, w.b, w.c].find((q) => (K.contents(w.st, q).flatbread || 0) > 0); assert.strictEqual(K.takeMeal(w.st, k), 'flatbread', 'it is food'); assert.strictEqual(G.SHELF_DAYS.bread, 15); assert.strictEqual(G.SHELF_DAYS.flatbread, 15); }
+{ const w = world(); K.put(w.st, w.a, 'grain', 6); K.put(w.st, w.c, 'coal', 2); assert.ok(G.addBill(w.st, w.tile, 'baker', 'bread', 'times', 1)); assert.strictEqual(bake(w), 1, 'an order bakes below the reserve'); assert.strictEqual(w.has('bread'), 5); assert.strictEqual(bake(w), 0, 'finished: the block stands idle'); }
+// ---- the job: a baker works at the block in the stove room, and not without a stove
+{ const w = world(); w.st.citizens.push(P.person(w.st, { x: 5, y: 5 })); C.update(w.st, w.rooms, 0.05, 12); assert.ok(w.st.citizens[0].job === w.tile, 'the baker block gets its baker'); assert.strictEqual(C.JOBS.baker.name, 'baker'); assert.strictEqual(G.name('bread'), 'Bread'); }
+{ const w = world({ noStove: true }); w.st.citizens.push(P.person(w.st, { x: 5, y: 5 })); C.update(w.st, w.rooms, 0.05, 12); assert.ok(w.st.citizens[0].job !== w.tile, 'no oven: no baker'); }
+console.log('RESULT: PASS (baker: bread, flatbread, reserve, fuel, orders, job)');
