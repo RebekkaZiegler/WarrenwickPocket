@@ -17,6 +17,7 @@
     influenza: { rarity: 100, name: 'Influenza', cure: { carrot: 1, potato: 1 } },
     measles: { rarity: 10, name: 'Measles', cure: { herbs: 1, peppermint: 1 } },
     smallpox: { rarity: 1, name: 'Smallpox', cure: { honey: 1, apple: 1 } },
+    food_poisoning: { rarity: 0, name: 'Food poisoning', cure: { coffee: 1 } }, // never at random: a meal that had gone off (coffee cures it)
     sniffles: { rarity: 0, name: 'Sniffles', cure: { peppermint: 1 } },         // never at random: the cold and wet weather (peppermint cures it)
     heat_syncope: { rarity: 0, name: 'Heat syncope', cure: { aloe: 1 } },       // never at random: the midday sun in the hot lands (aloe cures it)
   };
@@ -39,6 +40,13 @@
     c.sick = true; c.disease = d; c.sickLeft = SICK_MIN + rnd(st) * (SICK_MAX - SICK_MIN); st.illCount = (st.illCount || 0) + 1;
     if (say) say(c.name + ' fell ill with ' + DISEASES[d].name.toLowerCase() + (why || '') + '.'); return true;
   }
+  // EATING SOMETHING THAT WENT OFF (spoilage.gd eat_check): at every meal the chance that it was spoiled is 0.5 %, twice that from a damp store (the stores' damp rule), a tenth of it for preserved food (cured, smoked, pickled,
+  // dried); then he falls ill with food poisoning (coffee cures it). Warrenwick's extras (Knowledge lowers it, sadness raises it, spoiled food overlooked on the shelf) have no counterpart here: Pocket throws spoiled food away.
+  const POISON_BASE = 0.005, POISON_PRESERVED = 0.1, POISON_DAMP = 2;
+  const Gd = () => (typeof module !== 'undefined' ? require('./goods.js') : root.Goods);
+  const preservedFood = (g) => g === 'cured' || g === 'smoked' || g.startsWith('pickled_') || g.startsWith('dried_');
+  const eatRisk = (st, food, chest) => POISON_BASE * (chest != null && Gd().damp(st, chest) ? POISON_DAMP : 1) * (preservedFood(food) ? POISON_PRESERVED : 1);
+  function eatCheck(st, c, food, chest, say) { if (c.sick || c.guest || c.child || rnd(st) >= eatRisk(st, food, chest)) return false; st.poisonings = (st.poisonings || 0) + 1; return fallIll(st, c, 'food_poisoning', say, ' (he ate spoiled food)'); }
   // the weather (hunger.gd): of the daily illnesses 35 % are sniffles in the cold climate (wool) and heat syncope in the hot one (linen); outside in the rain / snow he may catch sniffles
   // (1 % an hour, x2 in the cold, x0.5 in the heat); outside in the midday sun (11-16 o'clock, no rain) in the hot lands heat syncope (0.4 % an hour)
   function climateDisease(st, c) { const req = Cl().required(st, c); if (req === 'wool' && rnd(st) < SNIFFLES_SHARE) return 'sniffles'; if (req === 'linen' && rnd(st) < SNIFFLES_SHARE) return 'heat_syncope'; return null; }
@@ -111,6 +119,6 @@
     return out;
   }
   const stateText = (c) => c.sick ? 'Is sick (' + DISEASES[c.disease].name.toLowerCase() + ').' : null;
-  const api = { DISEASES, LIST, medicineOf, SICK_MIN, SICK_MAX, SELF_IMMUNE, CURE_IMMUNE, MED_PROTECT, RAW_FACTOR, HONEY_ALONE, TREATS_PER_HOUR, STOCK, DOSES_PER_HOUR, kindAt, fallIll, hourly, doses, remedy, cure, treat, brew, brewNeed, sickList, isHealer, info, stateText };
+  const api = { eatRisk, eatCheck, POISON_BASE, POISON_PRESERVED, POISON_DAMP, DISEASES, LIST, medicineOf, SICK_MIN, SICK_MAX, SELF_IMMUNE, CURE_IMMUNE, MED_PROTECT, RAW_FACTOR, HONEY_ALONE, TREATS_PER_HOUR, STOCK, DOSES_PER_HOUR, kindAt, fallIll, hourly, doses, remedy, cure, treat, brew, brewNeed, sickList, isHealer, info, stateText };
   if (typeof module !== 'undefined') module.exports = api; else root.Healing = api;
 })(typeof window !== 'undefined' ? window : globalThis);
