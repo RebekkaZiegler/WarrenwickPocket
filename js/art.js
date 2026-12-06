@@ -7,7 +7,7 @@
 // nightstand wardrobe tub stool bench armchair counter sink barrel chest candle fireplace vase clock builder.
 (function (root) {
   const theme = { name: 'default', sprites: {} };
-  const IDS = ['floor', 'grass', 'wall', 'wall_low', 'window', 'window_low', 'door', 'bed', 'chair', 'table', 'stove', 'bookshelf', 'plant', 'rug', 'lamp', 'house', 'farm', 'kitchen', 'townhall', 'tavernbar', 'nightstand', 'wardrobe', 'tub', 'stool', 'bench', 'armchair', 'counter', 'sink', 'barrel', 'chest', 'candle', 'fireplace', 'vase', 'clock', 'builder', 'sawmill', 'glassblower', 'smeltery', 'weaver', 'lumberjack', 'miner', 'blacksmith', 'baker', 'shepherd', 'cowboy', 'chickenherder', 'swineherder', 'planter', 'beekeeper', 'hospital', 'alchemist', 'fisherman'];
+  const IDS = ['floor', 'grass', 'wall', 'wall_low', 'window', 'window_low', 'door', 'bed', 'chair', 'table', 'stove', 'bookshelf', 'plant', 'rug', 'lamp', 'house', 'farm', 'kitchen', 'townhall', 'tavernbar', 'nightstand', 'wardrobe', 'tub', 'stool', 'bench', 'armchair', 'counter', 'sink', 'barrel', 'chest', 'candle', 'fireplace', 'vase', 'clock', 'builder', 'sawmill', 'glassblower', 'smeltery', 'weaver', 'lumberjack', 'miner', 'blacksmith', 'baker', 'shepherd', 'cowboy', 'chickenherder', 'swineherder', 'planter', 'beekeeper', 'hospital', 'alchemist', 'fisherman', 'dyer', 'florist'];
   const TILE = 16;           // pixels of the default art per tile
   const WALL_PX = 14;        // a tall wall is this many pixels higher than its tile
   const LOW_PX = 4;          // the low (cutaway) wall
@@ -382,6 +382,14 @@
     alchemist: () => outline(mk(16, 22, (r) => { // a table with a bubbling flask and a bottle of medicine
       r(1, 15, 14, 2, '#8a6a42'); r(2, 17, 2, 4, '#6a4a2a'); r(12, 17, 2, 4, '#6a4a2a'); r(3, 8, 6, 7, '#7ac8d8'); r(4, 5, 4, 3, '#cdeef4'); r(3, 8, 6, 2, '#c8f0f8'); r(5, 3, 1, 2, '#e8f8fc'); r(7, 2, 1, 2, '#e8f8fc'); r(11, 9, 3, 6, '#c8501a'); r(12, 7, 1, 2, '#8a6a42');
     }), OL),
+    dyer: () => outline(mk(16, 22, (r) => { // a dye vat with coloured cloths drying on a line
+      r(1, 3, 14, 1, '#7a5a38'); r(1, 3, 1, 8, '#7a5a38'); r(14, 3, 1, 8, '#7a5a38'); r(2, 4, 3, 6, '#c8453a'); r(6, 4, 3, 7, '#4a78c8'); r(10, 4, 3, 5, '#e6c23a');
+      r(3, 13, 10, 7, '#6a4a2a'); r(3, 13, 10, 2, '#8a6a42'); r(4, 14, 8, 2, '#8a58b8'); r(3, 19, 10, 1, '#4a3018');
+    }), OL),
+    florist: () => outline(mk(16, 22, (r) => { // a stand with buckets of flowers
+      r(1, 14, 14, 2, '#8a6a42'); r(2, 16, 2, 5, '#6a4a2a'); r(12, 16, 2, 5, '#6a4a2a'); r(2, 11, 5, 4, '#a8825a'); r(9, 11, 5, 4, '#a8825a');
+      for (const [x, y, c] of [[3, 7, '#d8402a'], [5, 5, '#f0d030'], [4, 9, '#f4f4f0'], [10, 6, '#4a6ad8'], [12, 8, '#f06a98'], [11, 4, '#a860c8']]) { r(x, y, 2, 2, c); r(x, y + 2, 1, 4, '#4a8a3a'); }
+    }), OL),
     shepherd: () => outline(mk(16, 18, (r) => { pen(r); r(4, 7, 8, 5, '#f0f0ea'); r(5, 6, 6, 2, '#ffffff'); r(3, 8, 2, 3, '#f0f0ea'); r(11, 8, 2, 3, '#f0f0ea'); r(11, 5, 3, 3, '#3a3030'); r(5, 12, 1, 2, '#3a3030'); r(10, 12, 1, 2, '#3a3030'); }), OL),
     cowboy: () => outline(mk(16, 18, (r) => { pen(r); r(3, 7, 9, 5, '#f4f0e8'); r(5, 8, 3, 2, '#3a2a22'); r(9, 9, 2, 2, '#3a2a22'); r(11, 5, 3, 4, '#f4f0e8'); r(13, 5, 1, 1, '#e8c8c0'); r(11, 4, 1, 1, '#d8d0b0'); r(13, 4, 1, 1, '#d8d0b0'); r(4, 12, 1, 2, '#3a2a22'); r(10, 12, 1, 2, '#3a2a22'); }), OL),
     chickenherder: () => outline(mk(16, 18, (r) => { pen(r); r(5, 8, 6, 4, '#f6f2e8'); r(9, 5, 3, 4, '#f6f2e8'); r(10, 4, 2, 1, '#d82a1a'); r(12, 6, 2, 1, '#e8a020'); r(4, 9, 2, 2, '#e0dccc'); r(6, 12, 1, 2, '#e8a020'); r(9, 12, 1, 2, '#e8a020'); r(1, 13, 3, 2, '#f6f2e8'); }), OL),
@@ -492,6 +500,12 @@
     for (const [d, col] of [['influenza', '#7ac8d8'], ['measles', '#e8a0b8'], ['smallpox', '#a890d8']]) MORE['g_medicine_' + d] = () => outline(mk(16, 16, (r) => { r(6, 2, 4, 3, '#8a6a42'); r(5, 5, 6, 9, col); r(5, 5, 6, 2, '#ffffff'); r(6, 8, 1, 4, '#ffffff'); r(7, 9, 3, 1, '#c82a2a'); r(8, 8, 1, 3, '#c82a2a'); }), OL);
     MORE.g_candle = () => outline(mk(16, 16, (r) => { r(5, 12, 6, 2, '#c9a24a'); r(7, 5, 2, 7, '#fff6e0'); r(6, 4, 4, 2, '#e8dcb8'); r(7, 1, 2, 3, '#ff9a3a'); r(7, 2, 2, 1, '#ffe070'); }), OL);
     MORE.candle_out = () => outline(mk(16, 22, (r) => { r(5, 19, 6, 2, '#c9a24a'); r(7, 15, 2, 4, '#c9a24a'); r(6, 14, 4, 2, '#a88438'); r(7, 12, 2, 2, '#8a7a5a'); r(7, 11, 1, 1, '#3a2a1a'); }), OL);
+    { const D = root.Dyeing; // the goods of the florist, the dyer and the finer weaver
+      const FCOL = { poppy: '#d8402a', dandelion: '#f0d030', cornflower: '#4a6ad8', daisy: '#f4f4f0', orchid: '#a860c8', hibiscus: '#f06a98', heliconia: '#f08a2a', bromeliad: '#6ab84a' };
+      for (const f of D.FLOWERS) MORE['g_flower_' + f] = () => outline(mk(16, 16, (r) => { r(7, 8, 2, 7, '#4a8a3a'); r(4, 3, 3, 3, FCOL[f]); r(9, 3, 3, 3, FCOL[f]); r(6, 1, 4, 3, FCOL[f]); r(6, 5, 4, 3, FCOL[f]); r(7, 4, 2, 2, '#f8e060'); }), OL);
+      for (const [c, v] of Object.entries(D.COLOURS)) MORE['g_' + D.dyed(c)] = () => outline(mk(16, 16, (r) => { r(3, 5, 10, 8, v[1]); r(4, 4, 8, 1, v[1]); r(4, 13, 8, 1, v[1]); r(4, 6, 2, 1, '#ffffff'); r(9, 9, 3, 1, 'rgba(0,0,0,0.25)'); r(3, 10, 10, 1, 'rgba(0,0,0,0.18)'); }), OL);
+      for (const g of D.GARMENTS) if (g.tier > 1) { const col = g.colour ? D.COLOURS[g.colour][1] : g.fibre === 'wool' ? '#c9b08a' : '#e8e0c8'; MORE['g_' + g.id] = () => outline(mk(16, 16, (r) => { r(2, 3, 12, 10, col); r(0, 3, 3, 6, col); r(13, 3, 3, 6, col); r(6, 3, 4, 2, 'rgba(0,0,0,0.3)'); r(3, 11, 10, 1, '#e8c23a'); r(0, 8, 3, 1, '#e8c23a'); r(13, 8, 3, 1, '#e8c23a'); if (g.tier > 2) for (const x of [4, 6, 8, 10]) r(x, 8, 1, 1, '#ffffff'); }), OL); }
+    }
     MORE.g_wool = () => outline(mk(16, 16, (r) => { r(3, 5, 10, 8, '#f4f0e6'); r(4, 4, 8, 2, '#ffffff'); r(2, 7, 2, 4, '#e8e4d8'); r(12, 7, 2, 4, '#e8e4d8'); r(5, 8, 2, 2, '#d8d4c6'); r(9, 9, 2, 2, '#d8d4c6'); }), OL);
     MORE.g_milk = () => outline(mk(16, 16, (r) => { r(5, 2, 6, 3, '#a8a8b0'); r(4, 5, 8, 9, '#f6f6f6'); r(4, 5, 8, 1, '#ffffff'); r(5, 8, 6, 3, '#4a78c8'); r(11, 6, 1, 7, '#d8d8de'); }), OL);
     MORE.g_egg = () => outline(mk(16, 16, (r) => { r(5, 4, 6, 9, '#f2e4c4'); r(6, 3, 4, 1, '#f2e4c4'); r(6, 13, 4, 1, '#d8c498'); r(6, 5, 2, 2, '#fff8e4'); r(9, 9, 2, 3, '#d8c498'); }), OL);
@@ -509,14 +523,20 @@
     for (const x of [5, 10]) { r(x, 9, 2, 3, '#23140e'); r(x, 9, 1, 1, '#ffffff'); }
     r(4, 12, 1, 1, '#e8907a'); r(12, 12, 1, 1, '#e8907a');
   }
-  function villagerSprite(look, frame, cloth, shoes) {
+  function villagerSprite(look, frame, cloth, shoes, hex, tier, det) {
     let [hair, shirt, legs] = LOOKS[look % LOOKS.length]; if (cloth === 'wool') shirt = '#c9b08a'; else if (cloth === 'linen') shirt = '#e8e0c8'; // (the garment he wears: the shirt's colour)
+    if (hex) shirt = hex; // (dyed wool: the colour)
     const foot = shoes ? '#35200f' : '#f0b98c'; // (boots, or bare feet)
     return outline(mk(17, 26, (r) => {
       r(5, 22, 3, frame ? 2 : 3, foot); r(9, 22, 3, frame ? 3 : 2, foot); r(5, 20, 3, 2, legs); r(9, 20, 3, 2, shade(legs, -0.2));
       r(4, 14, 9, 7, shirt); r(4, 14, 9, 1, shade(shirt, 0.25)); r(11, 15, 2, 6, shade(shirt, -0.25)); r(4, 19, 9, 1, shade(shirt, -0.4));
       r(2, 15, 2, 4, shade(shirt, -0.1)); r(13, 15, 2, 4, shade(shirt, -0.3)); r(2, 19, 2, 2, '#f0b98c'); r(13, 19, 2, 2, '#d89c72');
-      if (cloth === 'wool') r(4, 14, 9, 2, '#7a5a38'); else if (cloth === 'linen') { r(4, 17, 9, 1, '#b8a888'); r(4, 15, 9, 1, '#f6f0e0'); }
+      if (tier > 1 && det) { // a trimmed (tier 2) or embroidered (tier 3) garment: every resident his own small detail
+        const a = det.accent;
+        if (det.style === 0) { r(4, 19, 9, 1, a); r(2, 18, 2, 1, a); r(13, 18, 2, 1, a); } else if (det.style === 1) { r(4, 17, 9, 1, a); r(8, 17, 1, 1, '#ffffff'); } else { r(5, 14, 7, 1, a); for (const y of [15, 17, 19]) r(8, y, 1, 1, a); }
+        if (tier > 2) { if (det.pattern === 0) for (const x of [5, 7, 9, 11]) r(x, 20, 1, 1, a); else if (det.pattern === 1) { r(4, 15, 1, 5, a); r(12, 15, 1, 5, a); } else { r(7, 16, 3, 1, a); r(8, 15, 1, 3, a); r(2, 16, 1, 2, a); r(14, 16, 1, 2, a); } }
+      }
+      else if (cloth === 'wool') r(4, 14, 9, 2, hex ? shade(hex, -0.3) : '#7a5a38'); else if (cloth === 'linen') { r(4, 17, 9, 1, '#b8a888'); r(4, 15, 9, 1, '#f6f0e0'); }
       else if (look === 4) { r(4, 14, 9, 1, '#e8b43a'); r(8, 15, 1, 6, '#e8b43a'); }
       head(r, '#f4c096');
       r(4, 2, 9, 4, hair); r(3, 3, 11, 4, hair); r(2, 5, 2, 7, hair); r(13, 5, 2, 7, hair); r(5, 1, 6, 1, hair);
@@ -665,7 +685,7 @@
     if (id === 'grass') key += (o.v || 0) % 3;
     else if (id === 'stove') key += ((o.t || 0) * 6 | 0) % 2;
     else if (id === 'builder') key += o.frame || 0;
-    else if (id === 'villager') key += (o.look || 0) + '_' + (o.frame || 0) + '_' + (o.cloth || '') + (o.shoes ? 's' : 'b');
+    else if (id === 'villager') key += (o.look || 0) + '_' + (o.frame || 0) + '_' + (o.cloth || '') + (o.shoes ? 's' : 'b') + (o.hex || '') + (o.tier || 1) + (o.detail ? o.detail.style + o.detail.accent + o.detail.pattern : '');
     else if (id === 'sleeper') key += o.look || 0;
     else if (id === 'meadow') key += o.col + '_' + (o.v || 0);
     else if (id === 'ground') key += o.g + (o.v || 0) + '_' + (o.f || 0);
@@ -699,7 +719,7 @@
       case 'plant': c = plantSprite(); break;
       case 'rug': c = rugSprite(); break;
       case 'lamp': c = lampSprite(); break;
-      case 'villager': c = villagerSprite(o.look || 0, o.frame || 0, o.cloth, o.shoes); break;
+      case 'villager': c = villagerSprite(o.look || 0, o.frame || 0, o.cloth, o.shoes, o.hex, o.tier, o.detail); break;
       case 'sleeper': c = sleeperSprite(o.look || 0); break;
       case 'builder': c = builderSprite(o.frame || 0); break;
       default: if (!MORE[id]) return null; c = MORE[id](ANIMATED[id] ? ((o.t || 0) * ANIMATED[id] | 0) % 2 : 0);

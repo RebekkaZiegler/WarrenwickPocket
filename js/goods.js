@@ -15,6 +15,7 @@
   // where a good comes from (shown on the cards)
   const SOURCE = { log: 'Fell trees: select a tree and press Fell.', wood: 'Craft planks from logs at a Sawmill.', stone: 'Mine mountains: select a mountain tile.', sand: 'Dig sand: select a sand tile.', glass: 'Craft glass from sand at a Glassblower.', ore: 'Mine a mountain peak.', iron: 'Smelt iron ore at a Smeltery.', flax: 'Cut grass: select a grass tile.', cloth: 'Weave flax into cloth at a Weaver.', clay: 'Dig soil: select a soil tile.', wax: 'Not to be had (candles come ready-made from the beekeeper).', cured: 'The cook salts meals above 12 fresh ones (1 meal + 1 salt).', smoked: 'The cook smokes meals above 12 fresh ones over a fire (1 meal + 1 coal) when there is no salt: keeps like cured food.', flour: 'The cook grinds the grain above 24 into flour (1 : 1): it keeps 540 days and is cooked like grain when the grain is gone.', coal: 'A miner brings it (any pickaxe): fuel for glass and iron.', salt: 'A miner brings it (any pickaxe). Salt is for CURING food so that it keeps.', goldore: 'Mine it with an iron pickaxe or better (a miner brings it).', gold: 'Smelt gold ore at a Smeltery.', diamond: 'Mine it with a gold pickaxe or better (a miner brings it).', axe_gold: 'Craft it at a Blacksmith (3 gold, 2 planks).', axe_diamond: 'Craft it at a Blacksmith (3 diamonds, 2 planks).', pickaxe_gold: 'Craft it at a Blacksmith (3 gold, 2 planks).', pickaxe_diamond: 'Craft it at a Blacksmith (3 diamonds, 2 planks).', grain: 'Nothing in the bag yet makes grain: the farm grows it into its chest.', meals: 'Nothing in the bag yet makes meals: the kitchen cooks them from grain.', axe: 'Craft it at a Blacksmith (5 planks).', axe_stone: 'Craft it at a Blacksmith (3 stone, 2 planks).', axe_iron: 'Craft it at a Blacksmith (3 iron, 2 planks).', pickaxe: 'Craft it at a Blacksmith (5 planks).', pickaxe_stone: 'Craft it at a Blacksmith (3 stone, 2 planks).', pickaxe_iron: 'Craft it at a Blacksmith (3 iron, 2 planks).' };
   const Cr = typeof module !== 'undefined' ? require('./crops.js') : root.Crops;
+  const Dy = typeof module !== 'undefined' ? require('./dyeing.js') : root.Dyeing;
   Cr.NAMES.forEach((n, i) => { const g = Cr.goodOf(i); if (g === 'grain' || g === 'flax') return; NAMES[g] = n; SOURCE[g] = 'Grown on a Farm (choose the crop on the farm card; only what grows naturally in the biome).'; });
   NAMES.bread = 'Bread'; SOURCE.bread = 'Bake it at a Baker block (3 grain -> 5 bread; needs fuel: coal, or logs and planks). Automatic only from the grain above 24; an order bakes whatever you ask. Cooked food: keeps 15 days.';
   NAMES.flatbread = 'Flatbread'; SOURCE.flatbread = 'Bake it at a Baker block (2 durum -> 2 flatbread; needs fuel). Cooked food: keeps 15 days.';
@@ -39,6 +40,7 @@
   Object.assign(NAMES, { honey: 'Honey', honeycomb: 'Honeycomb' }); Object.assign(SOURCE, { honey: 'A beekeeper gets a bottle from every ready hive (needs a glass bottle). A MEDICINE on its own (3 honey cure any disease at the hospital) and an ingredient of medicine and of smallpox cures. Never spoils.', honeycomb: 'A beekeeper set to honeycomb gets 3 from every ready hive. Not used yet (the beekeeper can make candles instead).' });
   for (const d of ['influenza', 'measles', 'smallpox', 'food_poisoning', 'sniffles', 'heat_syncope']) { const dn = d.replace(/_/g, ' '); NAMES['medicine_' + d] = 'Medicine for ' + dn; SOURCE['medicine_' + d] = 'The alchemist brews it from one cure set + 1 honey. The healer cures with it (twice as efficient as the raw items) and the patient is protected against ' + dn + ' for 45 days. Never spoils.'; }
   NAMES.candle = 'Candle'; SOURCE.candle = 'A beekeeper set to candles makes 1 from every ready hive. A candle is set once (Light menu), burns 36 hours of darkness, then a resident buys a new one from a store for 3 coins. Never spoils.';
+  { const dn = Dy.names(); Object.assign(NAMES, dn.N); Object.assign(SOURCE, dn.S); }
   NAMES.golden_bread = 'Golden bread'; SOURCE.golden_bread = 'Bake it at a Baker block of level 5 (8 durum + 1 gold -> 4 golden bread; needs fuel).';
   NAMES.vinegar = 'Vinegar'; SOURCE.vinegar = 'The cook makes it from fruit above 12 fresh ones (1 fruit = 10 vinegar, up to 30): it keeps for ever.';
   for (const g of Cr.VEGETABLES.concat(Cr.FRUIT_CROPS)) { const n = NAMES[g] || g; NAMES['pickled_' + g] = 'Pickled ' + n.toLowerCase(); NAMES['dried_' + g] = 'Dried ' + n.toLowerCase();
@@ -106,7 +108,8 @@
       { id: 'tacos', from: {chilli:1,garlic:1,tortillas:1,meat:1,tomato:1}, to: { tacos: 1 }, level: 4, cap: 6 },
       { id: 'ramen', from: {dried_kelp:1,garlic:1,onion:1,raw_noodle:1,soy_sauce:2}, to: { ramen: 1 }, level: 4, cap: 6 },
       { id: 'sushi_roll', from: {cooked_rice:1,fish:1,garlic:1,dried_kelp:1,onion:1}, to: { sushi_roll: 1 }, level: 4, cap: 6 }] },
-    weaver: { name: 'Weaver', recipes: [{ id: 'cloth', from: { flax: 3 }, to: { cloth: 1 } }, { id: 'wool_clothes', from: { wool: 3 }, to: { wool_clothes: 1 }, cap: 8 }, { id: 'linen_clothes', from: { flax: 3 }, to: { linen_clothes: 1 }, cap: 8 }, { id: 'shoes', from: { leather: 1 }, to: { shoes: 1 }, cap: 8 }] }, // (weaving.gd: wool clothes 3 wool, shoes 1 leather)
+    weaver: { name: 'Weaver', recipes: [{ id: 'cloth', from: { flax: 3 }, to: { cloth: 1 } }, { id: 'wool_clothes', from: { wool: 3 }, to: { wool_clothes: 1 }, cap: 8 }, { id: 'linen_clothes', from: { flax: 3 }, to: { linen_clothes: 1 }, cap: 8 }, { id: 'shoes', from: { leather: 1 }, to: { shoes: 1 }, cap: 8 }].concat(Dy.weaverRecipes()) }, // (level 2: trimmed + dyed wool clothes, level 3: embroidered; dyeing.js)
+    dyer: { name: 'Dyer', recipes: Dy.dyerRecipes() }, // (weaving.gd: wool clothes 3 wool, shoes 1 leather)
     // the baker (cooking.gd, level 1): 3 wheat -> bread dough -> 5 bread; 2 durum -> 2 flatbread. "keep": on its own the baker leaves this much of a good (the grain for the meals and the dough reserve of 24), an order ignores it
     // "cap": on its own the baker stops when the stores hold this many of the product (cooking.gd: no recipe hoards all the ingredients); he makes the kind of which there is least.
     // The dough is skipped: a recipe makes the baked food at once (3 wheat -> dough -> 5 bread; manchet dough 2 -> 2 breads; a batter or a raw pie -> one cake / pie).
@@ -219,7 +222,7 @@
 
   // ------------------------------------------------------------------ the workers (called every hour for whoever is working at a block)
   // crafting blocks: the worker turns goods of a workplace store into the product, into a workplace store (nothing if there is no input or no room)
-  const RATE = { kitchen: 1, sawmill: 2, glassblower: 2, smeltery: 2, weaver: 1, blacksmith: 1, baker: 1 };
+  const RATE = { kitchen: 1, sawmill: 2, glassblower: 2, smeltery: 2, weaver: 1, dyer: 1, blacksmith: 1, baker: 1 };
   const FUEL = { glassblower: 8, smeltery: 8, baker: 8 }; // items one coal heats (Warrenwick: 1 coal smelts 8 items); without coal nothing is made
   const FUEL_ALT = { baker: { wood: 1.5, log: 1.5 } }; // the baker's furnace also burns planks and logs: 1.5 items each (cooking.gd)
   const TOOL_STOCK = 2; // the toolsmith makes a tool only while the stores hold fewer than this many of it (and it is not made for nothing)
@@ -251,7 +254,7 @@
   function billsOf(st, tile) { return ((st.bills = st.bills || {})[tile]) || []; }
   // BUILDING LEVELS (Warrenwick: hut level 1..5, recipes are never taught, they are blocked behind the level only): a leveled block starts at 1; the player upgrades it for materials from the bag
   // (placeholder costs: Warrenwick pays with the blueprint's materials). Only the Baker has levelled recipes so far; the others stay at their one level.
-  const MAX_LEVEL = 5, LEVELED = { kitchen: true, beekeeper: true, baker: true, planter: true, shepherd: true, cowboy: true, chickenherder: true, swineherder: true }; // (herders: 2 adults per level)
+  const MAX_LEVEL = 5, LEVELED = { weaver: true, kitchen: true, beekeeper: true, baker: true, planter: true, shepherd: true, cowboy: true, chickenherder: true, swineherder: true }; // (herders: 2 adults per level)
   const levelOf = (st, tile) => (st.levels && st.levels[tile]) || 1;
   const upgradeCost = (level) => ({ wood: 3 * level, stone: 2 * level });
   const usable = (st, tile, q) => (q.level || 1) <= levelOf(st, tile);
@@ -293,7 +296,7 @@
           if (b.paused || (b.mode === 'times' && b.left <= 0) || (b.mode === 'until' && inStores(st, rooms, b.good) >= b.n)) continue;
           const q = all.find((z) => outOf(z) === b.good); if (q && can(q)) { cur = b; r = q; break; }
         }
-      } else r = kind === 'blacksmith' ? all.find((q) => inStores(st, rooms, Object.keys(q.to)[0]) < TOOL_STOCK && can(q)) : kind === 'baker' || kind === 'weaver' || kind === 'kitchen' ? all.filter((q) => can(q, true) && wanted(q)).sort((x, y) => held(outOf(x)) - held(outOf(y)))[0] : all.find((q) => can(q, true)); // (a smeltery smelts what is there: iron ore first, then gold ore)
+      } else r = kind === 'blacksmith' ? all.find((q) => inStores(st, rooms, Object.keys(q.to)[0]) < TOOL_STOCK && can(q)) : kind === 'baker' || kind === 'weaver' || kind === 'dyer' || kind === 'kitchen' ? all.filter((q) => can(q, true) && wanted(q)).sort((x, y) => held(outOf(x)) - held(outOf(y)))[0] : all.find((q) => can(q, true)); // (a smeltery smelts what is there: iron ore first, then gold ore)
       if (!r) break;
       if (FUEL[kind]) { // fuel for the batch: a coal heats 8 items (the baker: or a log / plank, 1.5 items each); what is left carries over to the next batch
         const need = r.to[Object.keys(r.to)[0]];

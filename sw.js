@@ -1,5 +1,5 @@
-const CACHE = 'wp-v77';
-const FILES = ['./', 'index.html', 'js/world.js', 'js/search.js', 'js/rooms.js', 'js/art.js', 'js/builder.js', 'js/goods.js', 'js/herding.js', 'js/planting.js', 'js/beekeeping.js', 'js/fishing.js', 'js/clothing.js', 'js/healing.js', 'js/candles.js', 'js/stock.js', 'js/citizens.js', 'js/weather.js', 'js/crops.js', 'js/ground.js', 'js/population.js', 'js/game.js', 'manifest.json', 'icon-192.png', 'icon-512.png'];
+const CACHE = 'wp-v78';
+const FILES = ['./', 'index.html', 'js/world.js', 'js/search.js', 'js/rooms.js', 'js/art.js', 'js/builder.js', 'js/goods.js', 'js/herding.js', 'js/planting.js', 'js/beekeeping.js', 'js/fishing.js', 'js/clothing.js', 'js/healing.js', 'js/candles.js', 'js/dyeing.js', 'js/stock.js', 'js/citizens.js', 'js/weather.js', 'js/crops.js', 'js/ground.js', 'js/population.js', 'js/game.js', 'manifest.json', 'icon-192.png', 'icon-512.png'];
 self.addEventListener('install', (e) => { e.waitUntil(caches.open(CACHE).then((c) => c.addAll(FILES)).then(() => self.skipWaiting())); });
 self.addEventListener('activate', (e) => {
   e.waitUntil(caches.keys().then((ks) => Promise.all(ks.filter((k) => k !== CACHE).map((k) => caches.delete(k)))).then(() => self.clients.claim()));

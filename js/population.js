@@ -17,6 +17,7 @@
   const Fs = typeof module !== 'undefined' ? require('./fishing.js') : root.Fishing;
   const Cl = typeof module !== 'undefined' ? require('./clothing.js') : root.Clothing;
   const Bk = typeof module !== 'undefined' ? require('./beekeeping.js') : root.Beekeeping;
+  const Dy = typeof module !== 'undefined' ? require('./dyeing.js') : root.Dyeing;
   const Cd = typeof module !== 'undefined' ? require('./candles.js') : root.Candles;
   const He = typeof module !== 'undefined' ? require('./healing.js') : root.Healing;
   const Cr = typeof module !== 'undefined' ? require('./crops.js') : root.Crops;
@@ -343,6 +344,7 @@
       else if (kind === 'planter') Pl.work(st, rooms, c.job);
       else if (kind === 'beekeeper') Bk.work(st, rooms, c.job);
       else if (kind === 'fisherman') Fs.work(st, rooms, c.job);
+      else if (kind === 'florist') Dy.florist(st, rooms, c.job);
       else if (kind === 'hospital') He.treat(st, rooms, c.job);
       else if (kind === 'alchemist') He.brew(st, rooms, c.job);
       else if (kind !== 'kitchen') G.work(st, rooms, kind, c);

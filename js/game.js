@@ -14,7 +14,7 @@
     ['Storage', [['bookshelf', 'Books'], ['chest', 'Chest']]],
     ['Light', [['lamp', 'Lamp'], ['candle', 'Candle'], ['fireplace', 'Fireplace']]],
     ['Decor', [['plant', 'Plant'], ['rug', 'Rug'], ['vase', 'Flowers'], ['clock', 'Clock']]],
-    ['Craft', [['sawmill', 'Sawmill'], ['glassblower', 'Glass'], ['smeltery', 'Smeltery'], ['weaver', 'Weaver'], ['baker', 'Baker'], ['shepherd', 'Sheep'], ['cowboy', 'Cows'], ['chickenherder', 'Chickens'], ['swineherder', 'Pigs'], ['planter', 'Planter'], ['beekeeper', 'Bees'], ['fisherman', 'Fisher'], ['hospital', 'Hospital'], ['alchemist', 'Alchemist'], ['lumberjack', 'Logger'], ['miner', 'Miner'], ['blacksmith', 'Smith']]],
+    ['Craft', [['sawmill', 'Sawmill'], ['glassblower', 'Glass'], ['smeltery', 'Smeltery'], ['weaver', 'Weaver'], ['dyer', 'Dyer'], ['florist', 'Florist'], ['baker', 'Baker'], ['shepherd', 'Sheep'], ['cowboy', 'Cows'], ['chickenherder', 'Chickens'], ['swineherder', 'Pigs'], ['planter', 'Planter'], ['beekeeper', 'Bees'], ['fisherman', 'Fisher'], ['hospital', 'Hospital'], ['alchemist', 'Alchemist'], ['lumberjack', 'Logger'], ['miner', 'Miner'], ['blacksmith', 'Smith']]],
   ];
   // what every block needs (shown under the build menu while the Blocks group is open)
   const BLOCK_RULES = [
@@ -283,7 +283,7 @@
 
   // RIMWORLD-STYLE STORAGE AND WORK (Rebekka 2026-12-05): a chest shows small icons of what is in it, each with its number (the three biggest piles, "+" when there are more);
   // a work block with somebody working at it shows a progress bar (the hour of work: it fills until the next batch is made) and the icon of what it makes.
-  const MAKES = { farm: 'grain', kitchen: 'meals', lumberjack: 'log', miner: 'stone', shepherd: 'wool', cowboy: 'milk', chickenherder: 'egg', swineherder: 'meat', planter: 'sugar', beekeeper: 'honey', fisherman: 'fish', hospital: 'medicine_influenza', alchemist: 'medicine_influenza' };
+  const MAKES = { farm: 'grain', kitchen: 'meals', lumberjack: 'log', miner: 'stone', shepherd: 'wool', cowboy: 'milk', chickenherder: 'egg', swineherder: 'meat', planter: 'sugar', beekeeper: 'honey', fisherman: 'fish', florist: 'flower_poppy', hospital: 'medicine_influenza', alchemist: 'medicine_influenza' };
   const makesOf = (kind) => MAKES[kind] || (Goods.STATIONS[kind] && Object.keys(Goods.STATIONS[kind].recipes[0].to)[0]) || null;
   function goodIcon(g, px, py, size) {
     const pic = Art.sprite('g_' + g, { t: 0 }); if (!pic) return;
@@ -782,6 +782,8 @@
     const recs = station ? Goods.recipesAt(st, c.kind, i) : [];
     if (c && p && Herding.HUTS[c.kind]) lines.push(...Herding.info(st, rooms, i));
     if (c && p && c.kind === 'fisherman') lines.push(...Fishing.info(st, rooms, i));
+    if (c && p && c.kind === 'florist') lines.push('Picks up to ' + Dyeing.FLOWERS_PER_HOUR + ' wild flowers an hour within ' + Dyeing.FLOWER_RADIUS + ' tiles (poppy, dandelion, cornflower, daisy; orchid, hibiscus, heliconia, bromeliad in the rainforest) into a store. The dyer uses them as pigments. Picked so far: ' + ((st.florists && st.florists[i]) || 0) + '.');
+    if (c && p && c.kind === 'dyer') lines.push('Dyes 3 wool with 1 pigment: a flower from the florist or a mineral (coal = black, iron ore = brown, gold ore = gold, diamond = teal). Weavers of level 2 and 3 sew coloured, trimmed and embroidered clothes from it.');
     if (c && p && c.kind === 'beekeeper') { lines.push(...Beekeeping.info(st, rooms, i)); buttons.push({ label: 'Collects: ' + Beekeeping.apiary(st, i).collect + ' (change)', act: 'beecollect' }); }
     if (c && p && (c.kind === 'hospital' || c.kind === 'alchemist')) lines.push(...Healing.info(st, rooms, i));
     if (c && p && c.kind === 'planter') { lines.push(...Planting.info(st, i)); Planting.fields(st, i).forEach((q, k) => buttons.push({ label: 'Field ' + (k + 1) + ': ' + (q ? Planting.PLANT_NAMES[q] : 'empty') + ' (change)', act: 'planterfield', arg: k })); }

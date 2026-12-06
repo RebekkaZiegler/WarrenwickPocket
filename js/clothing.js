@@ -11,7 +11,13 @@
   const CLOTHES_DAYS = 40, SHOES_DAYS = 60, GRACE_HOURS = 240, ILL_UNCLOTHED = 0.05, ILL_UNSHOD = 0.02, DAILY_HOUR = 6;
   const GARMENT = { wool: 'wool_clothes', linen: 'linen_clothes' };
   const store = (st, rooms) => (k) => C().chestKind(st, rooms, k).kind === 'public';
+  const Dy = () => (typeof module !== 'undefined' ? require('./dyeing.js') : root.Dyeing);
   const takeOne = (st, rooms, g) => { const k = K().chests(st, rooms).find((q) => store(st, rooms)(q) && (K().contents(st, q)[g] || 0) > 0); return k != null && K().remove(st, k, g, 1) > 0; };
+  // a garment of this fibre from a store: of the kinds that are in stock he takes one by his id and the day, so the colours and the details mix; returns the good or null
+  function takeGarment(st, rooms, fibre, c) {
+    const have = Dy().garments(fibre).filter((g) => K().chests(st, rooms).some((q) => store(st, rooms)(q) && (K().contents(st, q)[g.id] || 0) > 0)); if (!have.length) return null;
+    const pick = have[(Math.abs(Math.floor(c.id || 0)) + Math.floor(st.time / 24)) % have.length]; return takeOne(st, rooms, pick.id) ? pick.id : null;
+  }
   const biomeOf = (st, c) => Wd().biomeAt(st, Math.max(0, Math.min(st.h - 1, Math.floor(c.y))) * st.w + Math.max(0, Math.min(st.w - 1, Math.floor(c.x))));
   // what the weather asks for where he lives now: 'wool', 'linen' or 'either'
   function required(st, c) {
@@ -22,11 +28,11 @@
   const grace = (st) => st.illStart == null || st.time - st.illStart < GRACE_HOURS;
   // one morning for one resident
   function morning(st, rooms, c) {
-    if (c.clothes) { c.clothesDays = (c.clothesDays || 0) - 1; if (c.clothesDays <= 0) c.clothes = ''; }
+    if (c.clothes) { c.clothesDays = (c.clothesDays || 0) - 1; if (c.clothesDays <= 0) { c.clothes = ''; c.garment = ''; } }
     const req = required(st, c);
     if (!fits(c.clothes, req)) {
       const kinds = req === 'either' ? (Wx().seasonOf(st) === Wx().SPRING ? ['linen', 'wool'] : ['wool', 'linen']) : [req];
-      for (const k of kinds) if (takeOne(st, rooms, GARMENT[k])) { c.clothes = k; c.clothesDays = CLOTHES_DAYS; break; }
+      for (const k of kinds) { const g = takeGarment(st, rooms, k, c); if (g) { c.clothes = k; c.garment = g; c.clothesDays = CLOTHES_DAYS; break; } }
     }
     if (c.shoes) { c.shoesDays = (c.shoesDays || 0) - 1; if (c.shoesDays <= 0) c.shoes = false; }
     if (!c.shoes && takeOne(st, rooms, 'shoes')) { c.shoes = true; c.shoesDays = SHOES_DAYS; }
@@ -34,15 +40,15 @@
   }
   // every game hour: at 06:00 all residents take care of their clothes
   function hourly(st, rooms, h) { if (h !== DAILY_HOUR) return; for (const c of st.citizens) morning(st, rooms, c); }
-  const look = (c) => ({ cloth: c.clothes === 'wool' || c.clothes === 'linen' ? c.clothes : '', shoes: !!c.shoes }); // what the picture shows
   const illness = (c) => (c.unclothed ? ILL_UNCLOTHED : 0) + (c.unshod ? ILL_UNSHOD : 0);
   function text(st, c) {
     const out = [], req = required(st, c);
-    out.push(c.clothes ? 'Wears ' + c.clothes + ' clothes (' + Math.max(0, Math.round(c.clothesDays)) + ' days left).' : 'Wears no clothes of his own.');
+    const g = Dy().parse(c.garment), d = g && g.tier > 1 ? Dy().detail(c) : null;
+    out.push(c.clothes ? 'Wears ' + (g ? Dy().garmentName(g).toLowerCase() : c.clothes + ' clothes') + (d ? ' with ' + (g.tier === 3 ? ['dotted', 'striped', 'diamond'][d.pattern] + ' embroidery' : ['a hem border', 'a belt', 'buttons and a collar'][d.style]) : '') + ' (' + Math.max(0, Math.round(c.clothesDays)) + ' days left).' : 'Wears no clothes of his own.');
     if (c.unclothed) out.push('Has no clothes that fit the weather (' + (req === 'either' ? 'wool or linen' : req) + '): falls ill more easily.');
     out.push(c.shoes ? 'Wears shoes (' + Math.max(0, Math.round(c.shoesDays)) + ' days left).' : c.unshod ? 'Has no shoes: falls ill a little more easily.' : 'Has no shoes yet.');
     return out;
   }
-  const api = { CLOTHES_DAYS, SHOES_DAYS, GRACE_HOURS, ILL_UNCLOTHED, ILL_UNSHOD, GARMENT, required, fits, morning, hourly, look, illness, text };
+  const api = { CLOTHES_DAYS, SHOES_DAYS, GRACE_HOURS, ILL_UNCLOTHED, ILL_UNSHOD, GARMENT, required, fits, morning, hourly, look: (c) => Dy().look(c), takeGarment, illness, text };
   if (typeof module !== 'undefined') module.exports = api; else root.Clothing = api;
 })(typeof window !== 'undefined' ? window : globalThis);
