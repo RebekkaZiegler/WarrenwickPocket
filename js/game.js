@@ -668,6 +668,7 @@
       return;
     }
     if (tool.cell && tool.cell.t === 'window' && isSide(x, y)) { showHint('No windows in side walls - a door is fine there.'); return; }
+    { const need = tool.cell && tool.cell.t === 'item' ? Candles.locked(st, tool.cell.kind) : null; if (need) { if (first) showHint('Only candles at first: a ' + tool.cell.kind + ' needs a built ' + need + ' (creative mode has no limits).'); return; } }
     if (!Builder.draw(st, 0, x, y, tool.cell)) { if (first) showHint(!tool.cell ? 'That is built or ordered - use Demolish.' : whyNot(tool.cell, x, y)); return; }
     refresh();
   }

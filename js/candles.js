@@ -1,7 +1,7 @@
 // CANDLES (pure logic): the first light of a colony. A candle is set once, burns only while it is dark (18:00-06:00) and is used up after BURN_HOURS of burning; a burnt candle gives no light
 // (the room is dark again, rooms.js counts it as 'candle_out') until a resident of the colony BUYS a new one from a workplace store and puts it in. Candles are made by the BEEKEEPER (collect
 // setting "candles": 1 candle per ready hive, beekeeping.js) and kept in his store; later a shop will sell them (not built). The numbers are my placeholders (Warrenwick has no candles).
-// Not here: who owns which candle (any resident with money buys, the nearest one to the candle first), walking to the store, lamps and fireplaces as the later light (still open).
+// Lamps and fireplaces unlock later (locked(): glassblower / smeltery built). Not here: who owns which candle, walking to the store.
 (function (root) {
   const K = () => (typeof module !== 'undefined' ? require('./stock.js') : root.Stock);
   const Wh = () => (typeof module !== 'undefined' ? require('./warehouse.js') : root.Warehouse);
@@ -37,6 +37,14 @@
     if (changed) st.lightChanged = true;
     return changed;
   }
-  const api = { BURN_HOURS, PRICE, DARK_FROM, DARK_TO, BUY_HOUR, dark, isCandle, left, burnt, buy, hourly };
+  // LATER LIGHT (Rebekka 2026-12-06: only candles at the start; the unlock rule is my PLACEHOLDER): a lamp (iron + glass) may be set once a glassblower stands, a fireplace once a smeltery stands.
+  // Only in the real game outside creative mode (st.strict, no st.creative); returns the block that is still missing, or null.
+  const UNLOCK = { lamp: 'glassblower', fireplace: 'smeltery' };
+  function locked(st, kind) {
+    const need = UNLOCK[kind]; if (!need || !st.strict || st.creative) return null;
+    for (const fl of st.floors) for (const k of Object.keys(fl.cells)) { const c = fl.cells[k]; if (c && c.t === 'item' && c.kind === need) return null; }
+    return need;
+  }
+  const api = { UNLOCK, locked, BURN_HOURS, PRICE, DARK_FROM, DARK_TO, BUY_HOUR, dark, isCandle, left, burnt, buy, hourly };
   if (typeof module !== 'undefined') module.exports = api; else root.Candles = api;
 })(typeof window !== 'undefined' ? window : globalThis);

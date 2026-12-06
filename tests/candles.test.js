@@ -25,4 +25,10 @@ const night = (st, rooms, n) => { for (let i = 0; i < n; i++) Cd.hourly(st, room
 { const w = world(); assert.strictEqual(Bk.cycleCollect(w.st, w.tile), 'comb'); assert.strictEqual(Bk.cycleCollect(w.st, w.tile), 'candle'); assert.strictEqual(Bk.cycleCollect(w.st, w.tile), 'honey'); Bk.setCollect(w.st, w.tile, 'candle');
   for (let i = 0; i < 16; i++) { w.st.time += 1; Bk.hour(w.st); } assert.strictEqual(Bk.work(w.st, w.rooms, w.tile), 2); assert.strictEqual(K.contents(w.st, w.chest).candle, 2); assert.ok(/candles/.test(Bk.info(w.st, w.rooms, w.tile).join(' '))); }
 assert.strictEqual(G.name('candle'), 'Candle'); assert.deepStrictEqual(B.MATERIALS ? B.MATERIALS.candle : { candle: 1 }, { candle: 1 });
+// lamp and fireplace unlock only later (not in creative mode, not in plain logic tests)
+{ const st = { strict: true, creative: false, floors: [{ cells: [] }] };
+  assert.strictEqual(Cd.locked(st, 'lamp'), 'glassblower'); assert.strictEqual(Cd.locked(st, 'fireplace'), 'smeltery'); assert.strictEqual(Cd.locked(st, 'candle'), null); assert.strictEqual(Cd.locked(st, 'chair'), null);
+  st.floors[0].cells[5] = { t: 'item', kind: 'glassblower' }; assert.strictEqual(Cd.locked(st, 'lamp'), null); assert.strictEqual(Cd.locked(st, 'fireplace'), 'smeltery');
+  st.floors[0].cells[6] = { t: 'item', kind: 'smeltery' }; assert.strictEqual(Cd.locked(st, 'fireplace'), null);
+  assert.strictEqual(Cd.locked({ strict: true, creative: true, floors: [{ cells: [] }] }, 'lamp'), null); assert.strictEqual(Cd.locked({ floors: [{ cells: [] }] }, 'lamp'), null); }
 console.log('RESULT: PASS (candles: burn in the dark, burnt = dark room, residents buy new ones, beekeeper makes them)');
