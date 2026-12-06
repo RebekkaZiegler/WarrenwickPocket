@@ -67,7 +67,7 @@
     const a = apiary(st, tile), out = [], fl = flowersNear(st, tile), m = missing(st, rooms, tile);
     out.push('Hives: ' + ready(st, tile) + ' of ' + a.hives.length + ' ready (2 per building level; a hive fills in ' + FILL_HOURS + ' hours while at least ' + MIN_FLOWERS + ' flowers grow within ' + FLOWER_RADIUS + ' tiles).');
     if (fl < MIN_FLOWERS) out.push('Too few flowers around (' + fl + '): the bees stay in. No honey in the desert and the snow, nor in the cold months.');
-    out.push('Collects: ' + (a.collect === 'honey' ? 'honey (1 bottle per hive; needs a glass in a store)' : 'honeycomb (3 per hive; no use yet)') + '. Honey is a medicine on its own and an ingredient of medicine.');
+    out.push('Collects: ' + (a.collect === 'honey' ? 'honey (1 bottle per hive; needs a glass in a store)' : 'honeycomb (3 per hive; the weaver melts it into wax for candles)') + '. Honey is a medicine on its own and an ingredient of medicine.');
     if (m) out.push('Waits for glass in a store (the glassblower makes it).');
     out.push('So far: ' + a.honey + ' honey, ' + a.comb + ' honeycomb.');
     return out;
