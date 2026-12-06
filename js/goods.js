@@ -42,6 +42,7 @@
   NAMES.vinegar = 'Vinegar'; SOURCE.vinegar = 'The cook makes it from fruit above 12 fresh ones (1 fruit = 10 vinegar, up to 30): it keeps for ever.';
   for (const g of Cr.VEGETABLES.concat(Cr.FRUIT_CROPS)) { const n = NAMES[g] || g; NAMES['pickled_' + g] = 'Pickled ' + n.toLowerCase(); NAMES['dried_' + g] = 'Dried ' + n.toLowerCase();
     SOURCE['pickled_' + g] = 'The cook pickles ' + n.toLowerCase() + ' above 12 fresh ones (1 + 1 glass as the bottle + 1 vinegar): keeps 540 days, eaten as it is.'; SOURCE['dried_' + g] = 'The cook dries ' + n.toLowerCase() + ' in the air above 12 fresh ones (nothing needed): keeps 540 days, eaten as it is.'; }
+  for (const g of Object.keys(NAMES)) { const nu = K.nutrition(g); if (nu > 0 && SOURCE[g] && g !== 'meals') SOURCE[g] += ' Eaten as it is: fills ' + nu + ' of 20 points (' + Math.round(nu * K.POINT_FED) + ' of 100).'; } // (the nutrition of every food, stock.js)
   const name = (g) => NAMES[g] || g;
   const list = (o) => Object.entries(o).map(([g, n]) => n + ' ' + (g === 'log' && n === 1 ? 'log' : name(g).toLowerCase())).join(', ');
 

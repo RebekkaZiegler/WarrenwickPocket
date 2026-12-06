@@ -238,9 +238,10 @@
   }
   function eatMeal(st, c) {
     c.goal = null; c.path = [];
-    if (c.mealFrom != null && !K.takeMeal(st, c.mealFrom)) { c.wait = 2; return; } // (somebody else was quicker)
-    if (c.mealFrom == null || c.mealPay) { c.money -= MEAL_PRICE; st.colony.money += MEAL_PRICE; st.colony.meals = (st.colony.meals || 0) + 1; }
-    c.fed = 100; c.state = 'eating'; c.wait = 2;
+    let food = 'meals'; if (c.mealFrom != null) { food = K.takeMeal(st, c.mealFrom); if (!food) { c.wait = 2; return; } } // (somebody else was quicker)
+    const gain = K.nutrition(food) * K.POINT_FED, price = Math.max(1, Math.round(MEAL_PRICE * gain / 100)); // (what he pays follows what it fills: a plain meal MEAL_PRICE)
+    if (c.mealFrom == null || c.mealPay) { c.money -= price; st.colony.money += price; st.colony.meals = (st.colony.meals || 0) + 1; }
+    c.fed = Math.min(100, fedOf(c) + gain); c.state = 'eating'; c.wait = 2;
   }
   // where the worker stands during the shift (beside the block, in its room), or null when it is not his time
   function shiftSpot(st, rooms, m, c, hour) {
