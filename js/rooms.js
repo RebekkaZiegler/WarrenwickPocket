@@ -4,8 +4,8 @@
 // What stands in it names it. Every room needs a door. Windows and decoration make residents happier.
 (function (root) {
   const FURNITURE = ['bed', 'nightstand', 'wardrobe', 'tub', 'chair', 'stool', 'bench', 'armchair', 'table', 'stove', 'counter', 'sink', 'barrel',
-    'house', 'farm', 'kitchen', 'townhall', 'tavernbar', 'bookshelf', 'chest', 'lamp', 'candle', 'fireplace', 'plant', 'rug', 'vase', 'clock'];
-  const DECO = ['plant', 'rug', 'lamp', 'candle', 'vase', 'clock'];
+    'house', 'farm', 'kitchen', 'townhall', 'tavernbar', 'bookshelf', 'chest', 'lamp', 'candle', 'fireplace', 'plant', 'rug', 'vase', 'clock', 'toilet', 'shower'];
+  const DECO = ['plant', 'rug', 'lamp', 'candle', 'vase', 'clock', 'toilet', 'shower'];
   const LIGHTS = ['lamp', 'candle', 'fireplace', 'stove'];
   const SEATS = ['chair', 'stool', 'bench', 'armchair'];
 
@@ -16,7 +16,7 @@
     if (items.tavernbar) return 'tavern';
     if (items.bed) return 'bedroom';
     if (items.stove) return 'kitchen';
-    if (items.tub) return 'bathroom';
+    if (items.tub || items.toilet || items.shower) return 'bathroom';
     if (items.bookshelf) return 'reading corner';
     if (items.table && SEATS.some((k) => items[k])) return 'dining room';
     return 'room';

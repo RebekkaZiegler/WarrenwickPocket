@@ -25,6 +25,7 @@
     ['herding.perLevel', 'Herders and fisher', 'Animals per building level', 2, 1, 50, 1], ['herding.actions', 'Herders and fisher', 'Herder actions an hour', 6, 1, 100, 1], ['herding.breedCooldown', 'Herders and fisher', 'Hours between breedings', 10, 0, 500, 2],
     ['fishing.bites', 'Herders and fisher', 'Bites an hour', 0.9, 0.1, 10, 0.1], ['fishing.reach', 'Herders and fisher', 'Fisher reach (tiles)', 14, 1, 40, 1], ['fishing.minWater', 'Herders and fisher', 'Water tiles needed', 9, 0, 200, 1],
     ['bees.actions', 'Bees', 'Beekeeper actions an hour', 6, 1, 100, 1], ['bees.honeyPerHive', 'Bees', 'Honey per ready hive', 1, 1, 50, 1], ['bees.combPerHive', 'Bees', 'Honeycomb per ready hive', 3, 1, 50, 1],
+    ['hygiene.toiletIllPct', 'Hygiene', 'Illness chance with a toilet at home (%)', 85, 0, 200, 5], ['hygiene.washIllPct', 'Hygiene', 'Illness chance with a shower or tub at home (%)', 90, 0, 200, 5], ['hygiene.washDirtPct', 'Hygiene', 'Dirt on the clothes with a shower or tub at home (%)', 60, 0, 200, 5],
     ['poison.permille', 'Food poisoning', 'Chance per meal (per mille)', 5, 0, 1000, 1], ['poison.preservedPct', 'Food poisoning', 'Preserved food: share of the chance (%)', 10, 0, 500, 5], ['poison.damp', 'Food poisoning', 'Damp store: multiplier', 2, 0, 20, 1]];
   const PARAMS = LIST.map(([k, group, label, def, min, max, step]) => ({ k, group, label, def, min, max, step }));
   const BY = Object.fromEntries(PARAMS.map((p) => [p.k, p]));

@@ -8,7 +8,8 @@
   const HOUSE = [['wall', 'Wall'], ['window', 'Window'], ['door', 'Door'], ['bridge', 'Bridge']];
   const FURNITURE_MENU = [
     ['Blocks', [['house', 'House'], ['farm', 'Farm'], ['kitchen', 'Kitchen'], ['townhall', 'Town Hall'], ['tavernbar', 'Tavern bar']]],
-    ['Bed', [['bed', 'Bed'], ['nightstand', 'Nightstand'], ['wardrobe', 'Wardrobe'], ['tub', 'Bathtub']]],
+    ['Bed', [['bed', 'Bed'], ['nightstand', 'Nightstand'], ['wardrobe', 'Wardrobe']]],
+    ['Bath', [['toilet', 'Toilet'], ['shower', 'Shower'], ['tub', 'Bathtub']]],
     ['Seating', [['table', 'Table'], ['chair', 'Chair'], ['stool', 'Stool'], ['bench', 'Bench'], ['armchair', 'Armchair']]],
     ['Kitchen', [['stove', 'Stove'], ['counter', 'Counter'], ['sink', 'Sink'], ['barrel', 'Barrel']]],
     ['Storage', [['bookshelf', 'Books'], ['chest', 'Chest']]],
@@ -736,7 +737,7 @@
       if (!c.guest) lines.push(c.friend != null ? "Sleeps in a friend's bed tonight." : c.bed == null ? 'Has no home.' : 'Has a bed.');
       if (!c.guest && !c.child) lines.push((c.job != null && Citizens.JOBS[(fl().cells[c.job] || {}).kind] ? 'Works as ' + Citizens.JOBS[fl().cells[c.job].kind].name + ' (' + Citizens.JOBS[fl().cells[c.job].kind].from + ':00-' + Citizens.JOBS[fl().cells[c.job].kind].to + ':00).' : 'Has no job.') + ' Purse ' + (c.money || 0) + '.');
       if (!c.guest && !c.child) { const f = Citizens.fedOf(c); lines.push(f <= 0 ? 'Is too hungry to work.' : f < Citizens.HUNGRY_AT ? 'Is hungry.' : f < 70 ? 'Is getting hungry.' : 'Is well fed.'); }
-      if (!c.guest && !c.child) lines.push(...Clothing.text(st, c));
+      if (!c.guest && !c.child) lines.push(...Clothing.text(st, c), ...Hygiene.text(st, rooms, c));
       if (c.sick) lines.push(Healing.stateText(c) + ' Does not work until well.');
       if (c.partner != null) lines.push('Partner of ' + nameOf(c.partner) + '.');
       if (c.parents && c.parents.length) lines.push('Child of ' + c.parents.map(nameOf).join(' and ') + '.');

@@ -10,6 +10,7 @@
   const Wx = () => (typeof module !== 'undefined' ? require('./weather.js') : root.Weather);
   const CLOTHES_DAYS = 40, SHOES_DAYS = 60, GRACE_HOURS = 240, ILL_UNCLOTHED = 0.05, ILL_UNSHOD = 0.02, ILL_DIRTY = 0.03, DIRT_DAY = 3, DIRT_DAY_OUTDOORS = 5, DIRTY_AT = 70, STAIN_AT = 35, DAILY_HOUR = 6;
   const tn = (st, k) => (typeof module !== 'undefined' ? require('./tuning.js') : root.Tuning).get(st, k); // (creative mode can change the numbers: tuning.js)
+  const Hy = () => (typeof module !== 'undefined' ? require('./hygiene.js') : root.Hygiene);
   const Ld = () => (typeof module !== 'undefined' ? require('./laundry.js') : root.Laundry);
   const GARMENT = { wool: 'wool_clothes', linen: 'linen_clothes' };
   const store = (st, rooms) => (k) => C().chestKind(st, rooms, k).kind === 'public';
@@ -42,7 +43,7 @@
     }
     if (c.shoes) { c.shoesDays = (c.shoesDays || 0) - 1; if (c.shoesDays <= 0) c.shoes = false; }
     if (!c.shoes && takeOne(st, rooms, 'shoes', c)) { c.shoes = true; c.shoesDays = tn(st, 'clothes.shoesDays'); }
-    if (c.clothes) { const cell = c.job != null ? st.floors[0].cells[c.job] : null, jb = cell && C().JOBS[cell.kind]; c.dirt = Math.min(100, (c.dirt || 0) + (jb && jb.outdoor ? tn(st, 'clothes.dirtOutdoors') : tn(st, 'clothes.dirtDay'))); } // (the worn garment gets dirtier; the laundry washes it)
+    if (c.clothes) { const cell = c.job != null ? st.floors[0].cells[c.job] : null, jb = cell && C().JOBS[cell.kind]; c.dirt = Math.min(100, (c.dirt || 0) + (jb && jb.outdoor ? tn(st, 'clothes.dirtOutdoors') : tn(st, 'clothes.dirtDay')) * Hy().dirtFactor(st, rooms, c)); } // (the worn garment gets dirtier; the laundry washes it)
     c.unshod = !c.shoes && !grace(st); c.unclothed = !fits(c.clothes, req) && !grace(st);
   }
   // every game hour: at 06:00 all residents take care of their clothes

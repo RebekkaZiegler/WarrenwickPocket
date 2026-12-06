@@ -7,7 +7,7 @@
 // nightstand wardrobe tub stool bench armchair counter sink barrel chest candle fireplace vase clock builder.
 (function (root) {
   const theme = { name: 'default', sprites: {} };
-  const IDS = ['floor', 'grass', 'wall', 'wall_low', 'window', 'window_low', 'door', 'bed', 'chair', 'table', 'stove', 'bookshelf', 'plant', 'rug', 'lamp', 'house', 'farm', 'kitchen', 'townhall', 'tavernbar', 'nightstand', 'wardrobe', 'tub', 'stool', 'bench', 'armchair', 'counter', 'sink', 'barrel', 'chest', 'candle', 'fireplace', 'vase', 'clock', 'builder', 'sawmill', 'glassblower', 'smeltery', 'weaver', 'lumberjack', 'miner', 'blacksmith', 'baker', 'shepherd', 'cowboy', 'chickenherder', 'swineherder', 'planter', 'beekeeper', 'hospital', 'alchemist', 'fisherman', 'dyer', 'florist', 'laundry', 'warehouse', 'shop'];
+  const IDS = ['floor', 'grass', 'wall', 'wall_low', 'window', 'window_low', 'door', 'bed', 'chair', 'table', 'stove', 'bookshelf', 'plant', 'rug', 'lamp', 'house', 'farm', 'kitchen', 'townhall', 'tavernbar', 'nightstand', 'wardrobe', 'tub', 'stool', 'bench', 'armchair', 'counter', 'sink', 'barrel', 'chest', 'candle', 'fireplace', 'vase', 'clock', 'builder', 'sawmill', 'glassblower', 'smeltery', 'weaver', 'lumberjack', 'miner', 'blacksmith', 'baker', 'shepherd', 'cowboy', 'chickenherder', 'swineherder', 'planter', 'beekeeper', 'hospital', 'alchemist', 'fisherman', 'dyer', 'florist', 'laundry', 'warehouse', 'shop', 'toilet', 'shower'];
   const TILE = 16;           // pixels of the default art per tile
   const WALL_PX = 14;        // a tall wall is this many pixels higher than its tile
   const LOW_PX = 4;          // the low (cutaway) wall
@@ -258,6 +258,13 @@
       r(1, 1, 14, 3, WOOD.l); r(1, 1, 14, 1, WOOD.h); r(2, 4, 12, 24, WOOD.m); r(1, 27, 14, 2, WOOD.d); r(2, 29, 2, 1, WOOD.d); r(12, 29, 2, 1, WOOD.d);
       r(3, 6, 4, 19, WOOD.l); r(9, 6, 4, 19, WOOD.l); r(3, 6, 4, 1, WOOD.h); r(9, 6, 4, 1, WOOD.h); r(8, 4, 1, 23, WOOD.d);
       r(6, 15, 1, 3, '#f2c84b'); r(10, 15, 1, 3, '#f2c84b');
+    }), OL),
+    toilet: () => outline(mk(16, 18, (r) => { // a cistern, a seat and a bowl
+      r(4, 1, 8, 6, '#e8edf0'); r(4, 1, 8, 1, '#ffffff'); r(10, 3, 2, 1, '#9aa0aa'); r(3, 8, 10, 3, '#f4f6f8'); r(3, 8, 10, 1, '#ffffff'); r(4, 9, 8, 1, '#c9d2d9'); r(5, 11, 6, 4, '#e8edf0'); r(4, 15, 8, 2, '#d6dde4'); r(6, 15, 4, 1, '#aab4bd');
+    }), OL),
+    shower: () => outline(mk(16, 22, (r) => { // a pipe with a rose, falling water and a drain tray
+      r(11, 1, 2, 17, '#9aa0aa'); r(4, 2, 9, 2, '#9aa0aa'); r(3, 4, 4, 2, '#c9ced6'); for (const [x, y] of [[3, 7], [5, 9], [4, 11], [6, 8], [5, 13], [3, 12]]) r(x, y, 1, 2, '#7cc4ee');
+      r(1, 18, 14, 3, '#d6dde4'); r(1, 18, 14, 1, '#f4f6f8'); r(5, 19, 5, 1, '#9aa0aa');
     }), OL),
     tub: () => outline(mk(16, 18, (r) => {
       r(1, 6, 14, 3, '#f4f6f8'); r(1, 6, 14, 1, '#ffffff'); r(2, 9, 12, 5, '#d6dde4'); r(3, 14, 10, 1, '#aab4bd'); r(3, 7, 10, 2, '#7cc4ee');
