@@ -7,7 +7,7 @@
 // nightstand wardrobe tub stool bench armchair counter sink barrel chest candle fireplace vase clock builder.
 (function (root) {
   const theme = { name: 'default', sprites: {} };
-  const IDS = ['floor', 'grass', 'wall', 'wall_low', 'window', 'window_low', 'door', 'bed', 'chair', 'table', 'stove', 'bookshelf', 'plant', 'rug', 'lamp', 'house', 'farm', 'kitchen', 'townhall', 'tavernbar', 'nightstand', 'wardrobe', 'tub', 'stool', 'bench', 'armchair', 'counter', 'sink', 'barrel', 'chest', 'candle', 'fireplace', 'vase', 'clock', 'builder', 'sawmill', 'glassblower', 'smeltery', 'weaver', 'lumberjack', 'miner', 'blacksmith', 'baker', 'shepherd', 'cowboy', 'chickenherder', 'swineherder', 'planter', 'beekeeper', 'hospital', 'alchemist'];
+  const IDS = ['floor', 'grass', 'wall', 'wall_low', 'window', 'window_low', 'door', 'bed', 'chair', 'table', 'stove', 'bookshelf', 'plant', 'rug', 'lamp', 'house', 'farm', 'kitchen', 'townhall', 'tavernbar', 'nightstand', 'wardrobe', 'tub', 'stool', 'bench', 'armchair', 'counter', 'sink', 'barrel', 'chest', 'candle', 'fireplace', 'vase', 'clock', 'builder', 'sawmill', 'glassblower', 'smeltery', 'weaver', 'lumberjack', 'miner', 'blacksmith', 'baker', 'shepherd', 'cowboy', 'chickenherder', 'swineherder', 'planter', 'beekeeper', 'hospital', 'alchemist', 'fisherman'];
   const TILE = 16;           // pixels of the default art per tile
   const WALL_PX = 14;        // a tall wall is this many pixels higher than its tile
   const LOW_PX = 4;          // the low (cutaway) wall
@@ -372,6 +372,10 @@
       r(0, 17, 16, 2, '#6a8a3a'); r(1, 11, 6, 6, '#f2e8c8'); r(1, 10, 6, 2, '#d8b858'); r(1, 13, 6, 1, '#d8c898'); r(3, 14, 2, 2, '#3a2a18'); r(8, 8, 6, 9, '#f2e8c8'); r(8, 6, 6, 3, '#d8b858'); r(8, 12, 6, 1, '#d8c898'); r(10, 14, 2, 2, '#3a2a18');
       r(14, 3, 1, 1, '#f0c020'); r(13, 3, 1, 1, '#3a2a18'); r(0, 14, 1, 3, '#e86a8a');
     }), OL),
+    fisherman: () => outline(mk(16, 20, (r) => { // a jetty over blue water with a rod and a line
+      r(0, 10, 16, 9, '#3a78b8'); r(0, 10, 16, 1, '#6aa8d8'); r(3, 13, 3, 1, '#8ac0e8'); r(9, 15, 4, 1, '#8ac0e8'); r(0, 8, 8, 3, '#8a6a42'); r(0, 8, 8, 1, '#b08a58'); r(2, 11, 1, 3, '#6a4a2a'); r(6, 11, 1, 3, '#6a4a2a');
+      r(2, 1, 1, 8, '#7a5a32'); r(3, 1, 8, 1, '#7a5a32'); r(11, 1, 1, 9, '#e8e8e8'); r(11, 10, 1, 2, '#c82a2a'); r(10, 12, 3, 1, '#c8c8d0');
+    }), OL),
     hospital: () => outline(mk(16, 22, (r) => { // a white house with a red cross and a door
       r(1, 6, 14, 15, '#e8e4dc'); r(1, 6, 14, 2, '#c8c4bc'); r(0, 4, 16, 3, '#9a6a52'); r(6, 9, 4, 8, '#c82a2a'); r(4, 11, 8, 4, '#c82a2a'); r(6, 17, 4, 4, '#7a5a3a');
     }), OL),
@@ -480,6 +484,8 @@
     MORE.g_shoes = () => outline(mk(16, 16, (r) => { r(2, 6, 5, 7, '#7a4a26'); r(2, 11, 8, 3, '#7a4a26'); r(2, 13, 8, 1, '#3a2412'); r(8, 8, 5, 5, '#8a5a30'); r(8, 12, 7, 2, '#8a5a30'); r(8, 14, 7, 1, '#3a2412'); r(3, 6, 3, 1, '#a87a4a'); }), OL);
     MORE.g_dried_kelp = () => outline(mk(16, 16, (r) => { r(2, 4, 12, 9, '#2a4a32'); r(2, 4, 12, 2, '#3a6a44'); r(4, 7, 8, 1, '#1a3022'); r(3, 10, 9, 1, '#1a3022'); r(11, 6, 2, 3, '#3a6a44'); }), OL);
     MORE.g_book = () => outline(mk(16, 16, (r) => { r(3, 3, 10, 11, '#7a3a2a'); r(3, 3, 2, 11, '#5a2618'); r(5, 4, 8, 9, '#f2ead0'); r(5, 12, 8, 1, '#d8ccaa'); r(7, 6, 4, 1, '#a89a76'); r(7, 8, 4, 1, '#a89a76'); r(3, 3, 10, 1, '#9a5a42'); }), OL);
+    MORE.g_fish = () => outline(mk(16, 16, (r) => { r(3, 6, 9, 5, '#8aa8c0'); r(3, 6, 9, 2, '#a8c4d8'); r(3, 9, 9, 2, '#d8e4ec'); r(11, 5, 3, 7, '#8aa8c0'); r(4, 7, 1, 1, '#1a1a22'); r(7, 8, 1, 2, '#6a88a0'); }), OL);
+    MORE.g_fishing_rod = () => outline(mk(16, 16, (r) => { r(3, 2, 1, 12, '#8a6a42'); r(4, 2, 8, 1, '#8a6a42'); r(12, 2, 1, 8, '#e8e8e8'); r(11, 10, 3, 1, '#c82a2a'); r(11, 11, 1, 2, '#c8c8d0'); }), OL);
     MORE.g_honey = () => outline(mk(16, 16, (r) => { r(5, 2, 6, 3, '#8a6a42'); r(4, 5, 8, 9, '#e8a820'); r(4, 5, 8, 2, '#f8c840'); r(5, 8, 2, 4, '#f8d870'); r(10, 7, 1, 6, '#c88a10'); }), OL);
     MORE.g_honeycomb = () => outline(mk(16, 16, (r) => { r(3, 4, 10, 9, '#e8a820'); for (const [x, y] of [[4, 5], [8, 5], [6, 8], [10, 8], [4, 11], [8, 11]]) { r(x, y, 3, 2, '#fbd860'); r(x + 1, y + 2, 1, 1, '#c88a10'); } }), OL);
     for (const [d, col] of [['influenza', '#7ac8d8'], ['measles', '#e8a0b8'], ['smallpox', '#a890d8']]) MORE['g_medicine_' + d] = () => outline(mk(16, 16, (r) => { r(6, 2, 4, 3, '#8a6a42'); r(5, 5, 6, 9, col); r(5, 5, 6, 2, '#ffffff'); r(6, 8, 1, 4, '#ffffff'); r(7, 9, 3, 1, '#c82a2a'); r(8, 8, 1, 3, '#c82a2a'); }), OL);

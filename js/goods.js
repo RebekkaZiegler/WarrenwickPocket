@@ -30,7 +30,8 @@
   NAMES.cooked_rice = 'Cooked rice'; NAMES.raw_noodle = 'Raw noodle'; NAMES.soy_sauce = 'Soy sauce'; NAMES.chicken_broth = 'Chicken broth'; NAMES.stew_trencher = 'Stew trencher'; NAMES.steak_dinner = 'Steak dinner'; NAMES.lamb_stew = 'Lamb stew'; NAMES.hand_pie = 'Hand pie'; NAMES.fish_dinner = 'Fish dinner'; NAMES.eggplant_dolma = 'Eggplant dolma'; NAMES.pita_hummus = 'Pita hummus'; NAMES.spicy_eggplant = 'Spicy eggplant'; NAMES.stuffed_pepper = 'Stuffed pepper'; NAMES.stuffed_pita = 'Stuffed pita'; NAMES.sushi_roll = 'Sushi roll'; NAMES.fish = 'Fish';
   for (const g of ["stew_trencher","steak_dinner","schnitzel","lamb_stew","hand_pie","fish_dinner","eggplant_dolma","borscht","pita_hummus","spicy_eggplant","stuffed_pepper","stuffed_pita","tacos","ramen","sushi_roll"]) SOURCE[g] = 'A dish of the chef: the Kitchen block of level 4 makes it (the ingredients are on its card; he keeps 6).';
   for (const g of ["bowl","cooked_rice","chicken_broth","cornmeal","tortillas","raw_noodle","soy_sauce"]) SOURCE[g] = 'A preparation of the chef (nobody eats it): made at a level 4 Kitchen only when a dish needs it.';
-  SOURCE.fish = 'Pocket has no fishing yet: nothing makes fish, so fish dinner and sushi roll wait.';
+  SOURCE.fish = 'A fisherman catches it at a pond, lake, river or the sea (needs a fishing rod). Raw: the cook turns spare fish into meals, the chef makes fish dinner and sushi roll of it. Keeps 60 days.';
+  NAMES.fishing_rod = 'Fishing rod'; SOURCE.fishing_rod = 'Craft it at a Blacksmith (3 planks + 2 flax). A fisherman needs one in a store; it wears (64 casts).';
   NAMES.book = 'Book'; SOURCE.book = 'A planter binds it from 1 leather + 3 paper (up to 8). No use yet (Warrenwick: the school and research use paper).';
   NAMES.dried_kelp = 'Dried kelp'; SOURCE.dried_kelp = 'Dry it at a Baker block (1 kelp -> 1; needs fuel; he keeps 8). An ingredient of ramen and sushi (the chef is not built yet). Never spoils.';
   Object.assign(NAMES, { wool_clothes: 'Wool clothes', shoes: 'Shoes' }); Object.assign(SOURCE, { wool_clothes: 'Weave it at a Weaver block (3 wool -> 1; he keeps 8).', shoes: 'Make them at a Weaver block (1 leather -> 1 pair; he keeps 8).' });
@@ -77,7 +78,7 @@
     sawmill: { name: 'Sawmill', recipes: [{ id: 'planks', from: { log: 1 }, to: { wood: 4 } }] },
     glassblower: { name: 'Glassblower', recipes: [{ id: 'glass', from: { sand: 1 }, to: { glass: 1 } }] },
     smeltery: { name: 'Smeltery', recipes: [{ id: 'iron', from: { ore: 1 }, to: { iron: 1 } }, { id: 'gold', from: { goldore: 1 }, to: { gold: 1 } }] },
-    blacksmith: { name: 'Blacksmith', recipes: [{ id: 'axe', from: { wood: 5 }, to: { axe: 1 } }, { id: 'axe_stone', from: { stone: 3, wood: 2 }, to: { axe_stone: 1 } }, { id: 'axe_iron', from: { iron: 3, wood: 2 }, to: { axe_iron: 1 } }, { id: 'axe_gold', from: { gold: 3, wood: 2 }, to: { axe_gold: 1 } }, { id: 'axe_diamond', from: { diamond: 3, wood: 2 }, to: { axe_diamond: 1 } }, { id: 'pickaxe', from: { wood: 5 }, to: { pickaxe: 1 } }, { id: 'pickaxe_stone', from: { stone: 3, wood: 2 }, to: { pickaxe_stone: 1 } }, { id: 'pickaxe_iron', from: { iron: 3, wood: 2 }, to: { pickaxe_iron: 1 } }, { id: 'pickaxe_gold', from: { gold: 3, wood: 2 }, to: { pickaxe_gold: 1 } }, { id: 'pickaxe_diamond', from: { diamond: 3, wood: 2 }, to: { pickaxe_diamond: 1 } }] },
+    blacksmith: { name: 'Blacksmith', recipes: [{ id: 'fishing_rod', from: { wood: 3, flax: 2 }, to: { fishing_rod: 1 } }, { id: 'axe', from: { wood: 5 }, to: { axe: 1 } }, { id: 'axe_stone', from: { stone: 3, wood: 2 }, to: { axe_stone: 1 } }, { id: 'axe_iron', from: { iron: 3, wood: 2 }, to: { axe_iron: 1 } }, { id: 'axe_gold', from: { gold: 3, wood: 2 }, to: { axe_gold: 1 } }, { id: 'axe_diamond', from: { diamond: 3, wood: 2 }, to: { axe_diamond: 1 } }, { id: 'pickaxe', from: { wood: 5 }, to: { pickaxe: 1 } }, { id: 'pickaxe_stone', from: { stone: 3, wood: 2 }, to: { pickaxe_stone: 1 } }, { id: 'pickaxe_iron', from: { iron: 3, wood: 2 }, to: { pickaxe_iron: 1 } }, { id: 'pickaxe_gold', from: { gold: 3, wood: 2 }, to: { pickaxe_gold: 1 } }, { id: 'pickaxe_diamond', from: { diamond: 3, wood: 2 }, to: { pickaxe_diamond: 1 } }] },
     // THE CHEF (cooking.gd chef_recipes, the jar's crafterrecipes/chef: 15 dishes, all building level 4): the cook's Kitchen block, once it is level 4, also makes these; 'prep' = a preparation nobody eats, made only when a dish needs it
     kitchen: { name: 'Chef', recipes: [
       { id: 'stew_trencher', from: {manchet_bread:1,tomato:1,cabbage:1,onion:2}, to: { stew_trencher: 1 }, level: 4, cap: 6 },
@@ -224,6 +225,7 @@
   // durability by tier). One use = a tree felled / an hour of mining. The tiers: wood, stone, iron, gold, diamond.
   const TIERS = ['', '_stone', '_iron', '_gold', '_diamond'], LAST = [1, 2, 4, 6, 10], TOOLS = {};
   TIERS.forEach((t, tier) => { TOOLS['axe' + t] = { kind: 'axe', tier, speed: 1 + 0.15 * tier, uses: 50 * LAST[tier] }; TOOLS['pickaxe' + t] = { kind: 'pick', tier, speed: 1 + 0.15 * tier, uses: 70 * LAST[tier] }; });
+  TOOLS.fishing_rod = { kind: 'rod', tier: 0, speed: 1, uses: 64 }; // (the fisherman's rod: 64 casts like vanilla)
   // the best tool of a kind in the stores: { good, chest, tool } or null (the nearest store that holds the best tier)
   function bestTool(st, rooms, kind, from) {
     const goods = Object.keys(TOOLS).filter((g) => TOOLS[g].kind === kind).sort((a, b) => TOOLS[b].tier - TOOLS[a].tier);
@@ -378,7 +380,7 @@
   for (const g of ['cooked_rice', 'chicken_broth', 'tortillas'].concat(["stew_trencher","steak_dinner","schnitzel","lamb_stew","hand_pie","fish_dinner","eggplant_dolma","borscht","pita_hummus","spicy_eggplant","stuffed_pepper","stuffed_pita","tacos","ramen","sushi_roll"])) SHELF_DAYS[g] = 15; // (cooked food; bowls, cornmeal, raw noodles and soy sauce keep)
   for (const g of ['yoghurt', 'cookie', 'mintchoco_cheesecake', 'lembas_scone', 'sugary_bread', 'manchet_bread', 'muffin', 'pumpkin_pie', 'milky_bread', 'cake', 'mushroom_pizza', 'cheese_pizza', 'plain_cheesecake']) SHELF_DAYS[g] = 15;
   SHELF_DAYS.sugarbeet = 60; // (a raw root)
-  SHELF_DAYS.meat = 60; SHELF_DAYS.egg = 60; SHELF_DAYS.milk = 60; SHELF_DAYS.bread = 15; SHELF_DAYS.flatbread = 15; SHELF_DAYS.golden_bread = 15; // (baked: cooked food)
+  SHELF_DAYS.fish = 60; SHELF_DAYS.meat = 60; SHELF_DAYS.egg = 60; SHELF_DAYS.milk = 60; SHELF_DAYS.bread = 15; SHELF_DAYS.flatbread = 15; SHELF_DAYS.golden_bread = 15; // (baked: cooked food)
   const SHELF = {}, ROT = {}; for (const g of Object.keys(SHELF_DAYS)) { SHELF[g] = SHELF_DAYS[g] * 24; ROT[g] = 1 / SHELF_DAYS[g]; } // ROT: the part that goes bad per DAY
   function damp(st, i) {
     const x0 = i % st.w, y0 = Math.floor(i / st.w);
