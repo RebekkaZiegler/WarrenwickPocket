@@ -32,5 +32,10 @@ const inShop = (w, g) => K.contents(w.st, w.shop)[g] || 0, onShelf = (w, g) => W
   assert.ok(r.shoes, 'shoes bought'); assert.ok(r.clothes, 'clothes bought'); assert.strictEqual(r.money, 20 - 8 - 8, 'shoes 8, clothes 8'); }
 // ---- wages are not paid twice: payWages skips the courier
 { const w = world(); const col = w.st.colony.money; P.payWages(w.st, () => {}); assert.strictEqual(w.courier.money || 0, 0); assert.strictEqual(w.st.colony.money, col); }
-assert.ok(G.isStore === undefined || true);
+// ---- deliveries: a glassblower lacks sand, the shelves hold it: the courier brings it, the treasury pays the selling price into the funds; a full product stock or an empty treasury stops it; coal for the fuel kinds
+{ const w = world(); w.st.floors[0].cells[at(6, 5)] = { t: 'item', kind: 'glassblower' }; w.st.floors[0].plan[at(6, 5)] = { t: 'item', kind: 'glassblower' }; w.rooms = R.findRooms(w.st.floors[0]); Wh.stateOf(w.st, w.wh).funded = true; Wh.stateOf(w.st, w.wh).funds = 10;
+  K.put(w.st, w.s1, 'sand', 5); K.put(w.st, w.s1, 'coal', 6); const col = w.st.colony.money;
+  assert.strictEqual(Wh.deliver(w.st, w.rooms, w.wh), 6, 'up to 6 an hour'); assert.strictEqual(inShop(w, 'sand') + inShop(w, 'coal'), 6); assert.strictEqual(inShop(w, 'coal'), 4, 'coal up to 4'); assert.strictEqual(inShop(w, 'sand'), 2);
+  assert.strictEqual(w.st.colony.money, col - (2 * Wh.sellPrice('sand') + 4 * Wh.sellPrice('coal'))); assert.strictEqual(Wh.funds(w.st, w.wh), 10 + (2 * Wh.sellPrice('sand') + 4 * Wh.sellPrice('coal')));
+  K.put(w.st, w.shop, 'glass', 12); const before = inShop(w, 'sand'); Wh.deliver(w.st, w.rooms, w.wh); assert.strictEqual(inShop(w, 'sand'), before, 'glass is stocked up: no more sand'); w.st.colony.money = 0; Wh.deliver(w.st, w.rooms, w.wh); assert.strictEqual(inShop(w, 'sand'), before, 'the treasury cannot pay'); }
 console.log('RESULT: PASS (warehouse: start funds, the courier buys the surplus from the funds, markup sales, wages from the funds)');
