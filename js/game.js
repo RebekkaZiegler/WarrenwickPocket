@@ -178,7 +178,7 @@
     if (c.t === 'wall') Art.draw(ctx, wallId(x, y), px, py, cs, o);
     else if (c.t === 'window') Art.draw(ctx, low(x, y) ? 'window_low' : 'window', px, py, cs, o);
     else if (c.t === 'door') Art.draw(ctx, 'door', px, py, cs, o);
-    else Art.draw(ctx, c.kind, px, py - (c.kind === 'rug' ? rugShift(x, y) * cs / 16 : 0), cs, c.kind === 'chair' ? Object.assign({}, o, { face: faceOf(x, y) }) : o);
+    else Art.draw(ctx, c.kind === 'candle' && c.out ? 'candle_out' : c.kind, px, py - (c.kind === 'rug' ? rugShift(x, y) * cs / 16 : 0), cs, c.kind === 'chair' ? Object.assign({}, o, { face: faceOf(x, y) }) : o);
   }
   // a wall whose north side is the inside of a room is drawn low, so that one sees into the room (cutaway)
   let inRoom = new Set();
@@ -592,7 +592,7 @@
       o.fillStyle = 'rgba(' + Math.round(lerp(80, 8, dk)) + ',' + Math.round(lerp(44, 12, dk)) + ',' + Math.round(lerp(92, 48, dk)) + ',' + (0.66 * Math.min(1, dk * 1.15)).toFixed(3) + ')'; o.fillRect(0, 0, cw, ch);
       o.globalCompositeOperation = 'destination-out';
       const power = Math.min(1, dk * 1.6), lights = [];
-      for (let y = Math.max(0, vy0 - 5); y <= Math.min(H - 1, vy1 + 5); y++) for (let x = Math.max(0, vx0 - 5); x <= Math.min(W - 1, vx1 + 5); x++) { const c = cellAt(x, y); if (c && c.t === 'item' && (LIGHT_RADIUS[c.kind])) { const [cx, cy] = cellCentre(x, y); lights.push({ x: cx, y: cy - cs * (c.kind === 'lamp' || c.kind === 'candle' ? 0.2 : 0), r: cs * LIGHT_RADIUS[c.kind], kind: c.kind }); } }
+      for (let y = Math.max(0, vy0 - 5); y <= Math.min(H - 1, vy1 + 5); y++) for (let x = Math.max(0, vx0 - 5); x <= Math.min(W - 1, vx1 + 5); x++) { const c = cellAt(x, y); if (c && c.t === 'item' && (LIGHT_RADIUS[c.kind]) && !c.out) { const [cx, cy] = cellCentre(x, y); lights.push({ x: cx, y: cy - cs * (c.kind === 'lamp' || c.kind === 'candle' ? 0.2 : 0), r: cs * LIGHT_RADIUS[c.kind], kind: c.kind }); } }
       for (const L of lights) { const g = o.createRadialGradient(L.x, L.y, 0, L.x, L.y, L.r); g.addColorStop(0, 'rgba(0,0,0,' + (0.95 * power) + ')'); g.addColorStop(0.5, 'rgba(0,0,0,' + (0.55 * power) + ')'); g.addColorStop(1, 'rgba(0,0,0,0)'); o.fillStyle = g; o.beginPath(); o.arc(L.x, L.y, L.r, 0, 7); o.fill(); }
       ctx.save(); ctx.setTransform(1, 0, 0, 1, 0, 0); ctx.drawImage(off, 0, 0); ctx.restore();
       ctx.globalCompositeOperation = 'screen';
@@ -782,7 +782,7 @@
     const recs = station ? Goods.recipesAt(st, c.kind, i) : [];
     if (c && p && Herding.HUTS[c.kind]) lines.push(...Herding.info(st, rooms, i));
     if (c && p && c.kind === 'fisherman') lines.push(...Fishing.info(st, rooms, i));
-    if (c && p && c.kind === 'beekeeper') { lines.push(...Beekeeping.info(st, rooms, i)); buttons.push({ label: 'Collects: ' + (Beekeeping.apiary(st, i).collect === 'honey' ? 'honey' : 'honeycomb') + ' (change)', act: 'beecollect' }); }
+    if (c && p && c.kind === 'beekeeper') { lines.push(...Beekeeping.info(st, rooms, i)); buttons.push({ label: 'Collects: ' + Beekeeping.apiary(st, i).collect + ' (change)', act: 'beecollect' }); }
     if (c && p && (c.kind === 'hospital' || c.kind === 'alchemist')) lines.push(...Healing.info(st, rooms, i));
     if (c && p && c.kind === 'planter') { lines.push(...Planting.info(st, i)); Planting.fields(st, i).forEach((q, k) => buttons.push({ label: 'Field ' + (k + 1) + ': ' + (q ? Planting.PLANT_NAMES[q] : 'empty') + ' (change)', act: 'planterfield', arg: k })); }
     if (c && p && Goods.LEVELED[c.kind]) { const lv = Goods.levelOf(st, i), later = station ? station.recipes.filter((q) => (q.level || 1) === lv + 1) : [], cost = Goods.upgradeCost(lv);
@@ -831,7 +831,7 @@
     else if (act === 'rmpath' && picked && picked.tile != null) { Ground.removePath(st, picked.tile); showHint('Path removed.'); }
     else if (act === 'farmcrop' && picked && picked.tile != null) { const all = Crops.forBiome(Crops.farmBiome(st, picked.tile)), cur = Crops.cropOf(st, picked.tile), nx = all[(all.indexOf(cur) + 1) % all.length]; Crops.setCrop(st, picked.tile, nx); showHint('The farm now grows ' + Crops.NAMES[nx].toLowerCase() + '.'); }
     else if (act === 'upgrade' && picked && picked.tile != null) { const c = fl().cells[picked.tile], r = c && Goods.upgrade(st, picked.tile, c.kind); showHint(r.why || 'The ' + c.kind + ' is now level ' + r.level + '.'); }
-    else if (act === 'beecollect' && picked && picked.tile != null) { const w = Beekeeping.cycleCollect(st, picked.tile); showHint('The beekeeper now collects ' + (w === 'honey' ? 'honey (needs glass)' : 'honeycomb') + '.'); }
+    else if (act === 'beecollect' && picked && picked.tile != null) { const w = Beekeeping.cycleCollect(st, picked.tile); showHint('The beekeeper now collects ' + (w === 'honey' ? 'honey (needs glass)' : w === 'candle' ? 'candles' : 'honeycomb') + '.'); }
     else if (act === 'planterfield' && picked && picked.tile != null) Planting.cycle(st, picked.tile, arg);
     else if (act === 'billrec' && picked) picked.rec = (picked.rec || 0) + 1;
     else if (act === 'billamt' && picked) picked.amt = (picked.amt || 0) + 1;
@@ -1041,6 +1041,7 @@
   function liveOn(dt, passed) { // residents, guests and everything that happens by the hour
     const said = Population.update(st, rooms, dt, hour, passed);
     st.hour = hour;
+    if (st.lightChanged) { st.lightChanged = false; refresh(); }
     if (said.length) showHint(said.join(' '));
     else if (residentsLine() !== residentsText) updateInfo();
     else { renderPanel(); renderCard(); }

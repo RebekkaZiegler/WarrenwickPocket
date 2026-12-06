@@ -42,8 +42,8 @@
       if (ok) for (let i = 0; i < h.length; i++) h[i] = Math.min(h[i] + 1, FILL_HOURS);
     }
   }
-  const setCollect = (st, tile, what) => { if (what !== 'honey' && what !== 'comb') return false; apiary(st, tile).collect = what; return true; };
-  const cycleCollect = (st, tile) => { const a = apiary(st, tile); a.collect = a.collect === 'honey' ? 'comb' : 'honey'; return a.collect; };
+  const setCollect = (st, tile, what) => { if (what !== 'honey' && what !== 'comb' && what !== 'candle') return false; apiary(st, tile).collect = what; return true; };
+  const cycleCollect = (st, tile) => { const a = apiary(st, tile); a.collect = a.collect === 'honey' ? 'comb' : a.collect === 'comb' ? 'candle' : 'honey'; return a.collect; };
   // what holds him up now: 'glass' (honey needs a bottle), or null
   function missing(st, rooms, tile) {
     const a = apiary(st, tile); if (a.collect !== 'honey' || !ready(st, tile)) return null;
@@ -58,7 +58,8 @@
       if (a.collect === 'honey') {
         const glass = Kk.nearest(st, rooms, tile, (k) => ok(k) && (Kk.contents(st, k).glass || 0) > 0); if (glass == null) break;
         if (Kk.deposit(st, rooms, tile, 'honey', HONEY_PER_HIVE, ok).n < HONEY_PER_HIVE) break; Kk.remove(st, glass, 'glass', 1); a.honey += HONEY_PER_HIVE;
-      } else { const put = Kk.deposit(st, rooms, tile, 'honeycomb', COMB_PER_HIVE, ok).n; if (!put) break; a.comb += put; }
+      } else if (a.collect === 'candle') { if (Kk.deposit(st, rooms, tile, 'candle', 1, ok).n < 1) break; a.candles = (a.candles || 0) + 1; }
+      else { const put = Kk.deposit(st, rooms, tile, 'honeycomb', COMB_PER_HIVE, ok).n; if (!put) break; a.comb += put; }
       a.hives[i] = 0; n++;
     }
     return n;
@@ -67,9 +68,9 @@
     const a = apiary(st, tile), out = [], fl = flowersNear(st, tile), m = missing(st, rooms, tile);
     out.push('Hives: ' + ready(st, tile) + ' of ' + a.hives.length + ' ready (2 per building level; a hive fills in ' + FILL_HOURS + ' hours while at least ' + MIN_FLOWERS + ' flowers grow within ' + FLOWER_RADIUS + ' tiles).');
     if (fl < MIN_FLOWERS) out.push('Too few flowers around (' + fl + '): the bees stay in. No honey in the desert and the snow, nor in the cold months.');
-    out.push('Collects: ' + (a.collect === 'honey' ? 'honey (1 bottle per hive; needs a glass in a store)' : 'honeycomb (3 per hive; the weaver melts it into wax for candles)') + '. Honey is a medicine on its own and an ingredient of medicine.');
+    out.push('Collects: ' + (a.collect === 'honey' ? 'honey (1 bottle per hive; needs a glass in a store)' : a.collect === 'candle' ? 'candles (1 per hive; residents buy them to light their rooms)' : 'honeycomb (3 per hive; no use yet)') + '. Honey is a medicine on its own and an ingredient of medicine.');
     if (m) out.push('Waits for glass in a store (the glassblower makes it).');
-    out.push('So far: ' + a.honey + ' honey, ' + a.comb + ' honeycomb.');
+    out.push('So far: ' + a.honey + ' honey, ' + a.comb + ' honeycomb, ' + (a.candles || 0) + ' candles.');
     return out;
   }
   const api = { HIVES_PER_LEVEL, FILL_HOURS, FLOWER_RADIUS, MIN_FLOWERS, COMB_PER_HIVE, HONEY_PER_HIVE, FLOWER_REFRESH_H, ACTIONS_PER_HOUR, kindAt, maxHives, hives, apiary, ready, flowersNear, hour, setCollect, cycleCollect, missing, work, info };

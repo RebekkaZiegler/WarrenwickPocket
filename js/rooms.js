@@ -46,7 +46,7 @@
         found.push(i);
         if (found.length > MAX_ROOM) { open = true; break; }
         const c = floor.cells[i];
-        if (c && c.t === 'item') items[c.kind] = (items[c.kind] || 0) + 1;
+        if (c && c.t === 'item') { const k = c.kind === 'candle' && c.out ? 'candle_out' : c.kind; items[k] = (items[k] || 0) + 1; } // (a burnt candle lights nothing)
         for (const [dx, dy] of [[1, 0], [-1, 0], [0, 1], [0, -1]]) {
           const nx = x + dx, ny = y + dy, k = ny * w + nx;
           if (nx < 0 || ny < 0 || nx >= w || ny >= h) { open = true; continue; }
