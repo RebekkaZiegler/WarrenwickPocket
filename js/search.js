@@ -8,7 +8,7 @@
     if (done && done(start)) return { prev, found: start };
     const around = (i, visit) => { const x = i % w; if (x > 0) visit(i - 1); if (x < w - 1) visit(i + 1); if (i >= w) visit(i - w); if (i < w * (h - 1)) visit(i + w); };
     let found = -1, seen = 1;
-    if (aim == null) {
+    if (aim == null && !cost) {
       const queue = [start];
       for (let n = 0; n < queue.length && found < 0 && seen < limit; n++) {
         const i = queue[n];
@@ -16,7 +16,7 @@
       }
       return { prev, found };
     }
-    const ax = aim % w, ay = (aim / w) | 0, least = cost ? minCost || 1 : 1, away = (k) => least * (Math.abs(k % w - ax) + Math.abs(((k / w) | 0) - ay));
+    const ax = aim % w, ay = (aim / w) | 0, least = cost ? minCost || 1 : 1, away = (k) => aim == null ? 0 : least * (Math.abs(k % w - ax) + Math.abs(((k / w) | 0) - ay)); // (no aim but a cost: the cheapest tile first, no guess)
     const steps = new Map([[start, 0]]), heap = [[away(start), 0, start]];
     const less = (a, b) => a[0] < b[0] || (a[0] === b[0] && a[1] > b[1]);
     const push = (e) => { let n = heap.push(e) - 1; while (n > 0) { const p = (n - 1) >> 1; if (!less(e, heap[p])) break; heap[n] = heap[p]; n = p; } heap[n] = e; };
@@ -24,13 +24,14 @@
     while (heap.length && found < 0 && seen < limit) {
       const [, g, i] = pop();
       if (g > steps.get(i)) continue;
+      if (cost && done && done(i)) { found = i; break; } // (with costs a tile is only the best one when it is TAKEN, not when it is first seen)
       around(i, (k) => {
         if (found >= 0) return;
         const next = g + (cost ? cost(k) : 1);
         if (steps.has(k) && steps.get(k) <= next) return;
         if (!pass(k)) return;
         prev.set(k, i); steps.set(k, next); seen++;
-        if (done && done(k)) found = k; else push([next + away(k), next, k]);
+        if (!cost && done && done(k)) found = k; else push([next + away(k), next, k]);
       });
     }
     return { prev, found };

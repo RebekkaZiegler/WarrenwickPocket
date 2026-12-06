@@ -1038,7 +1038,7 @@
     if ((saveIn -= dt) <= 0) { saveIn = 5; save(); }
     if (st.unaffordable && (fetchIn -= dt) <= 0) { fetchIn = 1; if (Goods.fetch(st, rooms)) refresh(); }
     const was = Builder.pending(st).length, stuck = st.stuck || 0, waiting = st.unaffordable || 0;
-    if (!st.builder.resting) Builder.step(st, dt); // (at night he sleeps)
+    if (!st.builder.resting) Builder.step(st, dt, inRoomTest); // (at night he sleeps)
     for (const e of st.events) if (e.cell && e.cell.t === 'item') pops[e.i] = clock;
     const changed = st.events.length > 0;
     st.events.length = 0;

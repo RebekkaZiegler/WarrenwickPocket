@@ -84,6 +84,19 @@ function world() { // flat meadow, temperate, no trees (a state with a land of i
   day(168); const half = Gr.leafLevel(st, 0); assert.ok(half > 0 && half < 1, 'fading in early winter'); day(185); assert.strictEqual(Gr.leafLevel(st, 0), 0, 'gone in winter'); Gr.hourly(st); assert.strictEqual(Object.keys(st.cleared).length, 0, 'the swept spots are forgotten');
   assert.strictEqual(Gr.leafLevel({ time: (150 - Wx.START_DAY) * 24 }, Wd.DESERT), 0, 'no leaves in the desert');
 }
+// ---- the builder is a resident like the others: faster on a path, slower in snow, clears it, and chooses the cheapest way
+{
+  const go = (setup) => { const st = world(); st.builder.x = 2; st.builder.y = 6; setup && setup(st); B.draw(st, 0, 36, 6, { t: 'wall' }); B.build(st); for (let n = 0; n < 40; n++) B.step(st, 0.05); return st; };
+  const plain = go(), dirt = go((st) => { for (let x = 2; x <= 36; x++) Gr.setPath(st, at(x, 6), 0); }), paved = go((st) => { for (let x = 2; x <= 36; x++) Gr.setPath(st, at(x, 6), 3); });
+  assert.ok(dirt.builder.x > plain.builder.x * 1.2, 'on a dirt path: ' + dirt.builder.x + ' vs ' + plain.builder.x); assert.ok(paved.builder.x > dirt.builder.x, 'paved is faster still');
+  const snowy = go((st) => { Wx.init(st).cover[0] = 1; st.time = (165 - Wx.START_DAY) * 24; });
+  assert.ok(snowy.builder.x < plain.builder.x * 0.85, 'in snow: ' + snowy.builder.x + ' vs ' + plain.builder.x); assert.ok(Object.keys(snowy.cleared || {}).length >= 3, 'he leaves a bare track');
+  const st2 = world(); Wx.init(st2).cover[0] = 1; st2.time = (165 - Wx.START_DAY) * 24; st2.builder.x = 2; st2.builder.y = 6; B.draw(st2, 0, 36, 6, { t: 'wall' }); B.build(st2); for (let n = 0; n < 40; n++) B.step(st2, 0.05, () => true);
+  assert.ok(st2.builder.x > snowy.builder.x, 'indoors the snow does not slow him');
+  const route = world(); route.builder.x = 2; route.builder.y = 6; for (let x = 2; x <= 36; x++) Gr.setPath(route, at(x, 4), 3); for (const y of [5, 4]) { Gr.setPath(route, at(2, y), 3); Gr.setPath(route, at(36, y), 3); } B.draw(route, 0, 36, 7, { t: 'wall' }); B.build(route);
+  for (let n = 0; n < 800; n++) { B.step(route, 0.05); if (route.builder.y <= 4) break; }
+  assert.ok(route.builder.y <= 4, 'he takes the paved way a little off the straight one');
+}
 // ---- saved with the game
 { const st = world(); Gr.setPath(st, at(3, 3), 2); st.cleared = { 5: { k: 'snow', at: 3 } }; const back = JSON.parse(JSON.stringify(B.pack(st))); assert.strictEqual(back.paths[at(3, 3)], 2); assert.strictEqual(back.cleared[5].k, 'snow'); }
 console.log('RESULT: PASS (paths, preferring paths, snow and leaves, sweeping)');

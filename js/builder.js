@@ -5,6 +5,8 @@
 (function (root) {
   const Wd = typeof module !== 'undefined' ? require('./world.js') : root.World;
   const S = typeof module !== 'undefined' ? require('./search.js') : root.Search;
+  const Gr = typeof module !== 'undefined' ? require('./ground.js') : root.Ground;
+  let indoorNow = null; // (set by step(): which tiles are inside rooms, for snow and leaves)
   const NEARBY = 12000, FAR = 160000, AROUND = 14, SHUT = 2500; // how many tiles a search may look at; how far around a new block is checked; a shut-in place is smaller than this
   // THE MAP IS BIG AND MOSTLY EMPTY: plan, cells and ordered are sparse lists, only tiles with something on them take room
   const used = (list) => Object.keys(list).map(Number).filter((i) => list[i]);
@@ -304,12 +306,13 @@
         return false;
       };
       const walk = (k) => !Wd.blocked(st, k, null, f);
-      let result = S.search(w, st.h, here, walk, judge, NEARBY);
+      const cost = Gr.stepCost(st, indoorNow); // (he walks like everybody: paths are cheap, snow and leaves dear)
+      let result = S.search(w, st.h, here, walk, judge, NEARBY, undefined, cost, Gr.minCost(st));
       if (!chosen && !second && !last && list.length) { // far off: aimed at the closest job that is not shut in
         // (seen from the job: a place with only a few tiles round it and him not among them cannot be walked to from anywhere)
         const shutIn = (tiles) => tiles.every(([k]) => { if (!walk(k)) return true; const r = S.search(w, st.h, k, walk, (t) => t === here, SHUT); return r.found < 0 && r.prev.size < SHUT; });
         const open_ = spots.slice(0, 8).find((o) => !shutIn(o.tiles));
-        if (open_) result = S.search(w, st.h, here, walk, judge, FAR, open_.job.y * w + open_.job.x);
+        if (open_) result = S.search(w, st.h, here, walk, judge, FAR, open_.job.y * w + open_.job.x, cost, Gr.minCost(st));
       }
       const pick = chosen || second || last;
       if (pick) return { job: pick.o.job, f, spot: pick.spot, path: S.pathTo(result.prev, pick.spot) || [] };
@@ -343,8 +346,8 @@
   }
 
   // the builder works dt seconds; returns the job he is on (or null). st.stuck = how many jobs are left that he cannot get to
-  function step(st, dt) {
-    const b = st.builder, w = st.w;
+  function step(st, dt, indoor) {
+    indoorNow = indoor || null; const b = st.builder, w = st.w;
     const all = open(st), jobs = st.strict ? all.filter((j) => affordable(st, j)) : all;
     st.unaffordable = all.length - jobs.length; // (jobs that wait for material)
     if (!jobs.length) { b.timer = 0; b.aim = null; b.path = []; st.work = null; st.stuck = 0; return null; }
@@ -369,8 +372,8 @@
     if (b.path.length) {
       let left = SPEED * dt;
       while (left > 0 && b.path.length) {
-        const k = b.path[0], tx = k % w, ty = Math.floor(k / w), d = Math.abs(tx - b.x) + Math.abs(ty - b.y);
-        if (d <= left) { b.x = tx; b.y = ty; left -= d; b.path.shift(); } else { if (b.x !== tx) b.x += Math.sign(tx - b.x) * Math.min(left, Math.abs(tx - b.x)); else b.y += Math.sign(ty - b.y) * Math.min(left, Math.abs(ty - b.y)); left = 0; }
+        const k = b.path[0], tx = k % w, ty = Math.floor(k / w), d = Math.abs(tx - b.x) + Math.abs(ty - b.y), fast = Gr.speed(st, k, indoorNow), need = d / fast; // (a path is faster, snow and leaves slower: the same for him as for every resident)
+        if (need <= left) { Gr.clear(st, k, indoorNow); b.x = tx; b.y = ty; left -= need; b.path.shift(); } else { const run = left * fast; if (b.x !== tx) b.x += Math.sign(tx - b.x) * Math.min(run, Math.abs(tx - b.x)); else b.y += Math.sign(ty - b.y) * Math.min(run, Math.abs(ty - b.y)); left = 0; }
       }
       b.timer = 0; st.work = null;
       return job;

@@ -114,7 +114,7 @@
     const w = st.w, sx = start % w, sy = Math.floor(start / w);
     const pass = (k) => !(within && Math.max(Math.abs(k % w - sx), Math.abs(Math.floor(k / w) - sy)) > within) && passable(st, rooms, m, citizen, k, goal);
     const indoor = (k) => m.roomAt.has(k); // (residents prefer paths: with a goal the way is the CHEAPEST one, a step costs 1 / walking speed)
-    return S.search(w, st.h, start, pass, goal == null ? null : (k) => k === goal, WAY_LIMIT, goal == null ? undefined : goal, goal == null ? undefined : Gr.stepCost(st, indoor), Gr.MIN_COST).prev;
+    return S.search(w, st.h, start, pass, goal == null ? null : (k) => k === goal, WAY_LIMIT, goal == null ? undefined : goal, goal == null ? undefined : Gr.stepCost(st, indoor), Gr.minCost(st)).prev;
   }
   // where somebody belongs: their bed, else the Town Hall (null: nowhere yet)
   function anchor(st, rooms, c) {

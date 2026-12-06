@@ -27,7 +27,7 @@
   }
   function setPath(st, i, level) {
     if (!canPath(st, i) || level < 0 || level >= PATHS.length || pathAt(st, i) === level) return false;
-    (st.paths = st.paths || {})[i] = level; return true;
+    (st.paths = st.paths || {})[i] = level; st.pathMax = Math.max(st.pathMax == null ? -1 : st.pathMax, level); return true;
   }
   function removePath(st, i) { if (pathAt(st, i) == null) return false; delete st.paths[i]; return true; }
 
@@ -75,13 +75,17 @@
     }
   }
   // ------------------------------------------------------------------ walking: how fast one goes over a tile (1 = normal) and what a step costs the way-finding
-  function speed(st, i, indoor) {
+  // is there any snow or leaf layer at all just now (anywhere)? Most of the year there is none: then the way-finding need not look at every tile for one
+  const anyCover = (st) => !!(st.wx && ((st.wx.cover && st.wx.cover.some((c) => c > 0)) || leafLevel(st, Wd.TEMPERATE) || leafLevel(st, Wd.TUNDRA)));
+  function speed(st, i, indoor, cover) { // cover: false = known to be none anywhere (skips the look)
     const p = pathAt(st, i);
     let s = p != null ? PATHS[p].speed : GROUND_SPEED[Wd.groundAt(st, i)] || 1;
-    const c = coverAt(st, i, indoor); if (c === 'snow') s *= SNOW_SLOWDOWN; else if (c === 'leaves') s *= LEAF_SLOWDOWN;
+    const c = cover === false ? null : coverAt(st, i, indoor); if (c === 'snow') s *= SNOW_SLOWDOWN; else if (c === 'leaves') s *= LEAF_SLOWDOWN;
     return s;
   }
-  const stepCost = (st, indoor) => (i) => 1 / speed(st, i, indoor);
-  const api = { PATHS, SNOW_SLOWDOWN, LEAF_SLOWDOWN, SNOW_AGAIN_HOURS, MAX_SPEED, MIN_COST, pathAt, canPath, setPath, removePath, leafLevel, coverAt, clear, hourly, speed, stepCost };
+  // the cheapest a step can be right now (for the search's guess; the tighter, the fewer tiles it has to look at): 1 on a land without paths
+  const minCost = (st) => st.pathMax != null && st.pathMax >= 0 ? 1 / PATHS[st.pathMax].speed : 1;
+  const stepCost = (st, indoor) => { const cover = anyCover(st); return (i) => 1 / speed(st, i, indoor, cover); };
+  const api = { PATHS, SNOW_SLOWDOWN, LEAF_SLOWDOWN, SNOW_AGAIN_HOURS, MAX_SPEED, MIN_COST, pathAt, canPath, setPath, removePath, leafLevel, anyCover, minCost, coverAt, clear, hourly, speed, stepCost };
   if (typeof module !== 'undefined') module.exports = api; else root.Ground = api;
 })(typeof window !== 'undefined' ? window : globalThis);
