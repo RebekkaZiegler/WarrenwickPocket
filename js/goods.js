@@ -16,6 +16,9 @@
   const SOURCE = { log: 'Fell trees: select a tree and press Fell.', wood: 'Craft planks from logs at a Sawmill.', stone: 'Mine mountains: select a mountain tile.', sand: 'Dig sand: select a sand tile.', glass: 'Craft glass from sand at a Glassblower.', ore: 'Mine a mountain peak.', iron: 'Smelt iron ore at a Smeltery.', flax: 'Cut grass: select a grass tile.', cloth: 'Weave flax into cloth at a Weaver.', clay: 'Dig soil: select a soil tile.', wax: 'Not to be had yet (it comes with the beekeeper).', cured: 'The cook salts meals above 12 fresh ones (1 meal + 1 salt).', smoked: 'The cook smokes meals above 12 fresh ones over a fire (1 meal + 1 coal) when there is no salt: keeps like cured food.', flour: 'The cook grinds the grain above 24 into flour (1 : 1): it keeps 540 days and is cooked like grain when the grain is gone.', coal: 'A miner brings it (any pickaxe): fuel for glass and iron.', salt: 'A miner brings it (any pickaxe). Salt is for CURING food so that it keeps.', goldore: 'Mine it with an iron pickaxe or better (a miner brings it).', gold: 'Smelt gold ore at a Smeltery.', diamond: 'Mine it with a gold pickaxe or better (a miner brings it).', axe_gold: 'Craft it at a Blacksmith (3 gold, 2 planks).', axe_diamond: 'Craft it at a Blacksmith (3 diamonds, 2 planks).', pickaxe_gold: 'Craft it at a Blacksmith (3 gold, 2 planks).', pickaxe_diamond: 'Craft it at a Blacksmith (3 diamonds, 2 planks).', grain: 'Nothing in the bag yet makes grain: the farm grows it into its chest.', meals: 'Nothing in the bag yet makes meals: the kitchen cooks them from grain.', axe: 'Craft it at a Blacksmith (5 planks).', axe_stone: 'Craft it at a Blacksmith (3 stone, 2 planks).', axe_iron: 'Craft it at a Blacksmith (3 iron, 2 planks).', pickaxe: 'Craft it at a Blacksmith (5 planks).', pickaxe_stone: 'Craft it at a Blacksmith (3 stone, 2 planks).', pickaxe_iron: 'Craft it at a Blacksmith (3 iron, 2 planks).' };
   const Cr = typeof module !== 'undefined' ? require('./crops.js') : root.Crops;
   Cr.NAMES.forEach((n, i) => { const g = Cr.goodOf(i); if (g === 'grain' || g === 'flax') return; NAMES[g] = n; SOURCE[g] = 'Grown on a Farm (choose the crop on the farm card; only what grows naturally in the biome).'; });
+  NAMES.vinegar = 'Vinegar'; SOURCE.vinegar = 'The cook makes it from fruit above 12 fresh ones (1 fruit = 10 vinegar, up to 30): it keeps for ever.';
+  for (const g of Cr.VEGETABLES.concat(Cr.FRUIT_CROPS)) { const n = NAMES[g] || g; NAMES['pickled_' + g] = 'Pickled ' + n.toLowerCase(); NAMES['dried_' + g] = 'Dried ' + n.toLowerCase();
+    SOURCE['pickled_' + g] = 'The cook pickles ' + n.toLowerCase() + ' above 12 fresh ones (1 + 1 glass as the bottle + 1 vinegar): keeps 540 days, eaten as it is.'; SOURCE['dried_' + g] = 'The cook dries ' + n.toLowerCase() + ' in the air above 12 fresh ones (nothing needed): keeps 540 days, eaten as it is.'; }
   const name = (g) => NAMES[g] || g;
   const list = (o) => Object.entries(o).map(([g, n]) => n + ' ' + (g === 'log' && n === 1 ? 'log' : name(g).toLowerCase())).join(', ');
 
@@ -280,6 +283,7 @@
   // (rot per good and chest), whole items go when it reaches 1. Salt keeps for ever. Spoiled food is thrown away (st.spoiled counts it).
   const SHELF_DAYS = { grain: 60, meals: 15, cured: 540, smoked: 540, flour: 540 }, DAMP_FACTOR = 2, DAMP_RADIUS = 3, SPOIL_HOUR = 6;
   for (let i = 0; i < Cr.NAMES.length; i++) if (Cr.isCrop(Cr.goodOf(i))) SHELF_DAYS[Cr.goodOf(i)] = 60; // (every raw crop keeps 60 days like grain)
+  for (const g of Cr.VEGETABLES.concat(Cr.FRUIT_CROPS)) { SHELF_DAYS['pickled_' + g] = 540; SHELF_DAYS['dried_' + g] = 540; } // (vinegar keeps for ever: no entry)
   const SHELF = {}, ROT = {}; for (const g of Object.keys(SHELF_DAYS)) { SHELF[g] = SHELF_DAYS[g] * 24; ROT[g] = 1 / SHELF_DAYS[g]; } // ROT: the part that goes bad per DAY
   function damp(st, i) {
     const x0 = i % st.w, y0 = Math.floor(i / st.w);
@@ -340,11 +344,50 @@
     st.flourMade = (st.flourMade || 0) + n;
     return n;
   }
-  // ONE hour of preserving "by the way": at most CURE_BATCH items per hour (6 at full speed): salt first, then smoking, then flour
+  // VINEGAR, PICKLES, DRYING (spoilage.gd cook_step): only what is above RESERVE_FRESH 12 fresh items of a kind (counted over all workplace stores, a chest holds only 20).
+  // 1 fruit = 10 vinegar until there are 30; a pickle = 1 vegetable or fruit + 1 bottle + 1 vinegar (Pocket's bottle is 1 glass); drying needs nothing. Vegetables first, then fruit.
+  const VINEGAR_PER_FRUIT = 10, VINEGAR_KEEP = 30;
+  function pantry(st, rooms) {
+    const chests = K.chests(st, rooms).filter((k) => C.chestKind(st, rooms, k).kind === 'public');
+    const total = (g) => chests.reduce((n, k) => n + (K.contents(st, k)[g] || 0), 0);
+    const take = (g, n) => { let got = 0; for (const k of chests.filter((q) => (K.contents(st, q)[g] || 0) > 0).sort((a, b) => (K.contents(st, b)[g] || 0) - (K.contents(st, a)[g] || 0))) { if (got >= n) break; got += K.remove(st, k, g, n - got); } return got; };
+    const give = (g, n) => { let put = 0; for (const k of chests.slice().sort((a, b) => K.total(st, a) - K.total(st, b))) { if (put >= n) break; put += K.put(st, k, g, n - put); } return put; };
+    return { total, take, give, chests };
+  }
+  const surplusOf = (p, goods) => goods.find((g) => p.total(g) > RESERVE_FRESH);
+  function vinegar(st, rooms, budget) {
+    const p = pantry(st, rooms); let made = 0;
+    while (made < budget && p.total('vinegar') < VINEGAR_KEEP) {
+      const f = surplusOf(p, Cr.FRUIT_CROPS); if (f == null) break;
+      if (p.chests.reduce((n, k) => n + K.CAP - K.total(st, k), 0) < VINEGAR_PER_FRUIT - 1) break; // (no room for the bottles)
+      p.take(f, 1); p.give('vinegar', VINEGAR_PER_FRUIT); made++; st.vinegarMade = (st.vinegarMade || 0) + VINEGAR_PER_FRUIT;
+    }
+    return made;
+  }
+  function pickle(st, rooms, budget) {
+    const p = pantry(st, rooms); let made = 0;
+    while (made < budget && p.total('glass') > 0 && p.total('vinegar') > 0) {
+      const g = surplusOf(p, Cr.VEGETABLES) || surplusOf(p, Cr.FRUIT_CROPS); if (g == null) break;
+      p.take(g, 1); p.take('glass', 1); p.take('vinegar', 1); p.give('pickled_' + g, 1); made++; st.pickledMade = (st.pickledMade || 0) + 1;
+    }
+    return made;
+  }
+  function dry(st, rooms, budget) {
+    const p = pantry(st, rooms); let made = 0;
+    while (made < budget) {
+      const g = surplusOf(p, Cr.VEGETABLES) || surplusOf(p, Cr.FRUIT_CROPS); if (g == null) break;
+      p.take(g, 1); p.give('dried_' + g, 1); made++; st.driedMade = (st.driedMade || 0) + 1;
+    }
+    return made;
+  }
+  // ONE hour of preserving "by the way": at most CURE_BATCH items per hour (6 at full speed), in the original's order: vinegar, salt, pickles, smoking, drying, then flour
   function preserve(st, rooms, tile) {
     let left = CURE_BATCH;
-    left -= cure(st, rooms, tile, left);
+    left -= vinegar(st, rooms, left);
+    if (left > 0) left -= cure(st, rooms, tile, left);
+    if (left > 0) left -= pickle(st, rooms, left);
     if (left > 0) left -= smoke(st, rooms, tile, left);
+    if (left > 0) left -= dry(st, rooms, left);
     if (left > 0) left -= flour(st, rooms, tile, left);
     return CURE_BATCH - left;
   }
@@ -359,6 +402,6 @@
     }
   }
 
-  const api = { SHELF, SHELF_DAYS, RICH, billsOf, addBill, clearBills, removeBill, pauseBill, billText, MAX_BILLS, spoil, damp, cure, smoke, flour, preserve, WHEAT_RESERVE, ROT, RESERVE_FRESH, SPOIL_HOUR, MINERALS, FUEL, TOOLS, bestTool, wear, worn, fetch, putAll, takeAll, isStore, work, workshop, lumberjack, mine, hourly, RATE, LUMBER_RANGE, SAPLING_HOURS, stockNeeds, giveChest, WANT_MEALS, WANT_GRAIN, NAMES, SOURCE, name, list, me, have, add, take, harvestInfo, harvest, STATIONS, canCraft, craft, needs, give };
+  const api = { SHELF, SHELF_DAYS, RICH, billsOf, addBill, clearBills, removeBill, pauseBill, billText, MAX_BILLS, spoil, damp, cure, smoke, flour, vinegar, pickle, dry, preserve, WHEAT_RESERVE, ROT, RESERVE_FRESH, SPOIL_HOUR, MINERALS, FUEL, TOOLS, bestTool, wear, worn, fetch, putAll, takeAll, isStore, work, workshop, lumberjack, mine, hourly, RATE, LUMBER_RANGE, SAPLING_HOURS, stockNeeds, giveChest, WANT_MEALS, WANT_GRAIN, NAMES, SOURCE, name, list, me, have, add, take, harvestInfo, harvest, STATIONS, canCraft, craft, needs, give };
   if (typeof module !== 'undefined') module.exports = api; else root.Goods = api;
 })(typeof window !== 'undefined' ? window : globalThis);

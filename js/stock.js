@@ -40,8 +40,10 @@
     return chest == null ? { n: 0, chest: null } : { n: remove(st, chest, good, n), chest };
   }
   // meals: fresh ones and CURED ones (salted: they keep) both feed; the fresh ones go first
-  const meals = (st, i) => { const s = contents(st, i); return (s.meals || 0) + (s.cured || 0) + (s.smoked || 0); };
-  function takeMeal(st, chest) { for (const g of ['meals', 'cured', 'smoked']) if (remove(st, chest, g, 1)) return g; return null; }
+  // (preserved food is eaten as it is: cured, smoked, and the pickled and dried crops)
+  const keeps = (g) => g === 'cured' || g === 'smoked' || g.startsWith('pickled_') || g.startsWith('dried_');
+  const meals = (st, i) => { const s = contents(st, i); let n = s.meals || 0; for (const g of Object.keys(s)) if (keeps(g)) n += s[g]; return n; };
+  function takeMeal(st, chest) { if (remove(st, chest, 'meals', 1)) return 'meals'; for (const g of Object.keys(contents(st, chest))) if (keeps(g) && remove(st, chest, g, 1)) return g; return null; }
   const text = (st, tiles) => { const sum = {}; for (const k of tiles) for (const [g, n] of Object.entries(contents(st, k))) sum[g] = (sum[g] || 0) + n; return Object.entries(sum).map(([g, n]) => g + ' ' + n).join(', '); };
 
   const api = { meals, takeMeal, CAP, RANGE, chests, contents, total, nearest, put, remove, deposit, take, text, dist };

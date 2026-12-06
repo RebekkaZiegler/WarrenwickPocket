@@ -424,11 +424,15 @@
   // the harvested crops of the farm (every crop of the original except wheat): a tuft of leaves in the plant's own colour with its fruit, the colours of crops.gd
   (function () {
     const Cr = root.Crops || (typeof require !== 'undefined' ? require('./crops.js') : null); if (!Cr) return;
+    const plant = (r, leaf, fruit) => { r(7, 8, 2, 6, leaf); r(3, 6, 4, 3, leaf); r(9, 5, 4, 3, leaf); r(5, 3, 3, 3, leaf); r(2, 13, 12, 1, '#8a6a2a');
+      r(4, 9, 3, 3, fruit); r(9, 9, 3, 3, fruit); r(6, 5, 3, 3, fruit); r(5, 10, 1, 1, '#ffffff55'); r(10, 10, 1, 1, '#ffffff55'); };
     Cr.NAMES.forEach((n, i) => { const g = Cr.goodOf(i); if (g === 'grain' || g === 'flax') return; const leaf = '#' + Cr.LEAF[i], fruit = '#' + Cr.FRUIT[i];
-      MORE['g_' + g] = () => outline(mk(16, 16, (r) => {
-        r(7, 8, 2, 6, leaf); r(3, 6, 4, 3, leaf); r(9, 5, 4, 3, leaf); r(5, 3, 3, 3, leaf); r(2, 13, 12, 1, '#8a6a2a');
-        r(4, 9, 3, 3, fruit); r(9, 9, 3, 3, fruit); r(6, 5, 3, 3, fruit); r(5, 10, 1, 1, '#ffffff55'); r(10, 10, 1, 1, '#ffffff55');
-      }), OL); });
+      MORE['g_' + g] = () => outline(mk(16, 16, (r) => plant(r, leaf, fruit)), OL);
+      if (Cr.VEGETABLES.includes(g) || Cr.FRUIT_CROPS.includes(g)) {
+        MORE['g_pickled_' + g] = () => outline(mk(16, 16, (r) => { plant(r, leaf, fruit); r(11, 9, 4, 6, '#c8d8e0'); r(12, 10, 2, 4, '#c0282a'); r(12, 8, 2, 1, '#8a5a2a'); }), OL); // (what it was + a small red bottle)
+        MORE['g_dried_' + g] = () => outline(mk(16, 16, (r) => { plant(r, '#8a7a4a', '#a8864a'); r(5, 9, 1, 2, '#6a5430'); r(10, 9, 1, 2, '#6a5430'); }), OL); // (shrivelled, dull, yellow-brown)
+      } });
+    MORE.g_vinegar = () => outline(mk(16, 16, (r) => { r(6, 2, 4, 3, '#8a5a2a'); r(7, 5, 2, 2, '#c8d8e0'); r(4, 7, 8, 7, '#c8d8e0'); r(5, 9, 6, 4, '#d8b84a'); r(5, 8, 6, 1, '#e8d878'); }), OL);
   })();
   const ANIMATED = { candle: 6, fireplace: 6, clock: 1.2 }; // frames per second of the two-frame pictures
 

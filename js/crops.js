@@ -28,6 +28,10 @@
   const indexOf = (good) => GOODS.indexOf(good);
   const isCrop = (good) => indexOf(good) >= 0 && good !== 'flax';  // (flax is the old flax of the weaver: it does not rot)
   const EDIBLE = ['grain'].concat(NAMES.filter((n) => VALUE[n]).map((n) => n.toLowerCase().replace(/ /g, '_')));   // what the cook turns into meals (wheat is ground and baked)
+  // what the cook may preserve (spoilage.gd VEGETABLES / FRUIT_CROPS): pickled with vinegar and a bottle, or dried in the air
+  const keyOf = (n) => n.toLowerCase().replace(/ /g, '_');
+  const VEGETABLES = ['Carrot', 'Potato', 'Beetroot', 'Onion', 'Garlic', 'Cabbage', 'Tomato', 'Eggplant', 'Bell pepper', 'Salad', 'Chickpea'].map(keyOf);
+  const FRUIT_CROPS = ['Apple', 'Grapes', 'Berries', 'Mango'].map(keyOf);
   const forBiome = (b) => (BY_BIOME[b] || []).filter((i) => PLANTATION_CROPS.indexOf(i) < 0);
   const farmBiome = (st, tile) => Wd().biomeAt(st, tile);
   const cold = (st, biome) => (biome === 0 || biome === 3) && Wx().seasonOf(st) === Wx().WINTER;
@@ -45,6 +49,6 @@
     if (cold(st, b)) return { why: 'Winter: the crops freeze here, so nothing is planted until spring.', crop: i };
     return { good: goodOf(i), crop: i };
   }
-  const api = { NAMES, LEAF, FRUIT, BY_BIOME, PLANTATION_CROPS, WHEAT, VALUE, EDIBLE, GOODS, goodOf, indexOf, isCrop, forBiome, farmBiome, cold, cropOf, setCrop, growing };
+  const api = { NAMES, LEAF, FRUIT, BY_BIOME, PLANTATION_CROPS, WHEAT, VEGETABLES, FRUIT_CROPS, VALUE, EDIBLE, GOODS, goodOf, indexOf, isCrop, forBiome, farmBiome, cold, cropOf, setCrop, growing };
   if (typeof module !== 'undefined') module.exports = api; else root.Crops = api;
 })(typeof window !== 'undefined' ? window : globalThis);
