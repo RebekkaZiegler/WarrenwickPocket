@@ -326,7 +326,7 @@
     const col = init(st);
     for (const c of st.citizens) {
       if (c.job == null || c.child || c.state !== 'working') continue;
-      if (st.floors[0].cells[c.job] && st.floors[0].cells[c.job].kind === 'warehouse') continue; // (the courier is paid from the warehouse's funds)
+      if (st.floors[0].cells[c.job] && (st.floors[0].cells[c.job].kind === 'warehouse' || st.floors[0].cells[c.job].kind === 'shop')) continue; // (the courier is paid from the warehouse's funds, the shopkeeper from the shop's purse)
       if (col.money < C.WAGE) { say(c.name + ' got no wage today: the colony has no money.'); continue; }
       col.money -= C.WAGE; col.wages = (col.wages || 0) + C.WAGE; c.money = (c.money || 0) + C.WAGE;
     }
@@ -349,6 +349,7 @@
       else if (kind === 'fisherman') Fs.work(st, rooms, c.job);
       else if (kind === 'florist') Dy.florist(st, rooms, c.job);
       else if (kind === 'warehouse') Wh.work(st, rooms, c.job, c);
+      else if (kind === 'shop') Wh.shopWork(st, rooms, c.job, c);
       else if (kind === 'hospital') He.treat(st, rooms, c.job);
       else if (kind === 'alchemist') He.brew(st, rooms, c.job);
       else if (kind !== 'kitchen') G.work(st, rooms, kind, c);

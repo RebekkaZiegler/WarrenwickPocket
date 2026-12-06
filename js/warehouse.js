@@ -42,6 +42,7 @@
   const PURSE_START = 10;
   const purseOf = (st, tile) => { st.purses = st.purses || {}; return (st.purses[tile] = st.purses[tile] || { money: 0, funded: false, spent: 0, earned: 0 }); };
   const isShop = (st, tile) => { const b = st.floors[0].cells[tile]; return !!b && b.t === 'item' && !!G().STATIONS[b.kind] && !!st.floors[0].plan[tile]; };
+  const hasPurse = (st, tile) => isShop(st, tile) || (st.floors[0].cells[tile] && st.floors[0].cells[tile].kind === 'shop');
   // the workshop nearest to a chest that makes this good (null: no workshop makes it: the treasury is paid)
   function makerOf(st, g, near) {
     const fl = st.floors[0]; let best = null, bd = 1e9;
@@ -51,7 +52,7 @@
   // every hour: start funds for a new warehouse, the starting purse for a new workshop
   function hour(st) {
     st.colony = st.colony || {};
-    for (const key of Object.keys(st.floors[0].cells)) { const t = +key; if (!isShop(st, t)) continue; const p = purseOf(st, t); if (p.funded) continue; const give = Math.min(PURSE_START, Math.max(0, st.colony.money || 0)); if (give <= 0) continue; st.colony.money -= give; p.money += give; p.funded = true; }
+    for (const key of Object.keys(st.floors[0].cells)) { const t = +key; if (!hasPurse(st, t)) continue; const p = purseOf(st, t); if (p.funded) continue; const give = Math.min(isShop(st, t) ? PURSE_START : SHOP_START, Math.max(0, st.colony.money || 0)); if (give <= 0) continue; st.colony.money -= give; p.money += give; p.funded = true; }
     for (const t of warehouses(st)) { const w = stateOf(st, t); if (w.funded) continue; const give = Math.min(START_FUNDS, Math.max(0, st.colony.money || 0)); if (give <= 0) continue; st.colony.money -= give; w.funds += give; w.funded = true; w.start = give; }
   }
   const carries = (g) => { const d = G().SHELF_DAYS[g]; return !(d != null && d < MIN_SHELF_DAYS) && !(K().FOOD && K().FOOD.has(g)) && g !== 'meals'; };
@@ -65,11 +66,13 @@
   function work(st, rooms, tile, courier) {
     if (!isWarehouse(st, tile)) return 0; const w = stateOf(st, tile), Kk = K(), ok = (k) => C().chestKind(st, rooms, k).kind === 'public';
     const WAGE = C().WAGE; if (courier && w.funds >= WAGE) { w.funds -= WAGE; w.wages += WAGE; courier.money = (courier.money || 0) + WAGE; }
-    let n = 0; deliver(st, rooms, tile); // (inputs for the workshops first)
-    const brought = G().fetch(st, rooms, DELIVERIES); if (brought) { w.toBuilder = (w.toBuilder || 0) + brought; n += brought; } // (and the builder's materials: he fetches nothing himself)
+    const lv = G().levelOf(st, tile), load = LOADS * lv, bring = DELIVERIES * lv; // (LEVELS, Rebekka: "kuriere bringen mehr je level": the warehouse is leveled 1-5 and the courier buys, delivers, stocks the shops and brings the builder 6 x level items an hour each)
+    let n = 0; deliver(st, rooms, tile, bring); // (inputs for the workshops first)
+    n += stockShops(st, rooms, tile, bring); // (the shops' shelves)
+    const brought = G().fetch(st, rooms, bring); if (brought) { w.toBuilder = (w.toBuilder || 0) + brought; n += brought; } // (and the builder's materials: he fetches nothing himself)
     for (const [g, extra] of surplus(st, rooms)) {
-      let left = Math.min(extra, LOADS - n), p = price(g);
-      while (left > 0 && n < LOADS && w.funds >= p) {
+      let left = Math.min(extra, load - n), p = price(g);
+      while (left > 0 && n < load && w.funds >= p) {
         const from = Kk.nearest(st, rooms, tile, (k) => ok(k) && (Kk.contents(st, k)[g] || 0) > 0, 60); if (from == null) break;
         const shelf = shelves(st, rooms, tile).find((k) => Kk.total(st, k) < Kk.CAP); if (shelf == null) return n;
         Kk.remove(st, from, g, 1); Kk.put(st, shelf, g, 1); w.funds -= p; w.paid += p; const mk = makerOf(st, g, from); if (mk != null) { const pu = purseOf(st, mk); pu.money += p; pu.earned += p; } else st.colony.money = (st.colony.money || 0) + p; w.bought++; n++; left--; // (the workshop that makes it is paid; a good no workshop makes: the treasury)
@@ -80,7 +83,7 @@
   // DELIVERIES: what a workshop block cannot make for lack of an input that the shelves hold is brought to its store, up to DELIVERIES items an hour; the treasury pays the SELLING price into the funds
   // (the workplace buys at the markup too). Only for recipes whose product is below its stock limit (cap or KEEP), so nothing is flooded; the fuel kinds also get coal (up to 4).
   const DELIVERIES = 6, FUELED = { glassblower: 1, smeltery: 1, baker: 1 };
-  function deliver(st, rooms, tile) {
+  function deliver(st, rooms, tile, budget) {
     const Kk = K(), Cc = C(), Gg = G(), ok = (k) => Cc.chestKind(st, rooms, k).kind === 'public', fl = st.floors[0], w = stateOf(st, tile);
     const held = (g) => Kk.chests(st, rooms).reduce((n, k) => n + (ok(k) ? (Kk.contents(st, k)[g] || 0) : 0), 0); let done = 0;
     for (const key of Object.keys(fl.cells)) {
@@ -89,7 +92,7 @@
       const want = {}; for (const q of Gg.recipesAt(st, b.kind, bt)) { const out = Object.keys(q.to)[0]; if (held(out) >= (q.cap || KEEP)) continue; for (const [g, n] of Object.entries(q.from)) if (held(g) < n) want[g] = Math.max(want[g] || 0, 2 * n - held(g)); } // (two batches' worth)
       if (FUELED[b.kind] && held('coal') < 4) want.coal = 4 - held('coal');
       for (const [g, n] of Object.entries(want)) {
-        for (let i = 0; i < n && done < DELIVERIES; i++) {
+        for (let i = 0; i < n && done < (budget == null ? DELIVERIES : budget); i++) {
           const sp = sellPrice(g), pu = purseOf(st, bt), shelf = shelves(st, rooms, tile).find((k) => (Kk.contents(st, k)[g] || 0) > 0); if (shelf == null || pu.money < sp || Kk.total(st, store) >= Kk.CAP) break; // (the WORKSHOP pays from its own purse)
           Kk.remove(st, shelf, g, 1); Kk.put(st, store, g, 1); pu.money -= sp; pu.spent += sp; w.funds += sp; w.earned += sp; w.delivered = (w.delivered || 0) + 1; done++;
         }
@@ -99,6 +102,7 @@
   }
   // a resident buys one of a good from a warehouse (the nearest with it), for the selling price; returns true when he got it
   function sellTo(st, rooms, c, g, from) {
+    if (shops(st).length) return sellFromShop(st, rooms, c, g, from); // (with a shop in town the warehouse sells only to the shops, workshops and the treasury)
     const Kk = K(), sp = sellPrice(g); if ((c.money || 0) < sp) return false;
     let best = null, bd = 1e9;
     for (const t of warehouses(st)) { if (!onShelves(st, rooms, t, g)) continue; const d = Math.hypot((from % st.w) - (t % st.w), Math.floor(from / st.w) - Math.floor(t / st.w)); if (d < bd) { bd = d; best = t; } }
@@ -123,7 +127,47 @@
     const mk = makerOf(st, g, chest); st.colony.money -= p * can; if (mk != null) { const pu = purseOf(st, mk); pu.money += p * can; pu.earned += p * can; } else st.colony.money += p * can;
     return can;
   }
-  const has = (st, rooms, g) => warehouses(st).some((t) => onShelves(st, rooms, t, g) > 0);
+  // THE SHOP (Laden, Rebekka 2026-12-06 'läden'): a Shop block with a shopkeeper; the chests in its building are its shelves (kind 'shop'). The courier stocks it from the warehouse shelves (candles, soap, shoes, clothes:
+  // up to SHOP_STOCK of each, bought from the warehouse at its selling price out of the SHOP's purse, SHOP_START from the treasury); the shop sells to residents at RETAIL = the warehouse price + 25 % (at least +1) into its purse,
+  // which also pays the shopkeeper's wage. Open only while a shopkeeper is on the job. As soon as a shop exists, residents buy only there.
+  const SHOP_START = 20, SHOP_STOCK = 3, RETAIL = 0.25, SHOP_GOODS = ['candle', 'soap', 'shoes'];
+  const retail = (g) => Math.max(sellPrice(g) + 1, Math.round(sellPrice(g) * (1 + RETAIL)));
+  const isShopBlock = (st, tile) => { const c = st.floors[0].cells[tile]; return !!c && c.t === 'item' && c.kind === 'shop'; };
+  const shops = (st) => Object.keys(st.floors[0].cells).map(Number).filter((t) => isShopBlock(st, t));
+  function shopShelves(st, rooms, tile) { const b = C().chestKind(st, rooms, tile).building; if (b == null) return []; return K().chests(st, rooms).filter((k) => { const q = C().chestKind(st, rooms, k); return q.kind === 'shop' && q.building === b; }); }
+  const onShop = (st, rooms, tile, g) => shopShelves(st, rooms, tile).reduce((n, k) => n + (K().contents(st, k)[g] || 0), 0);
+  const open = (st, tile) => (st.citizens || []).some((c) => c.job === tile && !c.child && c.state === 'working');
+  const shopGoods = () => SHOP_GOODS.concat(require_dy().GARMENTS.map((q) => q.id));
+  function require_dy() { return typeof module !== 'undefined' ? require('./dyeing.js') : root.Dyeing; }
+  function sellFromShop(st, rooms, c, g, from) {
+    const Kk = K(), p = retail(g); if ((c.money || 0) < p) return false; let best = null, bd = 1e9;
+    for (const t of shops(st)) { if (!open(st, t) || !onShop(st, rooms, t, g)) continue; const d = Math.hypot((from % st.w) - (t % st.w), Math.floor(from / st.w) - Math.floor(t / st.w)); if (d < bd) { bd = d; best = t; } }
+    if (best == null) return false; const shelf = shopShelves(st, rooms, best).find((k) => (Kk.contents(st, k)[g] || 0) > 0); if (shelf == null || !Kk.remove(st, shelf, g, 1)) return false;
+    const pu = purseOf(st, best); c.money -= p; pu.money += p; pu.earned += p; pu.sold = (pu.sold || 0) + 1; return true;
+  }
+  // the courier's stocking round: every shop gets what its shelves lack (up to SHOP_STOCK of each good) from the warehouse shelves, paid from the shop's purse; returns how many
+  function stockShops(st, rooms, tile, budget) {
+    const Kk = K(), w = stateOf(st, tile); let done = 0;
+    for (const s of shops(st)) {
+      const pu = purseOf(st, s);
+      for (const g of shopGoods()) {
+        while (done < budget && onShop(st, rooms, s, g) < SHOP_STOCK && onShelves(st, rooms, tile, g) > 0) {
+          const sp = sellPrice(g), shelf = shelves(st, rooms, tile).find((k) => (Kk.contents(st, k)[g] || 0) > 0), into = shopShelves(st, rooms, s).find((k) => Kk.total(st, k) < Kk.CAP);
+          if (shelf == null || into == null || pu.money < sp) break; Kk.remove(st, shelf, g, 1); Kk.put(st, into, g, 1); pu.money -= sp; pu.spent += sp; w.funds += sp; w.earned += sp; w.toShops = (w.toShops || 0) + 1; done++;
+        }
+      }
+    }
+    return done;
+  }
+  // the shopkeeper's hour: his wage comes from the shop's purse
+  function shopWork(st, rooms, tile, c) { if (!isShopBlock(st, tile)) return 0; const pu = purseOf(st, tile); if (c && pu.money >= C().WAGE) { pu.money -= C().WAGE; pu.wages = (pu.wages || 0) + C().WAGE; c.money = (c.money || 0) + C().WAGE; return 1; } return 0; }
+  const priceFor = (st, rooms, g) => shops(st).length ? (shops(st).some((t) => open(st, t) && onShop(st, rooms, t, g) > 0) ? retail(g) : null) : (warehouses(st).some((t) => onShelves(st, rooms, t, g) > 0) ? sellPrice(g) : null);
+  const has = (st, rooms, g) => priceFor(st, rooms, g) != null;
+  function shopInfo(st, rooms, tile) {
+    const pu = purseOf(st, tile), goods = {}; for (const k of shopShelves(st, rooms, tile)) for (const [g, n] of Object.entries(K().contents(st, k))) goods[g] = (goods[g] || 0) + n;
+    return ['Purse: ' + Math.floor(pu.money) + ' coins (the shopkeeper\'s wage comes from it; ' + SHOP_START + ' from the treasury to start). Sold so far: ' + (pu.sold || 0) + ' for ' + Math.floor(pu.earned) + ' coins. The courier stocks it from the warehouse (up to ' + SHOP_STOCK + ' of each of candles, soap, shoes and clothes); it sells at the warehouse price + ' + Math.round(RETAIL * 100) + ' %. As soon as a shop exists, residents buy only here.',
+      open(st, tile) ? 'Open.' : 'Closed: no shopkeeper on the job.', 'On the shelves: ' + (Object.keys(goods).length ? Object.entries(goods).map(([g, n]) => n + ' ' + G().name(g).toLowerCase()).join(', ') : 'nothing (the shelves are the chests in this building)') + '.'];
+  }
   function info(st, rooms, tile) {
     const w = stateOf(st, tile), out = [], goods = {};
     for (const k of shelves(st, rooms, tile)) for (const [g, n] of Object.entries(K().contents(st, k))) goods[g] = (goods[g] || 0) + n;
@@ -134,6 +178,6 @@
     out.push('So far: ' + w.bought + ' items bought (' + w.paid + ' coins), ' + w.sold + ' sold, ' + (w.delivered || 0) + ' delivered to workshops (' + w.earned + ' coins earned), wages ' + w.wages + '. On the shelves: ' + (Object.keys(goods).length ? Object.entries(goods).map(([g, n]) => n + ' ' + G().name(g).toLowerCase()).join(', ') : 'nothing') + '. Shelves: chests in the warehouse building.');
     return out;
   }
-  const api = { START_FUNDS, KEEP, LOADS, MARKUP, PRICES, price, sellPrice, isWarehouse, warehouses, stateOf, funds, shelves, onShelves, staffed, hour, carries, surplus, work, sellTo, charge, pay, has, deliver, purseOf, makerOf, isShop, PURSE_START, DELIVERIES, info };
+  const api = { START_FUNDS, KEEP, LOADS, MARKUP, PRICES, price, sellPrice, isWarehouse, warehouses, stateOf, funds, shelves, onShelves, staffed, hour, carries, surplus, work, sellTo, charge, pay, has, priceFor, retail, shops, isShopBlock, shopShelves, onShop, open, shopWork, shopInfo, stockShops, SHOP_START, SHOP_STOCK, RETAIL, deliver, purseOf, makerOf, isShop, PURSE_START, DELIVERIES, info };
   if (typeof module !== 'undefined') module.exports = api; else root.Warehouse = api;
 })(typeof window !== 'undefined' ? window : globalThis);

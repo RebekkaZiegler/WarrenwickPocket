@@ -51,4 +51,20 @@ const inShop = (w, g) => K.contents(w.st, w.shop)[g] || 0, onShelf = (w, g) => W
   Wh.work(w.st, w.rooms, w.wh, w.courier); const inv = w.st.builder.inv || {}; assert.strictEqual(inv.wood, 5, 'shelf first (2), then the store (3)'); assert.deepStrictEqual(G.needs(w.st), { wood: 1 });
   assert.ok(w.st.colony.money < col, 'the treasury paid'); assert.ok(Wh.stateOf(w.st, w.wh).toBuilder >= 5); assert.ok(Wh.funds(w.st, w.wh) > funds - 2 - 1, 'the shelf goods paid into the funds');
   w.st.colony.money = 0; const before = (w.st.builder.inv || {}).wood; K.put(w.st, w.shop, 'wood', 3); Wh.work(w.st, w.rooms, w.wh, w.courier); assert.strictEqual((w.st.builder.inv || {}).wood, before, 'no money in the treasury: nothing is brought'); }
+// ---- more per level: the courier buys 6 x level items an hour
+{ const mk = () => { const w = world(); for (const [x, y] of [[3, 3], [3, 5], [2, 5]]) { w.st.floors[0].cells[at(x, y)] = { t: 'item', kind: 'chest' }; w.st.floors[0].plan[at(x, y)] = { t: 'item', kind: 'chest' }; } w.rooms = R.findRooms(w.st.floors[0]); Wh.stateOf(w.st, w.wh).funded = true; Wh.stateOf(w.st, w.wh).funds = 900; K.put(w.st, w.shop, 'wood', 20); K.put(w.st, at(3, 3), 'stone', 20); K.put(w.st, at(3, 5), 'iron', 20); K.put(w.st, at(2, 5), 'clay', 20); return w; };
+  assert.ok(G.LEVELED.warehouse); const a = mk(); assert.strictEqual(Wh.work(a.st, a.rooms, a.wh, a.courier), 6, 'level 1: 6'); const b = mk(); b.st.levels = { [b.wh]: 3 }; assert.strictEqual(Wh.work(b.st, b.rooms, b.wh, b.courier), 18, 'level 3: 18'); }
+// ---- THE SHOP: stocked by the courier from the warehouse (paid from the shop's purse), sells at warehouse price + 25 %, open only with a shopkeeper; with a shop in town residents buy only there
+{ const w = world(); const f = w.st.floors[0]; const put = (x, y, c) => { f.cells[at(x, y)] = Object.assign({}, c); f.plan[at(x, y)] = Object.assign({}, c); };
+  for (let x = 30; x <= 38; x++) for (let y = 1; y <= 7; y++) if (x === 30 || x === 38 || y === 1 || y === 7) put(x, y, { t: 'wall' }); put(34, 7, { t: 'door' }); put(32, 3, { t: 'item', kind: 'chest' }); put(35, 3, { t: 'item', kind: 'shop' }); w.rooms = R.findRooms(f);
+  const sh = at(35, 3), shelf = at(32, 3); assert.strictEqual(C.chestKind(w.st, w.rooms, shelf).kind, 'shop'); assert.deepStrictEqual(Wh.shopShelves(w.st, w.rooms, sh), [shelf]);
+  const keeper = P.person(w.st, { x: 34, y: 5 }); keeper.job = sh; keeper.state = 'working'; w.st.citizens.push(keeper);
+  Wh.hour(w.st); assert.strictEqual(Wh.purseOf(w.st, sh).money, Wh.SHOP_START, 'the shop gets its start money'); const wf = Wh.stateOf(w.st, w.wh); wf.funded = true; wf.funds = 30;
+  K.put(w.st, w.s1, 'candle', 5); assert.strictEqual(Wh.stockShops(w.st, w.rooms, w.wh, 6), 3, 'up to 3 of a good'); assert.strictEqual(K.contents(w.st, shelf).candle, 3); assert.strictEqual(Wh.purseOf(w.st, sh).money, Wh.SHOP_START - 3 * Wh.sellPrice('candle')); assert.strictEqual(wf.funds, 30 + 3 * Wh.sellPrice('candle'));
+  assert.strictEqual(Wh.retail('candle'), 5, 'warehouse 4 + 25 % = 5');
+  const r = P.person(w.st, { x: 5, y: 4 }); r.money = 10; w.st.citizens.push(r); const pu = Wh.purseOf(w.st, sh).money;
+  assert.ok(Wh.sellTo(w.st, w.rooms, r, 'candle', at(5, 4))); assert.strictEqual(r.money, 5); assert.strictEqual(Wh.purseOf(w.st, sh).money, pu + 5); assert.strictEqual(Wh.priceFor(w.st, w.rooms, 'candle'), 5);
+  K.put(w.st, w.s1, 'shoes', 1); assert.strictEqual(Wh.priceFor(w.st, w.rooms, 'shoes'), null, 'with a shop in town the warehouse does not sell to residents'); assert.ok(!Wh.sellTo(w.st, w.rooms, r, 'shoes', at(5, 4)));
+  keeper.state = 'asleep'; assert.ok(!Wh.open(w.st, sh)); assert.ok(!Wh.sellTo(w.st, w.rooms, r, 'candle', at(5, 4)), 'closed without a shopkeeper'); keeper.state = 'working';
+  const wage = Wh.purseOf(w.st, sh).money; Wh.shopWork(w.st, w.rooms, sh, keeper); assert.strictEqual(Wh.purseOf(w.st, sh).money, wage - 2); assert.ok(/Open/.test(Wh.shopInfo(w.st, w.rooms, sh).join(' '))); }
 console.log('RESULT: PASS (warehouse: start funds, the courier buys the surplus from the funds, markup sales, wages from the funds)');

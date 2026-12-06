@@ -20,7 +20,7 @@
   function takeGarment(st, rooms, fibre, c) {
     const seed = Math.abs(Math.floor(c.id || 0)) + Math.floor(st.time / 24), have = Dy().garments(fibre).filter((g) => K().chests(st, rooms).some((q) => store(st, rooms)(q) && (K().contents(st, q)[g.id] || 0) > 0));
     if (have.length) { const pick = have[seed % have.length]; return takeOne(st, rooms, pick.id) ? pick.id : null; }
-    const shop = Dy().garments(fibre).filter((g) => Wh().has(st, rooms, g.id) && (c.money || 0) >= Wh().sellPrice(g.id)); if (!shop.length) return null; // (none in a workplace store: one he can pay for from a warehouse)
+    const shop = Dy().garments(fibre).filter((g) => { const pf = Wh().priceFor(st, rooms, g.id); return pf != null && (c.money || 0) >= pf; }); if (!shop.length) return null; // (none in a workplace store: one he can pay for from a warehouse)
     const buy = shop[seed % shop.length]; return takeOne(st, rooms, buy.id, c) ? buy.id : null;
   }
   const biomeOf = (st, c) => Wd().biomeAt(st, Math.max(0, Math.min(st.h - 1, Math.floor(c.y))) * st.w + Math.max(0, Math.min(st.w - 1, Math.floor(c.x))));
