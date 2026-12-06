@@ -18,6 +18,7 @@
   const Cl = typeof module !== 'undefined' ? require('./clothing.js') : root.Clothing;
   const Bk = typeof module !== 'undefined' ? require('./beekeeping.js') : root.Beekeeping;
   const Dy = typeof module !== 'undefined' ? require('./dyeing.js') : root.Dyeing;
+  const Ld = typeof module !== 'undefined' ? require('./laundry.js') : root.Laundry;
   const Cd = typeof module !== 'undefined' ? require('./candles.js') : root.Candles;
   const He = typeof module !== 'undefined' ? require('./healing.js') : root.Healing;
   const Cr = typeof module !== 'undefined' ? require('./crops.js') : root.Crops;
@@ -384,7 +385,7 @@
     friendships(st, rooms);
     if (h === DONATE_HOUR) donations(st, rooms, say);
     produce(st, rooms);
-    G.hourly(st, h); Hr.hour(st); Bk.hour(st); Cl.hourly(st, rooms, h); He.hourly(st, rooms, h, say); Cd.hourly(st, rooms, h); // (the herds grow up, rest and ripen their products)
+    G.hourly(st, h); Hr.hour(st); Bk.hour(st); Cl.hourly(st, rooms, h); He.hourly(st, rooms, h, say); Cd.hourly(st, rooms, h); Ld.daily(st, rooms, h); // (the herds grow up, rest and ripen their products)
     Wx.hourly(st, h); // (the weather of every biome, one step)
     Gr.hourly(st);    // (swept spots get snow again when it snows)
     hunger(st);

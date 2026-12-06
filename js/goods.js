@@ -40,6 +40,7 @@
   Object.assign(NAMES, { honey: 'Honey', honeycomb: 'Honeycomb' }); Object.assign(SOURCE, { honey: 'A beekeeper gets a bottle from every ready hive (needs a glass bottle). A MEDICINE on its own (3 honey cure any disease at the hospital) and an ingredient of medicine and of smallpox cures. Never spoils.', honeycomb: 'A beekeeper set to honeycomb gets 3 from every ready hive. Not used yet (the beekeeper can make candles instead).' });
   for (const d of ['influenza', 'measles', 'smallpox', 'food_poisoning', 'sniffles', 'heat_syncope']) { const dn = d.replace(/_/g, ' '); NAMES['medicine_' + d] = 'Medicine for ' + dn; SOURCE['medicine_' + d] = 'The alchemist brews it from one cure set + 1 honey. The healer cures with it (twice as efficient as the raw items) and the patient is protected against ' + dn + ' for 45 days. Never spoils.'; }
   NAMES.candle = 'Candle'; SOURCE.candle = 'A beekeeper set to candles makes 1 from every ready hive. A candle is set once (Light menu), burns 36 hours of darkness, then a resident buys a new one from a store for 3 coins. Never spoils.';
+  NAMES.soap = 'Soap'; SOURCE.soap = 'The dyer boils 1 meat (fat) + 1 coal (ash) into 2 soap. The laundry uses 1 soap for 4 washes: cleaner and gentler on the clothes. Never spoils.';
   { const dn = Dy.names(); Object.assign(NAMES, dn.N); Object.assign(SOURCE, dn.S); }
   NAMES.golden_bread = 'Golden bread'; SOURCE.golden_bread = 'Bake it at a Baker block of level 5 (8 durum + 1 gold -> 4 golden bread; needs fuel).';
   NAMES.vinegar = 'Vinegar'; SOURCE.vinegar = 'The cook makes it from fruit above 12 fresh ones (1 fruit = 10 vinegar, up to 30): it keeps for ever.';
@@ -109,7 +110,7 @@
       { id: 'ramen', from: {dried_kelp:1,garlic:1,onion:1,raw_noodle:1,soy_sauce:2}, to: { ramen: 1 }, level: 4, cap: 6 },
       { id: 'sushi_roll', from: {cooked_rice:1,fish:1,garlic:1,dried_kelp:1,onion:1}, to: { sushi_roll: 1 }, level: 4, cap: 6 }] },
     weaver: { name: 'Weaver', recipes: [{ id: 'cloth', from: { flax: 3 }, to: { cloth: 1 } }, { id: 'wool_clothes', from: { wool: 3 }, to: { wool_clothes: 1 }, cap: 8 }, { id: 'linen_clothes', from: { flax: 3 }, to: { linen_clothes: 1 }, cap: 8 }, { id: 'shoes', from: { leather: 1 }, to: { shoes: 1 }, cap: 8 }].concat(Dy.weaverRecipes()) }, // (level 2: trimmed + dyed wool clothes, level 3: embroidered; dyeing.js)
-    dyer: { name: 'Dyer', recipes: Dy.dyerRecipes() }, // (weaving.gd: wool clothes 3 wool, shoes 1 leather)
+    dyer: { name: 'Dyer', recipes: Dy.dyerRecipes().concat([{ id: 'soap', from: { meat: 1, coal: 1 }, to: { soap: 2 }, cap: 12 }]) }, // (weaving.gd: wool clothes 3 wool, shoes 1 leather)
     // the baker (cooking.gd, level 1): 3 wheat -> bread dough -> 5 bread; 2 durum -> 2 flatbread. "keep": on its own the baker leaves this much of a good (the grain for the meals and the dough reserve of 24), an order ignores it
     // "cap": on its own the baker stops when the stores hold this many of the product (cooking.gd: no recipe hoards all the ingredients); he makes the kind of which there is least.
     // The dough is skipped: a recipe makes the baked food at once (3 wheat -> dough -> 5 bread; manchet dough 2 -> 2 breads; a batter or a raw pie -> one cake / pie).
@@ -254,7 +255,7 @@
   function billsOf(st, tile) { return ((st.bills = st.bills || {})[tile]) || []; }
   // BUILDING LEVELS (Warrenwick: hut level 1..5, recipes are never taught, they are blocked behind the level only): a leveled block starts at 1; the player upgrades it for materials from the bag
   // (placeholder costs: Warrenwick pays with the blueprint's materials). Only the Baker has levelled recipes so far; the others stay at their one level.
-  const MAX_LEVEL = 5, LEVELED = { weaver: true, kitchen: true, beekeeper: true, baker: true, planter: true, shepherd: true, cowboy: true, chickenherder: true, swineherder: true }; // (herders: 2 adults per level)
+  const MAX_LEVEL = 5, LEVELED = { laundry: true, weaver: true, kitchen: true, beekeeper: true, baker: true, planter: true, shepherd: true, cowboy: true, chickenherder: true, swineherder: true }; // (herders: 2 adults per level)
   const levelOf = (st, tile) => (st.levels && st.levels[tile]) || 1;
   const upgradeCost = (level) => ({ wood: 3 * level, stone: 2 * level });
   const usable = (st, tile, q) => (q.level || 1) <= levelOf(st, tile);
