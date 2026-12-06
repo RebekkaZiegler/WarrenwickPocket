@@ -42,6 +42,14 @@ function world() { // flat meadow, temperate, no trees (a state with a land of i
     for (let n = 0; n < 60; n++) C.update(st, [], 0.05, 12); return c.x; };
   const plain = walk(null), dirt = walk(0), paved = walk(3); assert.ok(dirt > plain * 1.2, 'dirt ' + dirt + ' vs ' + plain); assert.ok(paved > dirt, 'paved ' + paved + ' vs dirt ' + dirt);
 }
+// ---- everybody walks the same: guests, visitors, children (no job needed)
+{
+  const walk = (kind, level) => { const st = world(); st.citizens = []; st.guests = []; const c = P.person(st, { x: 2, y: 6 });
+    if (kind === 'guest') { c.guest = true; c.visitor = false; c.phase = 'stay'; st.guests = [c]; } else if (kind === 'visitor') { c.guest = true; c.visitor = true; c.phase = 'stay'; st.guests = [c]; } else { c.child = true; st.citizens = [c]; }
+    c.state = 'up'; c.goal = at(30, 6); c.path = []; if (level != null) for (let x = 2; x <= 30; x++) Gr.setPath(st, at(x, 6), level);
+    for (let n = 0; n < 60; n++) C.update(st, [], 0.05, 12); return c.x; };
+  for (const kind of ['guest', 'visitor', 'child']) { const plain = walk(kind, null), paved = walk(kind, 3); assert.ok(paved > plain * 1.4, kind + ' on a paved path: ' + paved + ' vs ' + plain); }
+}
 // ---- SNOW: builds up only after a day or two of snowfall (24 snowy hours), then spreads over 6 hours; gone when the cold season ends
 {
   const w = { state: [0, 0, 0, 0, Wx.PRECIP], hoursIn: [0, 0, 0, 0, 0], s: 11, cover: [0, 0, 0, 0, 0], snowHours: [0, 0, 0, 0, 0] };
