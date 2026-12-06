@@ -38,4 +38,8 @@ const inShop = (w, g) => K.contents(w.st, w.shop)[g] || 0, onShelf = (w, g) => W
   assert.strictEqual(Wh.deliver(w.st, w.rooms, w.wh), 6, 'up to 6 an hour'); assert.strictEqual(inShop(w, 'sand') + inShop(w, 'coal'), 6); assert.strictEqual(inShop(w, 'coal'), 4, 'coal up to 4'); assert.strictEqual(inShop(w, 'sand'), 2);
   assert.strictEqual(w.st.colony.money, col - (2 * Wh.sellPrice('sand') + 4 * Wh.sellPrice('coal'))); assert.strictEqual(Wh.funds(w.st, w.wh), 10 + (2 * Wh.sellPrice('sand') + 4 * Wh.sellPrice('coal')));
   K.put(w.st, w.shop, 'glass', 12); const before = inShop(w, 'sand'); Wh.deliver(w.st, w.rooms, w.wh); assert.strictEqual(inShop(w, 'sand'), before, 'glass is stocked up: no more sand'); w.st.colony.money = 0; Wh.deliver(w.st, w.rooms, w.wh); assert.strictEqual(inShop(w, 'sand'), before, 'the treasury cannot pay'); }
+// ---- the player pays: Take everything on a shelf costs the selling price from the treasury; too little money = fewer goods; a workplace store stays free
+{ const w = world(); Wh.stateOf(w.st, w.wh).funded = true; K.put(w.st, w.s1, 'wood', 5); K.put(w.st, w.shop, 'wood', 3); w.st.colony.money = 7; assert.strictEqual(Wh.sellPrice('wood'), 3);
+  assert.strictEqual(G.takeAll(w.st, w.s1, w.rooms), 2, '7 coins buy 2 planks at 3'); assert.strictEqual(w.st.colony.money, 1); assert.strictEqual(Wh.funds(w.st, w.wh), 6); assert.strictEqual(onShelf(w, 'wood'), 3);
+  assert.strictEqual(G.takeAll(w.st, w.shop, w.rooms), 3, 'a workplace store is free'); assert.strictEqual(w.st.colony.money, 1); }
 console.log('RESULT: PASS (warehouse: start funds, the courier buys the surplus from the funds, markup sales, wages from the funds)');

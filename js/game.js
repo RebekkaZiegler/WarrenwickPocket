@@ -757,7 +757,7 @@
         lines.push('Chests: ' + h.chests + (h.stock ? ' (' + h.stock + ')' : '') + '. Household money: ' + h.money + '.');
       }
     }
-    if (c && c.kind === 'chest' && p) { const q = Citizens.chestKind(st, rooms, i).kind; lines.push(q === 'home' ? 'Belongs to the residents of this house.' : q === 'hall' ? "The town's store: happy, well supplied households donate meals here for people in need (no home, or no money)." : q === 'warehouse' ? 'A warehouse shelf: the courier buys the surplus of the workplaces and brings it here; residents buy from it at base price + 30 %.' : 'A workplace store: meals from it are sold for ' + Citizens.MEAL_PRICE + '; farm and kitchen put their goods here.'); }
+    if (c && c.kind === 'chest' && p) { const q = Citizens.chestKind(st, rooms, i).kind; lines.push(q === 'home' ? 'Belongs to the residents of this house.' : q === 'hall' ? "The town's store: happy, well supplied households donate meals here for people in need (no home, or no money)." : q === 'warehouse' ? 'A warehouse shelf: the courier buys the surplus of the workplaces and brings it here; residents buy from it at base price + 30 %, and so do you: what you take costs the selling price from the treasury.' : 'A workplace store: meals from it are sold for ' + Citizens.MEAL_PRICE + '; farm and kitchen put their goods here.'); }
     if (c && c.kind === 'chest') lines.push('Holds ' + (Stock.text(st, [i]) || 'nothing') + ' (' + Stock.total(st, i) + ' of ' + Stock.CAP + ').');
     const buttons = [];
     if (c && p && Citizens.JOBS[c.kind]) {
@@ -830,7 +830,7 @@
     if (act === 'give') { const n = Goods.give(st, arg); showHint(n ? 'Handed ' + n + ' ' + low(arg) + ' to the builder.' : 'Nothing to hand over.'); }
     else if (act === 'givechest' && picked) { const n = Goods.giveChest(st, rooms, picked.chest, arg); showHint(n ? 'Put ' + n + ' ' + low(arg) + ' into the chest.' : 'Nothing to add.'); }
     else if (act === 'putall' && picked && picked.tile != null) { const n = Goods.putAll(st, picked.tile); showHint(n ? 'You put ' + n + ' goods into the store.' : 'Nothing fits.'); }
-    else if (act === 'takeall' && picked && picked.tile != null) { const n = Goods.takeAll(st, picked.tile); showHint(n ? 'You take ' + n + ' goods into your bag.' : 'The store is empty.'); }
+    else if (act === 'takeall' && picked && picked.tile != null) { const n = Goods.takeAll(st, picked.tile, rooms); showHint(n ? 'You take ' + n + ' goods into your bag.' : 'The store is empty.'); }
     else if (act === 'collect' && picked && picked.tile != null) { const r = Goods.harvest(st, picked.tile); showHint(r.why || 'You collect ' + r.n + ' ' + low(r.good) + '.'); }
     else if (act === 'craft') { const made = Goods.craft(st, arg.s, arg.id, arg.n), r = Goods.STATIONS[arg.s].recipes.find((q) => q.id === arg.id); showHint(made ? 'Made ' + Goods.list(Object.fromEntries(Object.entries(r.to).map(([g, k]) => [g, k * made]))) + '.' : 'You lack the goods.'); }
     else if (act === 'sweep' && picked && picked.tile != null) { let n = 0; const r = (arg - 1) / 2, cx = picked.tile % W, cy = Math.floor(picked.tile / W); for (let dy = -r; dy <= r; dy++) for (let dx = -r; dx <= r; dx++) if (cx + dx >= 0 && cy + dy >= 0 && cx + dx < W && cy + dy < H && Ground.clear(st, (cy + dy) * W + cx + dx, inRoomTest)) n++; showHint(n ? 'Cleared ' + n + ' tile' + (n > 1 ? 's' : '') + '.' : 'Nothing to clear.'); }

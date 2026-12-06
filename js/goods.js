@@ -193,7 +193,8 @@
 
   // ------------------------------------------------------------------ the stores: what the builder fetches, what the player puts in and takes out
   // a store is a chest that is nobody's home: a workplace store or the Town Hall's chest
-  const isStore = (st, rooms, k) => { const q = C.chestKind(st, rooms, k).kind; return q === 'public' || q === 'hall' || q === 'warehouse'; }; // (the player takes from the warehouse shelves free for now)
+  const isStore = (st, rooms, k) => { const q = C.chestKind(st, rooms, k).kind; return q === 'public' || q === 'hall' || q === 'warehouse'; }; // (a warehouse shelf is paid for from the treasury: Warehouse.charge)
+  const Wh = () => (typeof module !== 'undefined' ? require('./warehouse.js') : root.Warehouse);
   const here = (st) => Math.round(st.builder.y) * st.w + Math.round(st.builder.x);
   // the builder fetches the materials his orders lack from the stores within reach (the same as Add, but by itself). Returns how many.
   function fetch(st, rooms) {
@@ -203,7 +204,8 @@
       while (left > 0) {
         const k = K.nearest(st, rooms, here(st), (c) => isStore(st, rooms, c) && (K.contents(st, c)[g] || 0) > 0);
         if (k == null) break;
-        const n = K.remove(st, k, g, left); if (!n) break;
+        const aff = Wh().charge(st, rooms, k, g, Math.min(left, K.contents(st, k)[g] || 0)); if (!aff) break; // (the treasury must afford a warehouse shelf)
+        const n = K.remove(st, k, g, aff); if (!n) break;
         const inv = st.builder.inv || (st.builder.inv = {}); inv[g] = (inv[g] || 0) + n; left -= n; got += n;
       }
     }
@@ -215,9 +217,9 @@
     for (const [g, n] of Object.entries({ ...me(st).inv })) { const put = K.put(st, chest, g, n); if (put) { take(st, g, put); moved += put; } }
     return moved;
   }
-  function takeAll(st, chest) {
+  function takeAll(st, chest, rooms) {
     let moved = 0;
-    for (const [g, n] of Object.entries({ ...K.contents(st, chest) })) { const got = K.remove(st, chest, g, n); if (got) { add(st, g, got); moved += got; } }
+    for (const [g, n] of Object.entries({ ...K.contents(st, chest) })) { const got = K.remove(st, chest, g, rooms ? Wh().charge(st, rooms, chest, g, n) : n); if (got) { add(st, g, got); moved += got; } }
     return moved;
   }
 
